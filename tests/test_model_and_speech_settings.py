@@ -23,6 +23,7 @@ async def test_subscription_default_requires_a_successful_probe(monkeypatch, pro
     probe = AsyncMock(side_effect=[{'ok': False}, {'ok': True, 'text': 'Salom!'}])
     monkeypatch.setattr(hermes_tasks, 'run_task', probe)
     setup = object.__new__(desktop_setup.DesktopSetup)
+    setup.ai_credential = None
     change_model = AsyncMock()
     setup.wizard = SimpleNamespace(auth={}, change_model=change_model)
 

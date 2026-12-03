@@ -36,6 +36,20 @@ VOICE_MODELS = {
 CHAT_STT = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash']
 CHAT_TTS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts']
 
+HERMES_STAGES = {
+    'installer': 'O‘rnatish dasturini yuklash',
+    'prerequisites': 'Tizim talablarini tekshirish',
+    'repository': 'Hermes manbasini yuklash',
+    'venv': 'Python muhitini tayyorlash',
+    'python-deps': 'Hermes kutubxonalarini o‘rnatish',
+    'config': 'Mahalliy profilni tayyorlash',
+    'publish': 'Hermes buyrug‘ini tayyorlash',
+    'complete': 'O‘rnatishni yakunlash',
+    'verify': 'Hermes ishga tushishini tekshirish',
+}
+INSTALL_LOG = APP_HOME / 'hermes-install.log'
+STAGE_MARKER = re.compile(rb'A01_SETUP (start|done) ([a-z-]+)')
+
 
 def gemini_connection_error(error):
     response = getattr(error, 'response', None)
@@ -67,7 +81,9 @@ class DesktopSetup:
         self.deploy = {}
         self.bot_process = None
         self.install_task = None
-        self.install_lock = asyncio.Lock()
+        self.install_progress = {'phase': 'idle'}
+        self.install_stages_done = set()
+        self.ai_credential = None
         self.hermes_ready = False
         self.ai_lock = asyncio.Lock()
         self.loop = asyncio.new_event_loop()
@@ -103,6 +119,8 @@ class DesktopSetup:
         except Timeout:
             running = True
         setup = self.wizard.status()
+        if setup['ai_connected'] and not self.credentials_available(setup['provider']):
+            setup.update(ai_connected=False, ai_verified=False)
         telegram_runtime = runtime() if setup['telegram_connected'] else {}
         voice_provider = CONFIG.get('desktop_voice_provider', 'gemini')
         voice_var = {'openai':'OPENAI_API_KEY', 'openrouter':'OPENROUTER_API_KEY'}.get(voice_provider, 'GEMINI_API_KEY')
@@ -111,9 +129,11 @@ class DesktopSetup:
         return setup | {
             'desktop_completed':bool(CONFIG.get('desktop_setup_completed') and setup['ai_verified'] and setup['hermes_installed']),
             'hermes_ready':self.hermes_ready and setup['hermes_installed'],
+            'hermes_install':dict(self.install_progress),
             'ai_auth_mode': 'api' if CONFIG.get('anthropic_api_enabled') else 'oauth',
             'telegram_running':bool(telegram_runtime.get('running')),
             'telegram_ready':bool(telegram_runtime.get('ready')),
+            'telegram_username':CONFIG.get('agent_username', ''),
             'permissions':CONFIG.get('desktop_permissions', {}), 'platform':sys.platform,
             'ai_model':CONFIG['hermes_model'], 'router':bool(os.environ.get('OPENROUTER_API_KEY')),
             'ai_models':AI_MODELS, 'ai_model_preferences':CONFIG.get('desktop_ai_models', {}),
@@ -135,17 +155,88 @@ class DesktopSetup:
             'google_services':google_record().get('services', []), 'google':self.google,
             'deploy':self.deploy}
 
+    def credentials_available(self, provider):
+        if provider == 'openrouter':
+            return bool(configured_secret('OPENROUTER_API_KEY'))
+        if provider == 'anthropic' and CONFIG.get('anthropic_api_enabled'):
+            return bool(configured_secret('ANTHROPIC_API_KEY'))
+        auth = self.wizard.auth
+        return (self.ai_credential != (provider, False)
+                or auth.get('phase') == 'connected' and auth.get('provider') == provider)
+
+    def mark_install(self, stage, completed=False):
+        if completed:
+            self.install_stages_done.add(stage)
+        previous = self.install_progress
+        self.install_progress = {
+            'phase': 'running', 'stage': stage, 'message': HERMES_STAGES[stage],
+            'completed': len(self.install_stages_done), 'total': len(HERMES_STAGES),
+            'stage_started': previous['stage_started'] if stage == previous.get('stage') else time.time(),
+        }
+
+    def start_hermes(self):
+        if self.install_task is None or self.install_task.done():
+            self.install_task = asyncio.create_task(self._install_hermes())
+            # The background route reports failures via status. Awaiting callers
+            # can still receive the same exception from this task.
+            self.install_task.add_done_callback(lambda task: task.exception() if not task.cancelled() else None)
+        return self.install_task
+
     async def prepare_hermes(self):
-        async with self.install_lock:
-            if self.hermes_ready and find_hermes().is_file():
-                return
-            self.install_task = asyncio.current_task()
-            self.hermes_ready = False
+        await asyncio.shield(self.start_hermes())
+
+    async def _install_hermes(self):
+        if self.hermes_ready and find_hermes().is_file():
+            return
+        self.hermes_ready = False
+        self.install_stages_done.clear()
+        self.install_progress = {'phase': 'idle'}
+        self.mark_install('verify')
+        try:
+            await self._prepare_hermes()
+            await self.check_ai_credentials()
+        except Exception as error:
+            message = str(error) if isinstance(error, ValueError) else 'Hermes ishga tushmadi. Qayta urinib ko‘ring.'
+            self.install_progress = dict(self.install_progress, phase='error', error=message,
+                                         log_available=INSTALL_LOG.is_file())
+            raise ValueError(message) from error
+        self.hermes_ready = True
+        self.install_progress = dict(self.install_progress, phase='ready', message='Hermes tayyor',
+                                     completed=len(HERMES_STAGES), log_available=INSTALL_LOG.is_file())
+
+    async def check_ai_credentials(self):
+        from .setup_wizard import stop_process
+
+        provider = CONFIG.get('hermes_provider')
+        if (not CONFIG.get('ai_connected') or provider not in ('openai-codex', 'anthropic')
+                or provider == 'anthropic' and CONFIG.get('anthropic_api_enabled')):
+            return
+        env = dict(os.environ, HERMES_HOME=str(HERMES_HOME), PYTHONUTF8='1')
+        env.pop('PYTHONPATH', None)
+        try:
+            process = await asyncio.create_subprocess_exec(
+                str(find_hermes()), 'auth', 'status', provider, env=env,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+                creationflags=0x08000000 if sys.platform == 'win32' else 0)
             try:
-                await self._prepare_hermes()
-                self.hermes_ready = True
+                output, _ = await asyncio.wait_for(process.communicate(), 12)
             finally:
-                self.install_task = None
+                await stop_process(process)
+        except (OSError, TimeoutError):
+            return
+        for line in output.decode('utf-8', errors='replace').splitlines():
+            if line.startswith(f'{provider}: logged '):
+                self.ai_credential = (provider, line == f'{provider}: logged in')
+                return
+
+    async def read_installer(self, process, log):
+        while line := await process.stdout.readline():
+            log.write(line)
+            log.flush()
+            match = STAGE_MARKER.fullmatch(line.strip())
+            if match and (stage := match[2].decode()) in HERMES_STAGES:
+                self.mark_install(stage, completed=match[1] == b'done')
+        return await process.wait()
 
     async def _prepare_hermes(self):
         from .setup_wizard import stop_process
@@ -184,22 +275,30 @@ class DesktopSetup:
             args = ['/bin/bash', str(root/'scripts/ensure-hermes.sh')]
         else:
             raise ValueError('Hermes CLI’ni ushbu operatsion tizimga o‘rnating.')
+        self.mark_install('installer')
         try:
-            with (APP_HOME/'hermes-install.log').open('wb') as log:
-                process = await asyncio.create_subprocess_exec(*args, env=env, stdout=log,
-                    stderr=asyncio.subprocess.STDOUT, creationflags=flags)
+            with INSTALL_LOG.open('wb') as log:
+                process = await asyncio.create_subprocess_exec(*args, env=env, stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.STDOUT, creationflags=flags, limit=1024 * 1024)
                 try:
-                    await asyncio.wait_for(process.wait(), 1200)
+                    await asyncio.wait_for(self.read_installer(process, log), 1200)
                 finally:
                     await stop_process(process)
-            candidate = await probe() if not process.returncode else None
-        except (OSError, TimeoutError):
-            candidate = None
+        except TimeoutError:
+            raise ValueError('Hermes o‘rnatish vaqti tugadi. Qolgan bosqichni qayta urinib ko‘ring.') from None
+        except OSError:
+            raise ValueError('Hermes o‘rnatuvchisi ochilmadi. O‘rnatish jurnalini tekshiring.') from None
+        if process.returncode:
+            stage = self.install_progress.get('stage')
+            if stage in ('installer', 'repository'):
+                raise ValueError('Hermes fayllari yuklanmadi. Internet va GitHub ulanishini tekshirib, qayta urining.')
+            if stage == 'prerequisites' and sys.platform == 'darwin':
+                raise ValueError('Mac’dagi A01 Python vositalari topilmadi. A01’ni Applications papkasidan qayta oching.')
+            raise ValueError('Hermes o‘rnatish bosqichi tugamadi. O‘rnatish jurnalini oching yoki qayta urinib ko‘ring.')
+        self.mark_install('verify')
+        candidate = await probe()
         if candidate is None:
-            message = 'Hermes o‘rnatilmadi. Internet va bo‘sh disk joyini tekshiring.'
-            if sys.platform == 'darwin':
-                message += ' Mac Git yoki Command Line Tools o‘rnatishni so‘rasa, yakunlab qayta urining.'
-            raise ValueError(message + ' Texnik jurnal: hermes-install.log.')
+            raise ValueError('Hermes fayllari o‘rnatildi, lekin buyruq ishga tushmadi. O‘rnatish jurnalini oching.')
         save_config({'hermes_bin':str(candidate), 'ai_verified':False})
 
     async def choose_ai(self, provider, model, key='', consent=False):
@@ -244,13 +343,22 @@ class DesktopSetup:
 
     async def test_ai(self, *, model=None):
         from .hermes_tasks import run_task
-        if not CONFIG.get('ai_connected'):
+        provider = CONFIG.get('hermes_provider')
+        if not CONFIG.get('ai_connected') or not self.credentials_available(provider):
             raise ValueError('Avval AI hisobini ulang.')
-        if CONFIG.get('hermes_provider') == 'anthropic' and CONFIG.get('anthropic_api_enabled') and not os.environ.get('ANTHROPIC_API_KEY'):
-            raise ValueError('Claude Console API kalitini kiriting.')
-        result = await asyncio.wait_for(run_task('Respond with one short Uzbek greeting. Use no tools.',
-            session_key='setup-test', learn=False, model=model), 32 if model else 55)
+        try:
+            result = await asyncio.wait_for(run_task('Respond with one short Uzbek greeting. Use no tools.',
+                session_key='setup-test', learn=False, model=model), 32 if model else 55)
+        except TimeoutError:
+            raise ValueError('AI javobi kutilgan vaqtda kelmadi. Ulanishni tekshirib, qayta sinang.') from None
         if not result.get('ok'):
+            if model is None:
+                await self.check_ai_credentials()
+                save_config({'ai_verified':False})
+                if self.ai_credential == (CONFIG.get('hermes_provider'), False):
+                    self.wizard.auth = {'phase':'idle','urls':[],'code':'','provider':''}
+                if not self.credentials_available(provider):
+                    raise ValueError('AI hisobining sessiyasi tugagan. Hisobga qayta kiring.')
             raise ValueError('AI javob bermadi. Model nomi, kalit yoki obunadagi foydalanish huquqini tekshiring.')
         if model is None:
             save_config({'ai_verified':True})
@@ -487,6 +595,17 @@ class DesktopSetup:
             await asyncio.to_thread(webbrowser.open, url)
             return {}
         if action == 'ai-install': await self.prepare_hermes(); return self.status()
+        if action == 'ai-prepare':
+            self.start_hermes()
+            return self.status()
+        if action == 'install-log':
+            if not INSTALL_LOG.is_file():
+                raise ValueError('O‘rnatish jurnali hali yaratilmagan.')
+            if sys.platform == 'win32':
+                os.startfile(INSTALL_LOG)
+            elif sys.platform == 'darwin':
+                await asyncio.to_thread(subprocess.run, ['/usr/bin/open', '-t', str(INSTALL_LOG)], check=True)
+            return {}
         if action == 'ai-connect':
             await self.prepare_hermes()
             async with self.ai_lock:

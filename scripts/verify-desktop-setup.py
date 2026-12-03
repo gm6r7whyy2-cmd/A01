@@ -23,7 +23,8 @@ def check(browser, platform):
              'permissions':{},'platform':platform,'hermes_installed':False,'hermes_ready':False,'voice_provider':'gemini',
              'gemini_model':'gemini-3.8-live','openai_model':'gpt-realtime-2.1','google':{},
              'router_live_model':'openrouter/auto','router_stt':'stt/one','router_tts':'tts/one','router_voice':'Raya',
-             'google_services':[],'deploy':{},'router_model':'openrouter/auto'}
+             'google_services':[],'deploy':{},'router_model':'openrouter/auto',
+             'hermes_install':{'phase':'idle'}}
     events = []
     finished = []
     voice_attempts = 0
@@ -34,11 +35,14 @@ def check(browser, platform):
         result = {}
         if action == 'setup-status':
             result = state
-        elif action == 'setup-ai-install':
+        elif action == 'setup-ai-prepare':
             install_attempts += 1
             if install_attempts == 1:
-                return {'ok':False,'error':'Sinov o‘rnatish xatosi'}
-            state.update(hermes_installed=True, hermes_ready=True)
+                state['hermes_install'] = {'phase':'running','completed':2,'total':9,
+                                            'message':'Hermes manbasini yuklash'}
+            else:
+                state.update(hermes_installed=True, hermes_ready=True,
+                             hermes_install={'phase':'ready','completed':9,'total':9})
         elif action == 'setup-permission':
             state['permissions'][data['name']] = True
             result = state
@@ -139,11 +143,25 @@ def check(browser, platform):
     assert page.locator('#setup-progress [aria-current=step]').inner_text() == '1. AI hisobi'
     assert next_step.is_disabled()
     assert not dialog.get_by_role('button',name='AI javobini sinash').is_visible()
-    page.get_by_text('Sinov o‘rnatish xatosi').wait_for()
+    dialog.get_by_text('22% · 2/9 bosqich').wait_for()
+    assert dialog.get_by_role('progressbar').evaluate('(p) => p.value') == 22
+    dialog.get_by_text('ChatGPT obunasi · Ulanmagan.', exact=False).wait_for()
+    state.update(voice_ready=True, voice_key_present=True)
+    dialog.get_by_role('button',name='Keyinroq').click()
+    page.locator('.workspace > [data-runtime-bar]').get_by_text('22% · 2/9 bosqich').wait_for()
+    page.evaluate("window.dispatchEvent(new Event('setup-connections'))")
+    dialog.locator('[data-setup-view=voice]').get_by_text('Gemini Live').wait_for()
+    assert dialog.locator('[data-setup-view=voice] [aria-hidden=true]').inner_text() == '✓'
+    assert dialog.locator('[data-setup-state=ai]').inner_text() == 'Ulanmagan'
+    dialog.locator('[data-setup-view=ai]').click()
+    state['hermes_install'] = {'phase':'error','completed':2,'total':9,'error':'Sinov o‘rnatish xatosi'}
+    dialog.get_by_text('Sinov o‘rnatish xatosi').wait_for()
     assert page.get_by_role('button',name='ChatGPT’ga kirish').is_disabled()
     page.get_by_role('button',name='Qayta urinib ko‘rish').click()
     page.wait_for_function("document.querySelector('[data-setup-action=connect-ai]').disabled === false")
-    dialog.get_by_role('button',name='Keyinroq').click()
+    dialog.get_by_text('100% · AI hisobi ulanmagan').wait_for()
+    dialog.get_by_role('button',name='Yopish',exact=True).click()
+    state.update(voice_ready=False, voice_key_present=False)
     assert page.locator('#agent-studio').is_visible() and 'setup-finish' not in events
     page.locator('#first-setup').click()
     page.get_by_role('button',name='ChatGPT’ga kirish').click()
@@ -153,6 +171,7 @@ def check(browser, platform):
     assert next_step.is_disabled()
     state.update(ai_connected=True, auth={'phase':'connected'})
     page.get_by_role('button',name='AI javobini sinash').click()
+    dialog.get_by_text('100% · Vazifalar tayyor').wait_for()
     dialog.get_by_label('Standart model').select_option('gpt-6-sol')
     dialog.get_by_role('button',name='Modelni saqlash').click()
     page.get_by_text('Standart model saqlandi.').wait_for()
@@ -185,6 +204,7 @@ def check(browser, platform):
     assert key.input_value() == ''
     back.click()
     assert dialog.locator('[data-setup-state=voice]').inner_text() == 'Ulangan'
+    assert dialog.locator('[data-setup-view=voice] [aria-hidden=true]').inner_text() == '✓'
     dialog.locator('[data-setup-view=bot]').click()
     page.get_by_label('Bot tokeni',exact=True).fill('fixture-only')
     page.get_by_role('button',name='Bot tokenini tekshirish').click()

@@ -319,6 +319,11 @@
         <section id="page" aria-label="Boshqaruv mazmuni"><div class="loading-surface"><div></div><div></div><div></div></div></section>
         <footer class="page-footer"><span id="last-update">Haqiqiy holat olinmoqda…</span><span>Oynani yopish yordamchini to‘xtatmaydi.</span></footer>
       </div>
+      <div class="setup-runtime-bar" data-runtime-bar hidden>
+        <div class="setup-runtime-summary"><strong data-runtime-summary role="status"></strong><span data-runtime-steps></span></div>
+        <progress data-runtime-progress max="100" value="0" aria-label="Hermes o‘rnatish jarayoni"></progress>
+        <button type="button" class="button" data-setup-action="show-ai">AI hisobi</button>
+      </div>
     </main>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
@@ -357,13 +362,17 @@
       <li>1. AI hisobi</li><li>2. Ovoz va Telegram</li>
     </ol>
     <div id="setup-scroll">
-      <div id="setup-runtime" hidden>
-        <p id="setup-runtime-message" role="status"></p>
-        <button type="button" class="button" data-setup-action="retry-runtime" hidden>Qayta urinib ko‘rish</button>
-      </div>
       <div id="setup-panel"></div>
       <p id="setup-saved" role="status"></p>
       <p id="setup-feedback" role="status"></p>
+    </div>
+    <div id="setup-runtime" class="setup-runtime-bar" data-runtime-bar hidden>
+      <div class="setup-runtime-summary"><strong id="setup-runtime-message" data-runtime-summary role="status"></strong><span data-runtime-steps></span></div>
+      <progress data-runtime-progress max="100" value="0" aria-label="Hermes o‘rnatish jarayoni"></progress>
+      <div class="setup-runtime-actions">
+        <button type="button" class="button" data-setup-action="retry-runtime" hidden>Qayta urinib ko‘rish</button>
+        <button type="button" class="button" data-setup-action="install-log" hidden>Jurnalni ochish</button>
+      </div>
     </div>
     <footer>
       <button type="button" id="setup-back" class="button">Ortga</button>

@@ -68,6 +68,12 @@ class DesktopApi:
         if environment not in ('local', 'server'):
             raise ValueError('Noto‘g‘ri muhit')
         args = args or {}
+        if environment == 'local' and action in ('live-work', 'live-work-now'):
+            setup = self._setup.invoke('status', {}) if self._setup else {}
+            if not setup.get('hermes_ready'):
+                raise ValueError('Vazifalar uchun Hermes tayyor bo‘lishi kerak. A01 pastki panelidagi holatni tekshiring.')
+            if not setup.get('ai_verified'):
+                raise ValueError('Vazifalar uchun Ulanishlar → AI hisobi bo‘limida hisobga kiring va AI javobini sinang.')
         if environment == 'local' and action in ('desktop-job', 'live-work-now'):
             args = {**args, 'standalone_local': True}
         request = json.dumps({'action': action, 'args': args}, ensure_ascii=False)

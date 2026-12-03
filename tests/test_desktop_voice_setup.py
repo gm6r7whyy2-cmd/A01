@@ -1,3 +1,5 @@
+import asyncio
+from io import BytesIO
 from contextlib import asynccontextmanager
 from unittest.mock import Mock
 
@@ -6,6 +8,67 @@ from google import genai
 from google.genai.errors import ClientError
 
 from personal_agent import desktop_setup as setup
+
+
+@pytest.mark.asyncio
+async def test_hermes_progress_uses_completed_stages_and_retries(monkeypatch):
+    desktop = object.__new__(setup.DesktopSetup)
+    desktop.install_task = None
+    desktop.install_stages_done = set()
+    desktop.hermes_ready = False
+    reached = asyncio.Event()
+    resume = asyncio.Event()
+
+    async def prepare():
+        if not resume.is_set():
+            desktop.mark_install('repository', completed=True)
+            reached.set()
+            await resume.wait()
+            raise ValueError('Sinov xatosi')
+
+        desktop.mark_install('verify')
+
+    async def credentials():
+        pass
+
+    monkeypatch.setattr(desktop, '_prepare_hermes', prepare)
+    monkeypatch.setattr(desktop, 'check_ai_credentials', credentials)
+    task = desktop.start_hermes()
+    await asyncio.wait_for(reached.wait(), 1)
+    assert desktop.start_hermes() is task
+    assert desktop.install_progress['phase'] == 'running'
+    assert desktop.install_progress['completed'] == 1
+    assert not desktop.hermes_ready
+    resume.set()
+    with pytest.raises(ValueError, match='Sinov xatosi'):
+        await task
+    assert desktop.install_progress['phase'] == 'error'
+    assert desktop.install_progress['completed'] == 1
+    await desktop.prepare_hermes()
+    assert desktop.hermes_ready
+    assert desktop.install_progress['completed'] == len(setup.HERMES_STAGES)
+
+
+@pytest.mark.asyncio
+async def test_install_log_parses_only_confirmed_stage_markers():
+    desktop = object.__new__(setup.DesktopSetup)
+    desktop.install_progress = {'phase':'idle'}
+    desktop.install_stages_done = set()
+    stdout = asyncio.StreamReader()
+    raw = b'A01_SETUP start installer\r\nA01_SETUP done installer\nA01_SETUP start repository\nA01_SETUP done unknown\n'
+    stdout.feed_data(raw)
+    stdout.feed_eof()
+    process = Mock(stdout=stdout)
+
+    async def wait():
+        return 1
+
+    process.wait = wait
+    log = BytesIO()
+    assert await desktop.read_installer(process, log) == 1
+    assert log.getvalue() == raw
+    assert desktop.install_progress['stage'] == 'repository'
+    assert desktop.install_progress['completed'] == 1
 
 
 @pytest.mark.asyncio

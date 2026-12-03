@@ -7,6 +7,7 @@
   const close = dialog.querySelector('#setup-close');
   const title = dialog.querySelector('#setup-title');
   const progress = dialog.querySelector('#setup-progress');
+  const runtimeBars = [...document.querySelectorAll('[data-runtime-bar]')];
   const sections = {
     ai: ['AI hisobini ulang', 'Jarvisga yozish va topshiriq berish'],
     connections: ['Ovoz va Telegram'],
@@ -19,6 +20,8 @@
   };
   const providers = {'openai-codex':'ChatGPT obunasi', 'anthropic-subscription':'Claude Max obunasi',
     anthropic:'Claude API kaliti', openrouter:'OpenRouter'};
+  const voiceProviders = {gemini:'Gemini Live', openai:'OpenAI Realtime', openrouter:'OpenRouter'};
+  const googleServices = {gmail:'Gmail', calendar:'Google Calendar', sheets:'Google Sheets'};
   const permissions = [
     ['microphone', 'Mikrofon', 'Jonli suhbatda ovozingizni eshitish'],
     ['screen', 'Ekranni ko‘rish', 'Ekrandagi savollarga javob berish'],
@@ -65,7 +68,8 @@
     '<small>' + description + '</small></span></label>';
   const tile = name => '<li><button type="button" class="setup-connection" data-setup-view="' + name +
     '"><span><strong>' + (name==='ai' ? 'AI hisobi' : sections[name][0]) + '</strong><small>' + sections[name][1] +
-    '</small></span><span data-setup-state="' + name + '"></span></button></li>';
+    '</small><small data-setup-detail></small></span><span class="setup-connection-state"><span aria-hidden="true"></span>' +
+    '<span data-setup-state="' + name + '"></span></span></button></li>';
 
   function content() {
     switch(view) {
@@ -88,11 +92,11 @@
       const model = selectedProvider()===provider ? status.ai_model :
         (status.ai_model_preferences?.[provider] || defaults[provider]);
       const models = provider==='openrouter' ? routerModels : status.ai_models?.[provider];
-      return '<p>Jarvis bilan yozishish uchun foydalanadigan AI hisobingizni tanlang.</p><label>AI xizmati<select name="provider">' +
+      return '<p class="setup-ai-status" data-ai-status role="status"></p><label>Vazifalar uchun AI xizmati<select name="provider">' +
         Object.entries(providers).map(([id,label]) =>
           '<option value="' + id + '" ' + (provider===id?'selected':'') + '>' + label + '</option>').join('') +
         '</select></label>' + (provider==='openai-codex'
-          ? '<p>ChatGPT’ga brauzer orqali kirasiz. Keyin shu oynada AI javobini tekshirasiz.</p>'
+          ? '<p>ChatGPT’ga brauzer orqali kiring va shu oynada AI javobini sinang. Gemini Live kaliti jonli ovoz uchun ishlatiladi.</p>'
           : provider==='anthropic-subscription'
             ? '<p>Hermes orqali kirish uchun Claude Max va qo‘shimcha foydalanish krediti kerak.</p>' +
               '<label class="setup-check"><input name="claude-consent" type="checkbox"> Claude Max va qo‘shimcha kreditdan foydalanishni tasdiqlayman</label>'
@@ -215,18 +219,31 @@
   }
 
   function refreshConnections() {
+    const ai = providers[selectedProvider()] || status.provider;
+    const voiceName = voiceProviders[status.voice_provider] || status.voice_provider;
+    const allowed = permissions.filter(([name]) => status.permissions[name]).map(([, label]) => label);
+    const linked = status.google_services.map(name => googleServices[name] || name);
+    if (status.instagram) linked.push('Instagram');
     const states = {
-      ai: status.ai_verified ? 'Tayyor' : '',
-      voice: status.voice_ready ? (status.permissions.microphone ? 'Ulangan' : 'Mikrofon kerak') : '',
-      permissions: permissions.some(([name]) => status.permissions[name]) ? 'Sozlangan' : '',
-      telegram: status.telegram_connected ? 'Ulangan' : '',
-      bot: status.bot ? 'Ulangan' : '',
-      accounts: status.instagram || status.google_services.length ? 'Ulangan' : '',
-      server: status.bot_vps ? 'Ishlayapti' : '',
+      ai: status.ai_verified && status.hermes_ready ? ['ready','Ulangan', [ai, status.ai_model].filter(Boolean).join(' · ')] :
+        status.ai_connected ? ['pending','Sinov kerak', ai] : ['off','Ulanmagan', 'Yozish va vazifalar uchun hisobni ulang.'],
+      voice: status.voice_ready ? ['ready','Ulangan', voiceName] :
+        status.voice_key_present ? ['pending','Sinov kerak', voiceName + ' · Kalit saqlangan'] : ['off','Ulanmagan', voiceName],
+      permissions: allowed.length ? ['ready','Berilgan', allowed.join(' · ')] : ['off','Berilmagan',''],
+      telegram: status.telegram_connected ? ['ready','Ulangan', [status.telegram_username ? '@' + status.telegram_username : '',
+        status.telegram_ready ? 'Xizmat ishlayapti' : status.telegram_running ? 'Xizmat ishga tushmoqda' : 'Xizmat to‘xtagan'].filter(Boolean).join(' · ')] :
+        ['off','Ulanmagan',''],
+      bot: status.bot ? ['ready','Ulangan', '@' + status.bot + ' · ' + (status.bot_vps ? 'VPS’ga sozlangan' :
+        status.bot_running ? 'Ishlayapti' : 'To‘xtagan')] : ['off','Ulanmagan',''],
+      accounts: linked.length ? ['ready','Ulangan', linked.join(' · ')] : ['off','Ulanmagan',''],
+      server: status.bot_vps ? ['ready','Sozlangan',status.bot_vps] : ['off','Sozlanmagan',''],
     };
     panel.querySelectorAll('[data-setup-state]').forEach(label => {
-      const text = states[label.dataset.setupState] || 'Sozlash';
+      const [state, text, detail] = states[label.dataset.setupState];
       if (label.textContent !== text) label.textContent = text;
+      label.parentElement.dataset.state = state;
+      label.previousElementSibling.textContent = state === 'ready' ? '✓' : state === 'pending' ? '◷' : '';
+      label.closest('button').querySelector('[data-setup-detail]').textContent = detail;
     });
     const services = panel.querySelector('#setup-start-services');
     if (mode !== 'wizard') return;
@@ -258,6 +275,12 @@
       const url = login.urls?.at(-1);
       const claude = login.provider === 'anthropic';
       const connected = status.ai_connected && selectedProvider() === provider;
+      const account = panel.querySelector('[data-ai-status]');
+      const connection = waiting ? 'Brauzerda kirish tasdig‘i kutilmoqda.' :
+        aiVerified() ? 'Ulangan. AI javobi tekshirildi.' :
+        connected ? 'Ulangan. Vazifalarni boshlash uchun AI javobini sinang.' :
+        'Ulanmagan. Vazifalarni bajarish uchun hisobga kiring.';
+      account.textContent = providers[provider] + ' · ' + connection;
       panel.querySelector('[name=provider]').disabled = waiting || pending;
       panel.querySelector('[name=model]').disabled = waiting || pending;
       const connect = panel.querySelector('[data-setup-action=connect-ai]');
@@ -285,7 +308,7 @@
       if(auth.dataset.markup !== markup) {auth.innerHTML=markup;auth.dataset.markup=markup;}
     }
     let note = '';
-    if(view==='ai') note = aiVerified() ? 'AI javobi tekshirildi.' : provider==='openrouter' && status.router ? 'Kalit saqlangan.' : '';
+    if(view==='ai' && !aiVerified() && provider==='openrouter' && status.router) note = 'Kalit saqlangan.';
     if(view==='voice' && status.voice_ready && status.voice_provider===voice) note = 'Jonli ovoz ulangan.';
     if(view==='bot' && status.bot) note = 'Bot ulangan · @' + status.bot;
     if(view==='accounts') note = status.google.message || (status.google.phase==='waiting' ? 'Google tasdig‘i kutilmoqda.' :
@@ -293,13 +316,35 @@
     if(view==='server' || view==='connections') note = status.deploy.message || (status.bot_vps && view==='server' ? 'Bot VPS’da · ' + status.bot_vps : '');
     const saved = dialog.querySelector('#setup-saved');
     if (saved.textContent !== note) saved.textContent = note;
-    const runtime = dialog.querySelector('#setup-runtime');
-    runtime.hidden = view !== 'ai' || status.hermes_ready;
-    const prompt = preparingRuntime ? (status.hermes_installed ? 'Hermes tekshirilmoqda…' :
-      'Hermes avtomatik yuklanmoqda. Birinchi ochilishda bir necha daqiqa ketishi mumkin.') : runtimeError;
-    const runtimeMessage = runtime.querySelector('#setup-runtime-message');
-    if (runtimeMessage.textContent !== prompt) runtimeMessage.textContent = prompt;
-    runtime.querySelector('button').hidden = preparingRuntime || !runtimeError;
+  }
+
+  function refreshRuntimeBars() {
+    const runtime = status.hermes_install || {};
+    const phase = runtimeError ? 'error' : runtime.phase;
+    const ready = status.hermes_ready;
+    const total = runtime.total || 0;
+    const completed = runtime.completed || 0;
+    const percent = ready ? 100 : total ? Math.floor(100 * completed / total) : 0;
+    const summary = phase === 'error' ? runtimeError || runtime.error || 'Hermes o‘rnatilmadi.' :
+      ready ? 'Hermes tayyor' : runtime.message || 'Hermes tekshiruvi boshlanmoqda…';
+    const elapsed = !ready && phase === 'running' && runtime.stage_started ?
+      Math.max(0, Math.floor(Date.now() / 1000 - runtime.stage_started)) : 0;
+    const timer = elapsed >= 5 ? ' · ' + Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0') : '';
+    const steps = ready ? '100% · ' + (status.ai_verified ? 'Vazifalar tayyor' :
+      status.ai_connected ? 'AI sinovi kerak' : 'AI hisobi ulanmagan') :
+      percent + '%' + (total ? ' · ' + completed + '/' + total + ' bosqich' : '') + timer;
+    for (const bar of runtimeBars) {
+      bar.hidden = (bar.id === 'setup-runtime') !== dialog.open;
+      bar.dataset.phase = phase || 'idle';
+      const headline = bar.querySelector('[data-runtime-summary]');
+      if (headline.textContent !== summary) headline.textContent = summary;
+      bar.querySelector('[data-runtime-steps]').textContent = steps;
+      bar.querySelector('progress').value = percent;
+      const retry = bar.querySelector('[data-setup-action=retry-runtime]');
+      const log = bar.querySelector('[data-setup-action=install-log]');
+      if (retry) retry.hidden = phase !== 'error' || preparingRuntime;
+      if (log) log.hidden = phase !== 'error' || !runtime.log_available;
+    }
   }
 
   async function refresh() {
@@ -308,6 +353,7 @@
     first.hidden = Boolean(status.desktop_completed && !runtimeError);
     first.textContent = status.ai_verified || aiWaiting() ? 'Sozlashni davom ettirish' : 'Sozlashni boshlash';
     if(dialog.open) refreshLabels();
+    refreshRuntimeBars();
   }
   function message(text = '', error = false) {
     feedback.textContent = text;
@@ -337,6 +383,7 @@
       message();
       render();
       dialog.showModal();
+      refreshRuntimeBars();
       title.focus();
     } catch(error) { toast(error.message,true); }
     finally { opening = false; }
@@ -388,9 +435,9 @@
     if (preparingRuntime) return;
     preparingRuntime = true;
     runtimeError = '';
-    if (dialog.open) refreshLabels();
+    refreshRuntimeBars();
     try {
-      await call('ai-install');
+      await call('ai-prepare');
       await refresh();
     } catch (error) {
       runtimeError = error.message;
@@ -398,6 +445,7 @@
     } finally {
       preparingRuntime = false;
       if (dialog.open) refreshLabels();
+      refreshRuntimeBars();
     }
   }
   dialog.addEventListener('click', event => {
@@ -424,6 +472,7 @@
     const operation = target.dataset.setupAction;
     if(!operation) return;
     if(operation==='retry-runtime') {prepareRuntime();return;}
+    if(operation==='install-log') {call(operation).catch(error=>message(error.message,true));return;}
     if(operation==='router-catalog') {loadRouterCatalog(true);return;}
     if(operation==='show-permissions') {navigate('permissions');return;}
     if(operation==='telegram-full-setup') {repairTelegram=false;message();render(true);return;}
@@ -568,10 +617,12 @@
   dialog.addEventListener('close',()=>{
     if(dialog.open) return;
     panel.replaceChildren();
+    if(status) refreshRuntimeBars();
     if(mode==='single') rpc('refresh',{environment:'local'}).then(poll).catch(e=>toast(e.message,true));
   });
   document.querySelector('#open-desktop-setup').addEventListener('click',()=>open('connections'));
   document.querySelector('#first-setup').addEventListener('click',()=>open('wizard'));
+  document.querySelector('[data-setup-action=show-ai]').addEventListener('click',()=>open('single','ai'));
   addEventListener('setup-connections', () => open('connections'));
   addEventListener('setup-ai-account', () => open('single','ai'));
   addEventListener('setup-voice', () => open('single','voice'));
@@ -599,7 +650,6 @@
       if (!status.desktop_completed) await open('wizard');
       document.body.dataset.setupReady='true';
       await prepareRuntime();
-      if (runtimeError && !dialog.open && status.desktop_completed) await open('wizard','ai');
     } catch(error) {
       document.querySelector('#first-setup').hidden = false;
       toast(error.message,true);
@@ -607,5 +657,11 @@
   }
   addEventListener('pywebviewready',start);
   if(window.pywebview?.api) start();
-  setInterval(()=>{if(dialog.open && !document.hidden && !pending)refresh().catch(()=>{});},2200);
+  let pollingSetup = false;
+  setInterval(async () => {
+    if(!started || document.hidden || pollingSetup || pending) return;
+    if(!dialog.open && status.hermes_ready) return;
+    pollingSetup = true;
+    try { await refresh(); } catch {} finally { pollingSetup = false; }
+  }, 1100);
 })();
