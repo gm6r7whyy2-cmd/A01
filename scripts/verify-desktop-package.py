@@ -36,7 +36,7 @@ if __name__ == 'package_probe':
                 time.sleep(.1)
             assert window.evaluate_js("document.querySelector('#desktop-setup').open")
             assert window.evaluate_js("document.querySelector('#setup-progress [aria-current=step]').textContent === '1. AI hisobi'")
-            wait = time.monotonic() + 620
+            wait = time.monotonic() + 1450
             while time.monotonic() < wait:
                 setup = window._js_api.invoke('setup-status', {})
                 if setup.get('result', {}).get('hermes_ready'):
@@ -227,13 +227,22 @@ def probe_macos(root, project):
     subprocess.run(['uv', 'sync', '--python', '3.11', '--frozen', '--no-install-project',
                     '--no-dev', '--extra', 'calls', '--extra', 'desktop'],
                    cwd=project, env=env, check=True, timeout=120)
-    smoke = (
-        "import ntgcalls, webview; from docx import Document; from pptx import Presentation; "
-        "from personal_agent.desktop_rpc import dispatch; "
-        "assert dispatch('snapshot')['memory']['sources'] == 0"
-    )
+    smoke = """
+import ntgcalls, webview
+from docx import Document
+from pptx import Presentation
+from personal_agent.desktop_rpc import dispatch
+from personal_agent.desktop_setup import DesktopSetup
+
+assert dispatch('snapshot')['memory']['sources'] == 0
+setup = DesktopSetup(lambda: None)
+try:
+    assert setup.invoke('ai-install', {})['hermes_ready']
+finally:
+    setup.close()
+"""
     subprocess.run([str(runtime/'bin/python'), '-c', smoke],
-                   cwd=project, env=env, check=True, timeout=30)
+                   cwd=project, env=env, check=True, timeout=1520)
     print('macOS package verified: mounted DMG, app bundle, launcher and packaged runtime')
 
 
@@ -257,7 +266,7 @@ def probe(root, project, launcher):
             root/'local/Yordamchi-Desktop/setup.log')
     process = subprocess.Popen([str(launcher)],env=env)
     try:
-        deadline = time.monotonic() + 780
+        deadline = time.monotonic() + 1560
         while time.monotonic() < deadline:
             if result_path.exists():
                 try:

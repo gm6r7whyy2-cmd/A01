@@ -52,7 +52,7 @@ class DesktopSetup:
 
     def invoke(self, action, data):
         call = asyncio.run_coroutine_threadsafe(self.handle(action, data), self.loop)
-        return call.result(650 if action == 'ai-install' else 70)
+        return call.result(1500 if action == 'ai-install' else 70)
 
     def close(self):
         future = asyncio.run_coroutine_threadsafe(self.cleanup(), self.loop)
@@ -155,7 +155,7 @@ class DesktopSetup:
                 process = await asyncio.create_subprocess_exec(*args, env=env, stdout=log,
                     stderr=asyncio.subprocess.STDOUT, creationflags=flags)
                 try:
-                    await asyncio.wait_for(process.wait(), 540)
+                    await asyncio.wait_for(process.wait(), 1200)
                 finally:
                     await stop_process(process)
             candidate = await probe() if not process.returncode else None
