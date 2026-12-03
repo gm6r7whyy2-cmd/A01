@@ -10,6 +10,12 @@
   font-weight: 400 800;
   font-display: swap;
 }
+@font-face {
+  font-family: Oxanium;
+  src: url("./assets/oxanium.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
 
 :root {
   color-scheme: dark;
@@ -103,14 +109,13 @@ button { font: inherit; }
   padding-block: clamp(3.2rem, 7.5vw, 7rem);
 }
 .hero-copy { position: relative; max-width: min(50%, 42rem); }
-h1 {
-  max-width: 11.8ch;
-  font-size: clamp(3.1rem, 6.4vw, 6.35rem);
-  line-height: 1;
-  letter-spacing: -.071em;
-  font-weight: 640;
+.hero-copy h1 {
+  font-family: Oxanium, var(--display);
+  font-size: clamp(3rem, 6vw, 5.6rem);
+  line-height: 1.04;
+  letter-spacing: -.035em;
+  font-weight: 600;
 }
-.hero-copy > p { max-width: 37ch; margin-top: 1.35rem; color: #d1def2; font-size: clamp(1rem, 1.5vw, 1.2rem); }
 .actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1.65rem; }
 .other-platforms { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; margin-top: .55rem; color: #d1def2; font-size: .9rem; font-weight: 700; }
 .other-platforms:hover, .text-link:hover { color: var(--accent); text-decoration: underline; }
@@ -299,7 +304,7 @@ h2 { font-size: clamp(2.1rem, 4.5vw, 4.3rem); font-weight: 580; line-height: 1.0
   .nav-download-label { display: none; }
   .hero-copy { max-width: min(57%, 38rem); }
   .scene-robot img { object-position: center 58%; }
-  h1 { font-size: clamp(2.75rem, 7vw, 4.3rem); }
+  .hero-copy h1 { font-size: clamp(2.65rem, 6.2vw, 4.3rem); }
   .actions .button { padding-inline: .75rem; }
 }
 @media (max-width: 690px) {
@@ -322,8 +327,7 @@ h2 { font-size: clamp(2.1rem, 4.5vw, 4.3rem); font-weight: 580; line-height: 1.0
   .motion-active .scene-robot { transform: translate3d(calc(-5% * var(--progress)), calc(-11% * var(--progress)), calc(72px * var(--progress))) rotateY(calc(-16deg * var(--progress))); }
   .scene-veil { background: linear-gradient(180deg, #050914 1%, #050914ee 35%, #0509146c 51%, transparent 69%, #080c15 100%); }
   .scene-next { right: auto; left: 0; bottom: 1rem; }
-  h1 { max-width: 13ch; font-size: clamp(2.4rem, 10.7vw, 4.45rem); letter-spacing: -.052em; }
-  .hero-copy > p { margin-top: .85rem; }
+  .hero-copy h1 { font-size: clamp(2.05rem, 8.6vw, 3.65rem); }
   .actions { margin-top: 1.15rem; }
   .hero .button { font-size: .9rem; }
   .section-title, .showcase, .faq { grid-template-columns: 1fr; gap: .9rem; }
