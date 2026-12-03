@@ -4,19 +4,15 @@ on:
     branches: [main]
     paths: ['site/**', 'scripts/privacy_scan.py', '.github/workflows/pages.yml']
   workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: a01-pages
   cancel-in-progress: true
 jobs:
-  publish:
+  package:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@v4
       - name: Check the published files
@@ -25,5 +21,31 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Wait for the Pages artifact to be listed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The Actions API can briefly omit an artifact after a successful upload.
+          for attempt in {1..7}; do
+            if [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.total_count')" == 1 ]]; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 7 ]]; then
+              sleep 5
+            fi
+          done
+          echo "::error::Expected one github-pages artifact for this workflow run."
+          exit 1
       - uses: actions/deploy-pages@v4
         id: deployment
