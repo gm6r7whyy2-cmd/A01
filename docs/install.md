@@ -41,6 +41,6 @@ Xato haqidagi ommaviy GitHub xabariga API kalitlari, telefon raqamlari, Telegram
 
 ## Ochiq sayt va domen
 
-Landing sahifasi GitHub Pages’da, manba kodi esa loyiha ichidagi site papkasida. Asosiy branchga sayt o‘zgarishi yuborilganda faqat shu papka nashr qilinadi. Joriy manzil https://xamidjonovk.github.io/A01/ . A01.uz bilan ishlash bosqichida domen egaligini GitHub’da tasdiqlash, GitHub Pages sozlamasiga maxsus domen kiritish va registratordagi DNS yozuvlarini moslash kerak.
+Landing sahifasi GitHub Pages’da, manba kodi esa loyiha ichidagi site papkasida. Asosiy branchga sayt o‘zgarishi yuborilganda faqat shu papka nashr qilinadi. Sayt [a01.uz](https://a01.uz/) manzilida ishlaydi. GitHub Pages HTTP so‘rovlarini HTTPS’ga yo‘naltiradi.
 
 A01 yangi Python importi personal_agent va yangi a01 terminal buyrug‘i bilan ishlaydi. Mavjud ma’lumot papkasi, hpa terminal taxallusi va platforma identifikatorlari yangilanishlar bilan moslik uchun saqlanadi.

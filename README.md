@@ -4,7 +4,7 @@
   <p><a href="https://github.com/xamidjonovk/A01/actions/workflows/ci.yml"><img src="https://github.com/xamidjonovk/A01/actions/workflows/ci.yml/badge.svg" alt="Platforma sinovlari"></a></p>
   <p><strong>Kompyuteringizda ishlaydigan shaxsiy AI yordamchi.</strong></p>
   <p>Suhbat, ovoz, Telegram, xotira va telefoningizdagi boshqaruv — o‘zbek tilida.</p>
-  <p><a href="https://xamidjonovk.github.io/A01/">A01 sayti</a> · <a href="#ornatish">O‘rnatish</a> · <a href="#telefonni-ulash">Telefonni ulash</a> · <a href="docs/architecture.md">Arxitektura</a> · <a href="https://github.com/xamidjonovk/A01/releases">Relizlar</a></p>
+  <p><a href="https://a01.uz/">A01 sayti</a> · <a href="#ornatish">O‘rnatish</a> · <a href="#telefonni-ulash">Telefonni ulash</a> · <a href="docs/architecture.md">Arxitektura</a> · <a href="https://github.com/xamidjonovk/A01/releases">Relizlar</a></p>
 </div>
 
 ## Nimalar qila oladi?
