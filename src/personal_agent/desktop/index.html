@@ -346,9 +346,13 @@
       <button type="button" id="setup-close" class="button">Keyinroq</button>
     </header>
     <ol id="setup-progress" aria-label="Dastlabki sozlash qadamlari" hidden>
-      <li>1. AI hisobi</li><li>2. Ixtiyoriy ulanishlar</li>
+      <li>1. AI hisobi</li><li>2. Ovoz va Telegram</li>
     </ol>
     <div id="setup-scroll">
+      <div id="setup-runtime" hidden>
+        <p id="setup-runtime-message" role="status"></p>
+        <button type="button" class="button" data-setup-action="retry-runtime" hidden>Qayta urinib ko‘rish</button>
+      </div>
       <div id="setup-panel"></div>
       <p id="setup-saved" role="status"></p>
       <p id="setup-feedback" role="status"></p>

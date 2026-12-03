@@ -30,25 +30,46 @@ if __name__ == 'package_probe':
                 if window.evaluate_js("document.body.dataset.setupReady==='true'"):
                     break
                 time.sleep(.1)
-            assert window.evaluate_js("!document.querySelector('#desktop-setup').open && !document.querySelector('#agent-studio').hidden")
-            window.evaluate_js("document.querySelector('#first-setup').click(); true")
             for attempt in range(100):
                 if window.evaluate_js("document.querySelector('#desktop-setup').open"):
                     break
                 time.sleep(.1)
             assert window.evaluate_js("document.querySelector('#desktop-setup').open")
             assert window.evaluate_js("document.querySelector('#setup-progress [aria-current=step]').textContent === '1. AI hisobi'")
+            wait = time.monotonic() + 620
+            while time.monotonic() < wait:
+                setup = window._js_api.invoke('setup-status', {})
+                if setup.get('result', {}).get('hermes_ready'):
+                    break
+                if window.evaluate_js("!document.querySelector('[data-setup-action=retry-runtime]').hidden"):
+                    raise RuntimeError(window.evaluate_js("document.querySelector('#setup-runtime-message').textContent"))
+                time.sleep(.5)
+            else:
+                raise RuntimeError('Hermes was not ready after automatic setup')
+            from docx import Document
+            from pptx import Presentation
+            document = Document()
+            document.add_paragraph('O‘zbekcha qisqa qo‘llanma')
+            doc_path = result.parent/'sinov.docx'
+            document.save(doc_path)
+            assert Document(doc_path).paragraphs[0].text == 'O‘zbekcha qisqa qo‘llanma'
+            slides = Presentation()
+            slides.slides.add_slide(slides.slide_layouts[0]).shapes.title.text = 'Vazifalar'
+            ppt_path = result.parent/'sinov.pptx'
+            slides.save(ppt_path)
+            assert Presentation(ppt_path).slides[0].shapes.title.text == 'Vazifalar'
             window.evaluate_js("document.querySelector('#setup-close').click(); true")
             window.evaluate_js("document.querySelector('a[href=\\\"#agent\\\"]').click(); true")
             assert window.evaluate_js("Boolean(window.jarvisFace && document.querySelector('#jarvis-face').width > 0)")
             assert window.evaluate_js("document.querySelector('#jarvis-face').toDataURL().length > 10000")
             window.evaluate_js("document.querySelector('#live-toggle').click(); true")
             for attempt in range(100):
-                if window.evaluate_js("document.querySelector('#live-error').textContent.includes('Gemini')"):
+                if window.evaluate_js("document.querySelector('#desktop-setup').open && document.querySelector('#setup-panel [name=voice]').value==='gemini'"):
                     break
                 time.sleep(.1)
             else:
-                raise RuntimeError('Missing key was not shown during live startup')
+                raise RuntimeError('Missing voice key did not open setup')
+            window.evaluate_js("document.querySelector('#setup-close').click(); true")
             if sys.platform == 'win32':
                 import ctypes
                 from personal_agent.windows_identity import APP_ID
@@ -170,7 +191,17 @@ def main():
                     subprocess.run(f'"{uninstaller}" /S _?={install}',check=True,timeout=60)
             return
         if sys.platform == 'darwin':
-            subprocess.run(['ditto','-x','-k',str(ROOT/'dist/A01-macOS.zip'),str(root)],check=True)
+            if '--dmg' in sys.argv:
+                with tempfile.TemporaryDirectory(prefix='a01-mount-') as mount:
+                    subprocess.run(['hdiutil','attach',str(ROOT/'dist/A01-macOS.dmg'),'-nobrowse','-readonly',
+                                    '-mountpoint',mount], check=True)
+                    try:
+                        assert os.readlink(Path(mount)/'Applications') == '/Applications'
+                        subprocess.run(['ditto',str(Path(mount)/'A01.app'),str(root/'A01.app')],check=True)
+                    finally:
+                        subprocess.run(['hdiutil','detach',mount],check=True)
+            else:
+                subprocess.run(['ditto','-x','-k',str(ROOT/'dist/A01-macOS.zip'),str(root)],check=True)
             contents = root/'A01.app/Contents'
             subprocess.run(['plutil','-lint',str(contents/'Info.plist')],check=True)
             plist = plistlib.loads((contents/'Info.plist').read_bytes())
@@ -202,11 +233,12 @@ def probe(root, project, launcher):
                HOME=str(root/'home'), LOCALAPPDATA=str(root/'local'), WEBVIEW2_USER_DATA_FOLDER=str(root/'edge'),
                UV_CACHE_DIR=subprocess.check_output(['uv','cache','dir'],text=True).strip())
     result_path = instance/'result.json'
-    logs = (instance/'startup.log', root/'home/Library/Application Support/Yordamchi Desktop/launch.log',
+    logs = (instance/'startup.log', instance/'hermes-install.log',
+            root/'home/Library/Application Support/Yordamchi Desktop/launch.log',
             root/'local/Yordamchi-Desktop/setup.log')
     process = subprocess.Popen([str(launcher)],env=env)
     try:
-        deadline = time.monotonic() + 180
+        deadline = time.monotonic() + 780
         while time.monotonic() < deadline:
             if result_path.exists():
                 try:
@@ -214,7 +246,10 @@ def probe(root, project, launcher):
                 except json.JSONDecodeError:  # The native probe is still writing the result.
                     time.sleep(.2)
                     continue
-                assert result.get('ok'), result
+                if not result.get('ok'):
+                    details = '\n'.join(log.read_text(encoding='utf-8', errors='replace')[-4000:]
+                                        for log in logs[1:] if log.exists())
+                    raise RuntimeError(f"{result.get('error')}\n{details}")
                 import psutil
                 try:
                     psutil.Process(result['pid']).wait(timeout=15)

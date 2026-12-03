@@ -18,18 +18,24 @@ def check(browser, platform):
     assert not page.locator('.loading-surface').is_visible()
 
     state = {'desktop_completed':False,'auth':{},'provider':'openai-codex','ai_model':'gpt-6.1-terra',
-             'permissions':{},'platform':platform,'hermes_installed':True,'voice_provider':'gemini',
+             'permissions':{},'platform':platform,'hermes_installed':False,'hermes_ready':False,'voice_provider':'gemini',
              'gemini_model':'gemini-3.8-live','openai_model':'gpt-realtime-2.1','google':{},
              'google_services':[],'deploy':{},'router_model':'openrouter/auto'}
     events = []
     finished = []
     voice_attempts = 0
+    install_attempts = 0
     def invoke(action, data):
-        nonlocal voice_attempts
+        nonlocal voice_attempts, install_attempts
         events.append(action)
         result = {}
         if action == 'setup-status':
             result = state
+        elif action == 'setup-ai-install':
+            install_attempts += 1
+            if install_attempts == 1:
+                return {'ok':False,'error':'Sinov o‘rnatish xatosi'}
+            state.update(hermes_installed=True, hermes_ready=True)
         elif action == 'setup-permission':
             state['permissions'][data['name']] = True
             result = state
@@ -37,10 +43,18 @@ def check(browser, platform):
             if data['provider'] == 'openrouter':
                 assert data['key'] == 'router-fixture-only'
                 state.update(provider='openrouter', ai_connected=True, ai_verified=True)
+            elif data['provider'] == 'anthropic-subscription':
+                assert data['consent'] and not data['key']
+                state['auth'] = {'phase':'waiting','provider':'anthropic',
+                                 'urls':['https://claude.ai/oauth/authorize']}
             else:
                 assert data['provider'] == 'openai-codex'
                 state['auth'] = {'phase':'waiting','provider':'openai-codex','code':'HEL0-TEST',
                                  'urls':['https://auth.openai.com/codex/device']}
+        elif action == 'setup-ai-auth-code':
+            assert data['code'] == 'claude-fixture-code'
+            state.update(provider='anthropic', ai_auth_mode='oauth', ai_connected=True, ai_verified=False,
+                         auth={'phase':'connected','provider':'anthropic'})
         elif action == 'setup-ai-test':
             state['ai_verified'] = True
             result = {'text':'Salom!'}
@@ -51,7 +65,7 @@ def check(browser, platform):
             voice_attempts += 1
             if voice_attempts == 1:
                 return {'ok':False,'error':'Sinov ulanish xatosi'}
-            state['voice_ready'] = True
+            state.update(voice_ready=True, voice_key_present=True)
         elif action == 'setup-bot':
             assert data['key']=='fixture-only'
             result = {'link':'https://t.me/example_bot?start=fixture'}
@@ -78,8 +92,6 @@ def check(browser, platform):
     page.reload()
     dialog = page.locator('#desktop-setup')
     page.wait_for_function("document.body.dataset.setupReady === 'true'")
-    assert not dialog.is_visible() and page.locator('#agent-studio').is_visible()
-    page.locator('#first-setup').click()
     dialog.wait_for()
     SCREEN.parent.mkdir(parents=True,exist_ok=True)
     page.screenshot(path=SCREEN.with_stem(f'onboarding-{platform}'))
@@ -88,6 +100,10 @@ def check(browser, platform):
     assert page.locator('#setup-progress [aria-current=step]').inner_text() == '1. AI hisobi'
     assert next_step.is_disabled()
     assert not dialog.get_by_role('button',name='AI javobini sinash').is_visible()
+    page.get_by_text('Sinov o‘rnatish xatosi').wait_for()
+    assert page.get_by_role('button',name='ChatGPT’ga kirish').is_disabled()
+    page.get_by_role('button',name='Qayta urinib ko‘rish').click()
+    page.wait_for_function("document.querySelector('[data-setup-action=connect-ai]').disabled === false")
     dialog.get_by_role('button',name='Keyinroq').click()
     assert page.locator('#agent-studio').is_visible() and 'setup-finish' not in events
     page.locator('#first-setup').click()
@@ -99,8 +115,8 @@ def check(browser, platform):
     state.update(ai_connected=True, auth={'phase':'connected'})
     page.get_by_role('button',name='AI javobini sinash').click()
     next_step.click()
-    page.get_by_role('heading',name='Ixtiyoriy ulanishlar').wait_for()
-    assert page.locator('#setup-progress [aria-current=step]').inner_text() == '2. Ixtiyoriy ulanishlar'
+    page.get_by_role('heading',name='Ovoz va Telegram').wait_for()
+    assert page.locator('#setup-progress [aria-current=step]').inner_text() == '2. Ovoz va Telegram'
     assert next_step.is_enabled()
     page.screenshot(path=SCREEN.with_stem(f'connections-{platform}'))
     page.set_viewport_size({'width':360,'height':560})
@@ -163,8 +179,15 @@ def check(browser, platform):
     page.keyboard.press('Escape')
     page.evaluate("window.dispatchEvent(new Event('setup-connections'))")
     dialog.locator('[data-setup-view=ai]').click()
+    dialog.get_by_label('AI xizmati').select_option('anthropic-subscription')
+    dialog.get_by_role('checkbox',name='Claude Max va qo‘shimcha kreditdan foydalanishni tasdiqlayman').check()
+    dialog.get_by_role('button',name='Claude hisobiga kirish').click()
+    dialog.get_by_label('Claude tasdiqlash kodi').fill('claude-fixture-code')
+    dialog.get_by_role('button',name='Kodni tasdiqlash').click()
+    dialog.get_by_role('button',name='AI javobini sinash').click()
+    dialog.get_by_text('AI javobi tekshirildi.').wait_for()
     dialog.get_by_label('AI xizmati').select_option('openrouter')
-    dialog.get_by_label('API kaliti').fill('router-fixture-only')
+    dialog.get_by_label('API kaliti', exact=True).fill('router-fixture-only')
     dialog.get_by_role('button',name='Kalitni ulash va sinash').click()
     dialog.get_by_text('AI javobi tekshirildi.').wait_for()
     assert not errors, errors
@@ -176,7 +199,6 @@ def check(browser, platform):
     page.expose_function('fixtureBridge', invoke)
     page.add_init_script('window.pywebview={api:{invoke:(a,b)=>window.fixtureBridge(a,b)}}')
     page.goto(URL)
-    page.get_by_role('button',name='Sozlashni davom ettirish').click()
     page.get_by_role('button',name='A01’ni ochish').click()
     page.locator('#desktop-setup').wait_for(state='hidden')
     assert finished[-1] == {'start_bot': False, 'start_telegram': False}

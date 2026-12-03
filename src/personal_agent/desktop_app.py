@@ -12,7 +12,7 @@ from pathlib import Path
 
 from filelock import FileLock, Timeout
 
-from .voice_common import APP_HOME
+from .voice_common import APP_HOME, instance_environment
 
 
 class DesktopApi:
@@ -56,7 +56,7 @@ class DesktopApi:
             return self._subagent_telegram
 
     def _run(self, command, *, input=None, timeout=35, local=False):
-        env = dict(os.environ, HPA_HOME=str(self._home), PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
+        env = instance_environment(self._home)
         result = subprocess.run(command, input=input, capture_output=True, text=True, encoding='utf-8',
             errors='replace', timeout=timeout, env=env,
             creationflags=0x08000000 if os.name == 'nt' else 0)

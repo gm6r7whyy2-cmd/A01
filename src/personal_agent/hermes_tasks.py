@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import re
 import sqlite3
 import time
 import uuid
@@ -16,6 +17,20 @@ from .personalization import context as personal_context
 
 LOCKS = {}
 _knowledge = None
+HERMES_MISSING = 'Hermes hali tayyor emas. A01’da AI hisobini sozlash oynasini oching.'
+OFFICE_MODULES = {'docx', 'pptx', 'lxml', 'openpyxl'}
+
+
+def missing_module_message(module):
+    if module in OFFICE_MODULES:
+        return f'Hujjat kutubxonasi topilmadi ({module}). A01’dagi Python bilan qayta bajaring.'
+    return f'Vazifa muhiti tiklanishi kerak. Yetishmayotgan modul: {module}.'
+
+
+def task_error(error):
+    if isinstance(error, ModuleNotFoundError) and re.fullmatch(r'[\w.]+', error.name or ''):
+        return missing_module_message(error.name)
+    return scrub(str(error))[:800] or 'Vazifa bajarilmadi.'
 
 
 def knowledge():
@@ -161,7 +176,7 @@ async def _run_task(task,session_key,*,learn,source_trust,project=None,delegatio
     if provider != 'openrouter':env.pop('OPENROUTER_API_KEY',None)
     grant = None
     if learn:
-        from .onboarding import command_prefix
+        from .onboarding import command_prefix, python_prefix
         from .setup_wizard import private_json
         from .telegram_task_tools import scope_file
         identifier = uuid.uuid4().hex
@@ -170,6 +185,9 @@ async def _run_task(task,session_key,*,learn,source_trust,project=None,delegatio
         private_json(grant,{'agent':delegation.get('id') if delegation else None, 'preferred':preferred,
                             'expires':time.time()+int(CONFIG['hermes_timeout_seconds'])+20})
         prompt += (
+            "\n\nFor requested Office deliverables, use the A01 Python interpreter to run your script: "
+            f"{python_prefix()} SCRIPT_PATH. It includes docx, pptx and openpyxl. "
+            "Save the files in the task workspace and verify them before reporting or sending them. "
             "\n\nTELEGRAM OPERATIONS FOR THIS TASK\n"
             f"Use native terminal: {command_prefix()} telegram-task {identifier} OPERATION --input JSON_FILE\n"
             "Write parameters as a JSON object via the file tool, never interpolate chat content into shell commands. "
@@ -196,9 +214,9 @@ async def _run_task(task,session_key,*,learn,source_trust,project=None,delegatio
             process=await asyncio.create_subprocess_exec(*args,stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,cwd=project["path"] if project else str(ROOT),env=env,creationflags=0x08000000 if os.name=='nt' else 0)
         except FileNotFoundError:
-            return {'ok':False,'error':'Hermes not found; run hpa doctor and install Hermes'}
+            return {'ok':False,'error':HERMES_MISSING}
         try:
-            stdout,_=await asyncio.wait_for(process.communicate(prompt.encode()),CONFIG['hermes_timeout_seconds'])
+            stdout,stderr=await asyncio.wait_for(process.communicate(prompt.encode()),CONFIG['hermes_timeout_seconds'])
         except (asyncio.TimeoutError,asyncio.CancelledError) as error:
             if process.returncode is None: process.kill();await process.wait()
             if isinstance(error,asyncio.CancelledError): raise
@@ -207,7 +225,11 @@ async def _run_task(task,session_key,*,learn,source_trust,project=None,delegatio
         if grant:
             grant.unlink(missing_ok=True)
     result=parse_result(stdout)
-    if not result:return {'ok':False,'error':f'Missing Hermes structured result (exit {process.returncode})'}
+    if not result:
+        missing = re.search(rb"ModuleNotFoundError: No module named ['\"]([\w.]+)['\"]", stderr)
+        message = missing_module_message(missing[1].decode('ascii')) if missing else (
+            f'Hermes javob qaytarmadi (chiqish kodi {process.returncode}). AI hisobini sinab ko‘ring.')
+        return {'ok':False,'error':message}
     if learn and result.get('session_id'):await asyncio.to_thread(save_session,session_key,result['session_id'],old)
     output={'ok':process.returncode==0 and result.get('exit_code',0)==0,'text':result.get('text','')[:30000],'error':result.get('error','')[:1200]}
     if learn and not delegation and output['text']:

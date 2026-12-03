@@ -16,7 +16,9 @@
 
 ## Birinchi sozlash
 
-Windows va macOS’da **Sozlashni boshlash**ni bosing, AI hisobini ulang va javobini sinang. **Ixtiyoriy ulanishlar** sahifasida ovoz, kompyuter ruxsatlari, Telegram va boshqa xizmatlarni sozlashingiz yoki **A01’ni ochish**ni bosishingiz mumkin. Hisoblarni keyin **Agent → Ulanishlar → Ilovani sozlash** orqali qo‘shing.
+Windows va macOS’da birinchi sozlash avtomatik ochiladi. A01 Hermes va hujjat kutubxonalarini yuklaydi. AI hisobini ulang va javobini sinang. ChatGPT obunasi, Claude Max bilan qo‘shimcha kredit, Claude API yoki OpenRouter’dan foydalanishingiz mumkin.
+
+**Ovoz va Telegram** bosqichida jonli suhbat uchun Gemini Live yoki OpenAI Realtime kalitini kiriting. Telegram orqali xabar va fayl yuborish uchun akkaunt yoki botni ulang. Bularni keyin **Sozlamalar → Ulanishlar → Barcha ulanishlar** orqali ham sozlash mumkin.
 
 ## Linux
 
@@ -45,6 +47,6 @@ Xato haqidagi ommaviy GitHub xabariga API kalitlari, telefon raqamlari, Telegram
 
 ## Ochiq sayt va domen
 
-Landing sahifasi GitHub Pages’da, manba kodi esa loyiha ichidagi site papkasida. Asosiy branchga sayt o‘zgarishi yuborilganda faqat shu papka nashr qilinadi. Sayt [a01.uz](https://a01.uz/) manzilida ishlaydi. GitHub Pages HTTP so‘rovlarini HTTPS’ga yo‘naltiradi.
+Landing sahifasi GitHub Pages’da, manba kodi esa loyiha ichidagi site papkasida. Asosiy branchga sayt o‘zgarishi yuborilganda faqat shu papka nashr qilinadi. Joriy manzil https://xamidjonovk.github.io/A01/ . A01.uz bilan ishlash bosqichida domen egaligini GitHub’da tasdiqlash, GitHub Pages sozlamasiga maxsus domen kiritish va registratordagi DNS yozuvlarini moslash kerak.
 
 A01 yangi Python importi personal_agent va yangi a01 terminal buyrug‘i bilan ishlaydi. Mavjud ma’lumot papkasi, hpa terminal taxallusi va platforma identifikatorlari yangilanishlar bilan moslik uchun saqlanadi.

@@ -20,6 +20,10 @@
     submit.disabled = true;
     answer.textContent = 'Jarvis javob tayyorlamoqda…';
     try {
+      if (state.env === 'local' && !await window.requireDesktopSetup('ai')) {
+        answer.textContent = 'Jarvisga yozish uchun AI hisobini ulang.';
+        return;
+      }
       const result = await rpc('hud-chat',{text});
       if (result.error || !result.text) {
         answer.textContent = result.error || 'Javob olinmadi.';
@@ -241,6 +245,11 @@
     revision++;
     toggle.disabled = stop.disabled = true;
     try {
+      if (!end && state.env === 'local' && !await window.requireDesktopSetup('voice')) {
+        error.hidden = false;
+        error.textContent = 'Jonli suhbat uchun ovoz xizmatini va mikrofonni sozlang.';
+        return;
+      }
       const result = await rpc(end ? 'live-stop' : 'live-start', {
         mode:null, headphones:headphones.checked,
         input_device:audioInputs.input.value === '' ? null : Number(audioInputs.input.value),

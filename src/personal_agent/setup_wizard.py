@@ -129,7 +129,8 @@ class SetupWizard:
             # A successful CLI OAuth flow stored its own credential. Verify routing config too.
             for key,value in [('model.provider',provider),('model.default',model),('fallback_providers','[]')]:
                 await self.configure(key,value)
-            save_config({'hermes_provider':provider,'hermes_model':model,'ai_connected':True,'ai_verified':False})
+            save_config({'hermes_provider':provider,'hermes_model':model,'ai_connected':True,'ai_verified':False,
+                         'anthropic_api_enabled':False})
             from .hermes_tasks import reset_session
             await asyncio.to_thread(reset_session)
             self.auth['phase']='connected'

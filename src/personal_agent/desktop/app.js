@@ -513,6 +513,10 @@ document.addEventListener('submit',async event=>{
   const data=Object.fromEntries(new FormData(form));
   document.activeElement?.blur();
   if(form.id==='task-form'){
+    if(state.env==='local' && data.kind==='task'){
+      try {if(!await window.requireDesktopSetup('ai')) return;}
+      catch(error){toast(error.message,true);return;}
+    }
     const now=data.when==='now';
     const when=now?{now,at:new Date(Date.now()+8000).toISOString()}:{local_at:data.at};
     if(await mutate('desktop-job',{op:'schedule',kind:data.kind,...when,text:data.text,repeat:data.repeat},'Vazifa navbatga qo‘shildi')){delete state.drafts[state.env+':task'];$('#workspace-dialog').close();render();}

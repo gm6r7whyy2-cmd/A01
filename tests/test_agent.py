@@ -68,6 +68,19 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         await self.agent.close()
         self.directory.cleanup()
 
+    async def test_scheduled_task_reports_the_missing_module(self):
+        job = self.store.schedule("task", (now() + timedelta(hours=1)).isoformat(), "Hujjat tayyorlang.")
+        job["status"] = "running"
+        self.store.save()
+        with patch("personal_agent.telegram_agent.run_task", new_callable=AsyncMock,
+                   side_effect=ModuleNotFoundError(name="docx")):
+            await self.agent.run_job(job)
+        stored = Store(self.store.path).data["jobs"][0]
+        self.assertEqual(stored["status"], "failed")
+        self.assertIn("docx", stored["error"])
+        self.assertNotEqual(stored["error"], "ModuleNotFoundError")
+        self.agent.notify.assert_awaited_once()
+
     def event(self, sender=111, chat=111, message_id=10):
         message = SimpleNamespace(id=message_id, date=now(), raw_text="topshiriq", media=None)
         return SimpleNamespace(is_private=chat > 0, sender_id=sender, chat_id=chat,

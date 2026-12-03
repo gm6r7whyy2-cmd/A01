@@ -1,8 +1,10 @@
 $ErrorActionPreference = 'Stop'
+$systemModules = Join-Path $PSHOME 'Modules'
+$env:PSModulePath = $systemModules + [IO.Path]::PathSeparator + $env:PSModulePath
+Import-Module (Join-Path $systemModules 'Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1')
 $profilePath = $env:HERMES_HOME
 if (-not $profilePath) { throw 'Hermes instance path is missing.' }
 $command = Join-Path $profilePath 'bin\hermes.exe'
-if (Test-Path -LiteralPath $command) { exit 0 }
 $ref = 'bf0203a794a07aac3ff764972ab9087baa4e4f4e'
 $setupFile = Join-Path ([IO.Path]::GetTempPath()) ('yordamchi-ai-' + [guid]::NewGuid() + '.ps1')
 try {

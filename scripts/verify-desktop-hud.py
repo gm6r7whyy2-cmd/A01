@@ -56,7 +56,8 @@ def check(browser, name):
         elif action == 'poll':
             return {'ok': True, 'environments': {'local': {'data': profile}}, 'operation': None}
         elif action == 'setup-status':
-            return {'ok': True, 'result': {'desktop_completed': True, 'auth': {}, 'permissions': {},
+            return {'ok': True, 'result': {'desktop_completed': True, 'auth': {}, 'permissions': {'microphone': True},
+                                          'hermes_ready': True, 'ai_verified': True, 'voice_key_present': True,
                                           'google_services': [], 'google': {}, 'deploy': {}}}
         elif action == 'hud-chat':
             return {'ok': True, 'result': {'text': 'Jarvis javobi'}}

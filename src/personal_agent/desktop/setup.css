@@ -44,6 +44,14 @@
   padding: 4px var(--setup-inset) 18px;
 }
 #setup-panel { font-size: 14px; line-height: 1.5; }
+#setup-runtime {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--accent);
+  background: var(--field);
+  font-size: 13px;
+}
+#setup-runtime button { margin-top: 8px; }
 #setup-panel p { margin-bottom: 10px; line-height: 1.5; }
 #setup-panel p:last-child { margin-bottom: 0; }
 #setup-panel label { display: grid; gap: 5px; margin: 12px 0; }

@@ -82,7 +82,7 @@ jobs:
         run: |
           uv run --no-sync python scripts/build_desktop.py
           uv run --no-sync python scripts/build_dmg.py dist/A01-macOS.zip dist/A01-macOS.dmg
-          uv run --no-sync python scripts/verify-desktop-package.py
+          uv run --no-sync python scripts/verify-desktop-package.py --dmg
       - if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:

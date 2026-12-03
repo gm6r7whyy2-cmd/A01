@@ -9,15 +9,16 @@
   const progress = dialog.querySelector('#setup-progress');
   const sections = {
     ai: ['AI hisobini ulang', 'Jarvisga yozish va topshiriq berish'],
-    connections: ['Ixtiyoriy ulanishlar'],
-    voice: ['Jonli ovoz', 'Jarvis bilan gaplashish'],
+    connections: ['Ovoz va Telegram'],
+    voice: ['Jonli ovoz', 'Gemini Live yoki OpenAI Realtime kaliti'],
     permissions: ['Kompyuter ruxsatlari', 'Mikrofon, ekran va boshqaruv'],
     telegram: ['Telegram akkaunt', 'Xabarlar va qo‘ng‘iroqlar'],
     bot: ['Telegram bot', 'Bot orqali topshiriq berish'],
     accounts: ['Google va Instagram', 'Pochta, kalendar, jadvallar va profil'],
     server: ['VPS server', 'Telegram botni serverda ishlatish'],
   };
-  const providers = {'openai-codex':'ChatGPT obunasi', openrouter:'OpenRouter', anthropic:'Claude API'};
+  const providers = {'openai-codex':'ChatGPT obunasi', 'anthropic-subscription':'Claude Max obunasi',
+    anthropic:'Claude API kaliti', openrouter:'OpenRouter'};
   const permissions = [
     ['microphone', 'Mikrofon', 'Jonli suhbatda ovozingizni eshitish'],
     ['screen', 'Ekranni ko‘rish', 'Ekrandagi savollarga javob berish'],
@@ -32,6 +33,8 @@
   let provider = 'openai-codex';
   let voice = 'gemini';
   let repairTelegram = false;
+  let preparingRuntime = false;
+  let runtimeError = '';
 
   const link = (text,url) => '<button type="button" class="setup-link" data-url="' + esc(url) + '">' + text + '</button>';
   const action = (text, operation, extra='') =>
@@ -40,7 +43,9 @@
     '" type="' + type + '" value="' + esc(value) + '" placeholder="' + esc(placeholder) + '" autocomplete="off"></label>';
   const read = name => panel.querySelector('[name="' + name + '"]')?.value.trim() || '';
   const clear = (...names) => names.forEach(name => {const input=panel.querySelector('[name="' + name + '"]');if(input)input.value='';});
-  const aiVerified = () => status.ai_verified && status.provider === provider;
+  const selectedProvider = () => status.provider === 'anthropic' && status.ai_auth_mode === 'oauth'
+    ? 'anthropic-subscription' : status.provider;
+  const aiVerified = () => status.ai_verified && status.hermes_ready && selectedProvider() === provider;
   const aiWaiting = () => status.auth.phase === 'waiting';
   const permissionCheck = ([name,label,description]) =>
     '<label class="setup-check"><input type="checkbox" data-permission="' + name + '" ' +
@@ -54,9 +59,9 @@
     switch(view) {
     case 'connections':
       return '<p>' + (mode==='wizard'
-        ? 'Matnli suhbat tayyor. Istagan xizmatni hozir ulang yoki shu yerdan A01’ni oching.'
+        ? 'Matnli suhbat tayyor. Ovoz uchun Gemini Live kalitini kiriting. Xabar yoki fayl yuborish uchun Telegram akkaunti yoki botni ulang. Bularni keyin ham sozlashingiz mumkin.'
         : 'Kerakli xizmatni tanlang.') + '</p><ul id="setup-connections">' +
-        (mode==='wizard' ? [] : ['ai']).concat(['voice','permissions','telegram','bot','accounts','server']).map(tile).join('') +
+        (mode==='wizard' ? [] : ['ai']).concat(['voice','telegram','bot','permissions','accounts','server']).map(tile).join('') +
         '</ul><div id="setup-start-services" hidden></div>';
     case 'permissions':
       return '<p>Jarvis ishlatishi kerak bo‘lgan imkoniyatlarni belgilang.</p>' +
@@ -66,19 +71,24 @@
             action('Tizim sozlamalarini ochish','permission-settings')
           : status.platform==='win32' ? action('Mikrofon sozlamalarini ochish','permission-settings') : '');
     case 'ai': {
-      const defaults = {'openai-codex':'gpt-6.1-terra', anthropic:'claude-sonnet-4-6', openrouter:status.router_model};
+      const defaults = {'openai-codex':'gpt-6.1-terra', anthropic:'claude-sonnet-4-6',
+        'anthropic-subscription':'claude-sonnet-4-6', openrouter:status.router_model};
       return '<p>Jarvis bilan yozishish uchun foydalanadigan AI hisobingizni tanlang.</p><label>AI xizmati<select name="provider">' +
         Object.entries(providers).map(([id,label]) =>
           '<option value="' + id + '" ' + (provider===id?'selected':'') + '>' + label + '</option>').join('') +
         '</select></label>' + (provider==='openai-codex'
           ? '<p>ChatGPT’ga brauzer orqali kirasiz. Keyin shu oynada AI javobini tekshirasiz.</p>'
-          : field('API kaliti','key','','password') +
+          : provider==='anthropic-subscription'
+            ? '<p>Hermes orqali kirish uchun Claude Max va qo‘shimcha foydalanish krediti kerak.</p>' +
+              '<label class="setup-check"><input name="claude-consent" type="checkbox"> Claude Max va qo‘shimcha kreditdan foydalanishni tasdiqlayman</label>'
+            : field('API kaliti','key','','password') +
             (provider==='openrouter' ? link('OpenRouter’da kalit yaratish','https://openrouter.ai/keys')
               : link('Claude Console’da kalit yaratish','https://platform.claude.com/'))) +
-        action(provider==='openai-codex' ? 'ChatGPT’ga kirish' : 'Kalitni ulash va sinash','connect-ai') +
+        action(provider==='openai-codex' ? 'ChatGPT’ga kirish' : provider==='anthropic-subscription' ?
+          'Claude hisobiga kirish' : 'Kalitni ulash va sinash','connect-ai') +
         action('AI javobini sinash','ai-test','hidden') + '<div id="setup-auth" aria-live="polite"></div>' +
         '<details><summary>Model sozlamasi</summary>' +
-        field('Model','model','','text',status.provider===provider ? status.ai_model : defaults[provider]) +
+        field('Model','model','','text',selectedProvider()===provider ? status.ai_model : defaults[provider]) +
         (provider==='openrouter' ? action('Faqat kalitni saqlash','router') : '') + '</details>';
     }
     case 'voice':
@@ -191,7 +201,7 @@
 
   function refreshLabels() {
     next.disabled = pending || (view === 'ai' && (!aiVerified() || aiWaiting())) ||
-      (view === 'connections' && (!status.ai_verified || status.deploy.phase==='working'));
+      (view === 'connections' && (!status.ai_verified || !status.hermes_ready || status.deploy.phase==='working'));
     back.disabled = close.disabled = pending;
     if (view === 'connections') refreshConnections();
     const telegramState = panel.querySelector('#setup-telegram-state');
@@ -206,20 +216,26 @@
       const login = status.auth;
       const waiting = aiWaiting();
       const url = login.urls?.at(-1);
-      const connected = status.ai_connected && status.provider === provider;
+      const claude = login.provider === 'anthropic';
+      const connected = status.ai_connected && selectedProvider() === provider;
       panel.querySelector('[name=provider]').disabled = waiting || pending;
       const connect = panel.querySelector('[data-setup-action=connect-ai]');
       const test = panel.querySelector('[data-setup-action=ai-test]');
       connect.hidden = waiting;
+      connect.disabled = !status.hermes_ready || pending;
       connect.classList.toggle('primary', !connected);
       test.hidden = waiting || !connected;
+      test.disabled = !status.hermes_ready || pending;
       test.classList.toggle('primary', !aiVerified());
-      const markup = waiting ? (url ? '<p>ChatGPT sahifasini ochib kirishni yakunlang.</p>' :
-        '<p>ChatGPT sahifasi tayyorlanmoqda…</p>') +
+      const service = claude ? 'Claude' : 'ChatGPT';
+      const markup = waiting ? (url ? '<p>' + service + ' sahifasini ochib kirishni yakunlang.</p>' :
+        '<p>' + service + ' sahifasi tayyorlanmoqda…</p>') +
         (login.code ? '<p>Sahifa so‘rasa, shu kodni kiriting <strong>' + esc(login.code) + '</strong></p>' : '') +
-        (url ? action('ChatGPT sahifasini ochish','open-auth','data-url="' + esc(url) + '"') : '') +
+        (url ? action(service + ' sahifasini ochish','open-auth','data-url="' + esc(url) + '"') : '') +
+        (url && claude ? field('Claude tasdiqlash kodi','claude-code','','password') +
+          action('Kodni tasdiqlash','ai-auth-code') : '') +
         action('Kirishni bekor qilish','ai-cancel') :
-        (provider==='openai-codex' && login.phase==='error' ? '<p>Kirish tugamadi. ChatGPT’ga kirishni qayta boshlang.</p>' :
+        (login.phase==='error' ? '<p>Kirish tugamadi. Hisobga kirishni qayta boshlang.</p>' :
           connected && !aiVerified() ? '<p>Hisob ulandi. Davom etish uchun AI javobini sinang.</p>' : '');
       if(auth.dataset.markup !== markup) {auth.innerHTML=markup;auth.dataset.markup=markup;}
     }
@@ -232,12 +248,19 @@
     if(view==='server' || view==='connections') note = status.deploy.message || (status.bot_vps && view==='server' ? 'Bot VPS’da · ' + status.bot_vps : '');
     const saved = dialog.querySelector('#setup-saved');
     if (saved.textContent !== note) saved.textContent = note;
+    const runtime = dialog.querySelector('#setup-runtime');
+    runtime.hidden = view !== 'ai' || status.hermes_ready;
+    const prompt = preparingRuntime ? (status.hermes_installed ? 'Hermes tekshirilmoqda…' :
+      'Hermes avtomatik yuklanmoqda. Birinchi ochilishda bir necha daqiqa ketishi mumkin.') : runtimeError;
+    const runtimeMessage = runtime.querySelector('#setup-runtime-message');
+    if (runtimeMessage.textContent !== prompt) runtimeMessage.textContent = prompt;
+    runtime.querySelector('button').hidden = preparingRuntime || !runtimeError;
   }
 
   async function refresh() {
     status = await rpc('setup-status');
     const first = document.querySelector('#first-setup');
-    first.hidden = Boolean(status.desktop_completed);
+    first.hidden = Boolean(status.desktop_completed && !runtimeError);
     first.textContent = status.ai_verified || aiWaiting() ? 'Sozlashni davom ettirish' : 'Sozlashni boshlash';
     if(dialog.open) refreshLabels();
   }
@@ -258,9 +281,11 @@
     try {
       await refresh();
       mode = surface;
-      view = section || (mode==='wizard' && (!status.ai_verified || aiWaiting()) ? 'ai' : 'connections');
+      view = section || (mode==='wizard' && (!status.ai_verified || !status.hermes_ready || aiWaiting()) ? 'ai' : 'connections');
       repairTelegram = view==='telegram' && status.telegram_repair_available && !status.telegram_connected;
-      provider = aiWaiting() ? 'openai-codex' : Object.hasOwn(providers,status.provider) ? status.provider : 'openai-codex';
+      const chosen = aiWaiting() ? (status.auth.provider==='anthropic' ? 'anthropic-subscription' : 'openai-codex') :
+        selectedProvider();
+      provider = Object.hasOwn(providers, chosen) ? chosen : 'openai-codex';
       voice = status.voice_provider;
       startServices = {};
       message();
@@ -281,6 +306,22 @@
     finally { pending=false; panel.removeAttribute('aria-busy'); if(dialog.open) refreshLabels(); }
   }
   const call = (name,args={}) => rpc('setup-'+name,args);
+  async function prepareRuntime() {
+    if (preparingRuntime) return;
+    preparingRuntime = true;
+    runtimeError = '';
+    if (dialog.open) refreshLabels();
+    try {
+      await call('ai-install');
+      await refresh();
+    } catch (error) {
+      runtimeError = error.message;
+      document.querySelector('#first-setup').hidden = false;
+    } finally {
+      preparingRuntime = false;
+      if (dialog.open) refreshLabels();
+    }
+  }
   dialog.addEventListener('click', event => {
     if(pending) return;
     const target = event.target.closest('button');
@@ -304,16 +345,23 @@
     }
     const operation = target.dataset.setupAction;
     if(!operation) return;
+    if(operation==='retry-runtime') {prepareRuntime();return;}
     if(operation==='show-permissions') {navigate('permissions');return;}
     if(operation==='telegram-full-setup') {repairTelegram=false;message();render(true);return;}
     if(operation==='bot-reset') {botLink='';message();render(true);return;}
     busy(async()=>{
       if(operation==='connect-ai') {
-        const data={provider,model:read('model'),key:read('key')};
-        if(!status.hermes_installed) {message('AI moduli yuklanmoqda. Bu bir necha daqiqa olishi mumkin.'); await call('ai-install');}
+        const data={provider,model:read('model'),key:read('key'),
+          consent:panel.querySelector('[name=claude-consent]')?.checked === true};
         await call('ai-connect',data);
         clear('key');
         return;
+      }
+      if(operation==='ai-auth-code') {
+        const code=read('claude-code');
+        clear('claude-code');
+        await call(operation,{code});
+        return 'Claude tasdig‘i kutilmoqda…';
       }
       if(operation==='ai-test') return (await call('ai-test')).text;
       if(operation==='voice') {
@@ -414,12 +462,33 @@
   addEventListener('setup-ai-account', () => open('single','ai'));
   addEventListener('setup-telegram-account', () => open('single','telegram'));
   addEventListener('setup-telegram-bot', () => open('single','bot'));
+  window.requireDesktopSetup = async section => {
+    await refresh();
+    if (section === 'voice') {
+      if (status.voice_key_present && status.permissions.microphone) return true;
+      await open('connections','voice');
+    } else {
+      if (status.hermes_ready && status.ai_verified) return true;
+      await open('wizard','ai');
+    }
+    return false;
+  };
   let started = false;
+  let starting = false;
   async function start() {
-    if(started) return;
-    started=true;
-    try { await refresh(); document.body.dataset.setupReady='true'; }
-    catch(error) {toast(error.message,true);}
+    if(started || starting || typeof window.pywebview?.api?.invoke !== 'function') return;
+    starting=true;
+    try {
+      await refresh();
+      started=true;
+      if (!status.desktop_completed) await open('wizard');
+      document.body.dataset.setupReady='true';
+      await prepareRuntime();
+      if (runtimeError && !dialog.open && status.desktop_completed) await open('wizard','ai');
+    } catch(error) {
+      document.querySelector('#first-setup').hidden = false;
+      toast(error.message,true);
+    } finally {starting=false;}
   }
   addEventListener('pywebviewready',start);
   if(window.pywebview?.api) start();

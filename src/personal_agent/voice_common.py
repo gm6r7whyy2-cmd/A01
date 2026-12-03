@@ -41,13 +41,26 @@ HERMES_HOME = Path(CONFIG['hermes_home'] or os.environ.get('HERMES_HOME') or
     (_legacy_hermes if CONFIG_PATH.exists() and 'setup_completed' not in json.loads(CONFIG_PATH.read_text(encoding='utf-8')) else APP_HOME/'hermes-profile')).expanduser().resolve()
 
 
+def hermes_candidates():
+    binary = "hermes.exe" if os.name == "nt" else "hermes"
+    if override := os.environ.get("HERMES_BIN"):
+        return {Path(override).expanduser().absolute(): None}
+    paths = [CONFIG["hermes_bin"], HERMES_HOME / "bin" / binary,
+             shutil.which("hermes"), _legacy_hermes / "bin" / binary, Path.home() / ".local/bin" / binary]
+    return dict.fromkeys(Path(path).expanduser().absolute() for path in paths if path)
+
+
 def find_hermes():
-    configured = os.environ.get("HERMES_BIN") or CONFIG["hermes_bin"]
-    if configured:
-        return Path(configured).expanduser().resolve()
-    candidates = [str(HERMES_HOME / "bin" / ("hermes.exe" if os.name == "nt" else "hermes")), shutil.which("hermes"), str(_legacy_hermes / 'bin' / ('hermes.exe' if os.name=='nt' else 'hermes')),
-                  str(Path.home() / ".local/bin/hermes")]
-    return Path(next((c for c in candidates if c and Path(c).is_file()), configured or "hermes"))
+    candidates = hermes_candidates()
+    if os.environ.get("HERMES_BIN"):
+        return next(iter(candidates))
+    return next((path for path in candidates if path.is_file()),
+                HERMES_HOME / "bin" / ("hermes.exe" if os.name == "nt" else "hermes"))
+
+
+def instance_environment(home=APP_HOME):
+    return dict(os.environ, HPA_HOME=str(home), PYTHONPATH=str(Path(__file__).resolve().parents[1]),
+                PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
 
 
 HERMES = find_hermes()

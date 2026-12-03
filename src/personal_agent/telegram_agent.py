@@ -522,14 +522,20 @@ class TelegramAgent:
                 await self.notify(job["text"])
             else:
                 result = await run_task("Rejalashtirilgan vazifa: " + job["text"], session_key="job-" + job["id"],source_trust='assistant')
-                await self.notify(result.get("text") or result.get("error") or "Vazifa javobsiz tugadi.")
-                job['result'] = (result.get('text') or result.get('error') or '')[:24000]
+                from .knowledge import scrub
+                job['result'] = scrub(result.get('text') or '')[:24000]
                 if not result["ok"]:
-                    raise RuntimeError("Scheduled task failed")
+                    raise RuntimeError(result.get('error') or 'Hermes vazifani yakunlamadi.')
             self.store.finish(job, "done")
+            if job["kind"] == "task":
+                await self.notify(job['result'] or 'Vazifa yakunlandi.')
         except asyncio.CancelledError:
             self.store.finish(job, "interrupted")
             raise
         except Exception as exc:
-            self.store.finish(job, "failed", type(exc).__name__)
-            await self.notify("Rejalangan ish bajarilmadi: " + job["id"] + " (" + type(exc).__name__ + ")")
+            from .hermes_tasks import task_error
+            if job['status'] == 'running':
+                self.store.finish(job, "failed", task_error(exc))
+                await self.notify("Rejalangan ish bajarilmadi. " + job['error'])
+            else:
+                LOG.warning("Task %s notification failed: %s", job["id"], type(exc).__name__)

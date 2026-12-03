@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from filelock import FileLock, Timeout
-from .voice_common import APP_HOME, STATE, TELEGRAM_SETUP_MESSAGES, control, require_telegram_setup
+from .voice_common import APP_HOME, STATE, TELEGRAM_SETUP_MESSAGES, control, instance_environment, require_telegram_setup
 
 
 def telegram_startup_issue(state_dir=None):
@@ -40,7 +40,7 @@ def start():
     python=Path(sys.executable)
     if os.name=='nt' and python.with_name('pythonw.exe').exists():python=python.with_name('pythonw.exe')
     subprocess.Popen([str(python),'-m','personal_agent.cli','supervisor'],
-        env=dict(os.environ,HPA_HOME=str(APP_HOME)),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+        env=instance_environment(),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,creationflags=0x08000000 if os.name=='nt' else 0,
         start_new_session=os.name!='nt')
     return {'ok':True,'message':'Supervisor started; use hpa status'}
@@ -75,7 +75,7 @@ def supervise():
                         if failures>5:raise RuntimeError('Service failed five consecutive starts; run hpa doctor')
                         with (STATE/'process.log').open('a',encoding='utf-8') as log:
                             child=subprocess.Popen([sys.executable,'-m','personal_agent.voice_service'],
-                                env=dict(os.environ,HPA_HOME=str(APP_HOME)),stdin=subprocess.DEVNULL,
+                                env=instance_environment(),stdin=subprocess.DEVNULL,
                                 stdout=log,stderr=subprocess.STDOUT,
                                 creationflags=0x08000000 if os.name=='nt' else 0)
                         missing=0
@@ -100,7 +100,8 @@ def service_definition(system=None):
             'Restart=on-failure\nRestartSec=10\nTimeoutStopSec=35\n\n[Install]\nWantedBy=default.target\n'
     if system=='Darwin':
         return plistlib.dumps({'Label':'uz.hermes.personal-agent','ProgramArguments':[python,'-m','personal_agent.cli','supervisor'],
-            'EnvironmentVariables':{'HPA_HOME':home},'RunAtLoad':True,'KeepAlive':{'SuccessfulExit':False},
+            'EnvironmentVariables':{'HPA_HOME':home, 'PYTHONPATH':instance_environment()['PYTHONPATH']},
+            'RunAtLoad':True,'KeepAlive':{'SuccessfulExit':False},
             'StandardOutPath':str(STATE/'launchd.log'),'StandardErrorPath':str(STATE/'launchd-error.log')}).decode()
     if system=='Windows':
         pythonw=str(Path(python).with_name('pythonw.exe'))

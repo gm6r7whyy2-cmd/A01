@@ -29,7 +29,7 @@ function settingsConnections() {
     <header class="panel-head"><h2 id="settings-connections">Ulanishlar</h2></header>
     <div class="settings-service">
       <h3>AI hisobi</h3>
-      <p>ChatGPT obunasi, Claude API yoki OpenRouter. Claude obunasi uchun Claude Code’ni oching.</p>
+      <p>ChatGPT obunasi, Claude Max va qo‘shimcha kredit, Claude API yoki OpenRouter.</p>
       <div class="settings-actions">
         <button type="button" class="button" data-os="provider">AI hisobini almashtirish</button>
         <button type="button" class="button" data-os="setup-connections">Barcha ulanishlar</button>

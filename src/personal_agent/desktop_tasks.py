@@ -91,7 +91,7 @@ class DesktopTasks:
             return self._execute(identifier)
 
     def _execute(self, identifier):
-        from .hermes_tasks import run_task
+        from .hermes_tasks import run_task, task_error
         with connect(self.path) as db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute("SELECT * FROM tasks WHERE id=?", (identifier,)).fetchone()
@@ -120,7 +120,7 @@ class DesktopTasks:
                        result=scrub(result.get('text') or '')[:24000],
                        error=scrub(result.get('error') or '')[:800])
         except Exception as error:
-            job.update(status='failed',error=scrub(str(error))[:800] or 'Mahalliy vazifa bajarilmadi.')
+            job.update(status='failed',error=task_error(error))
         with connect(self.path) as db:
             self._write(db, job, deadline)
         return job

@@ -14,13 +14,16 @@ from . import __version__
 from .voice_common import APP_HOME, CONFIG, HERMES, HERMES_HOME, STATE, save_config
 
 
-def command_prefix():
+def python_prefix():
     if os.name=='nt':
         quote=lambda v:"'"+str(v).replace("'","''")+"'"
         console = Path(sys.executable).with_name('python.exe')
-        prefix=f"$env:PYTHONPATH={quote(Path(__file__).resolve().parents[1])}; $env:HPA_HOME={quote(APP_HOME)}; & {quote(console if console.exists() else sys.executable)} -m personal_agent.cli"
-    else:prefix=f'PYTHONPATH={shlex.quote(str(Path(__file__).resolve().parents[1]))} HPA_HOME={shlex.quote(str(APP_HOME))} {shlex.quote(sys.executable)} -m personal_agent.cli'
-    return prefix
+        return f"$env:PYTHONPATH={quote(Path(__file__).resolve().parents[1])}; $env:HPA_HOME={quote(APP_HOME)}; & {quote(console if console.exists() else sys.executable)}"
+    return f'PYTHONPATH={shlex.quote(str(Path(__file__).resolve().parents[1]))} HPA_HOME={shlex.quote(str(APP_HOME))} {shlex.quote(sys.executable)}'
+
+
+def command_prefix():
+    return python_prefix() + ' -m personal_agent.cli'
 
 
 def install_skill():
@@ -89,6 +92,11 @@ Omit --times to act on every new message, or specify local daily HH:MM values. F
 Destinations are owner DM, group (only when requested), sheets:ID:TAB, or the owner's explicit HTTPS webhook.
 The bot learns a group's ID when the paired owner sends /guruh there. Report the saved rule ID and timezone.
 Use quoted arguments and `write_file` plus --text-file for arbitrary text. Never interpolate chat text into shell syntax.
+For a Word, PowerPoint, or Excel deliverable, write a Python script and run it with A01's Python:
+{python_prefix()} SCRIPT_PATH
+This interpreter includes python-docx (import docx), python-pptx (import pptx) and openpyxl.
+Save files in the current task workspace, reopen them to verify their contents, and report their paths.
+If the owner requests delivery, use the scoped Telegram send-file operation from the task and report the message ID.
 For web research use your native `web_search`, `web_extract` or `browser` tools to discover sources, then `research URL`
 to preserve the actual evidence. If one search service is unavailable, use the browser rather than inventing citations.
 
