@@ -28,8 +28,8 @@
   border-color: #a8eaffbf;
   opacity: .95;
 }
-.hud-view:not(.floating) .analyst-panel #jarvis-face,
-.floating .analyst-panel #jarvis-face {
+.hud-view:not(.floating) .analyst-panel #voice-avatar,
+.floating .analyst-panel #voice-avatar {
   filter: drop-shadow(0 4px 10px #060e23);
 }
 .analyst-panel .face-tools input { accent-color: #84b8ff; }

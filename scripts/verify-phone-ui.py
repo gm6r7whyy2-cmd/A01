@@ -37,6 +37,7 @@ async def verify(engine, name, viewport):
         await page.locator('#install-guide').wait_for()
         await page.goto(origin + '/pair#' + ticket)
         await page.get_by_text('Kompyuterga ulandi').wait_for()
+        assert await page.get_by_label('Suhbat muhiti').locator('option:checked').text_content() == 'A01'
         assert page.url == origin + '/pair'
         assert (await context.request.post(origin + '/phone/link', data={'ticket': ticket})).status == 401
         await page.get_by_label('Xabaringiz').fill('Bugungi rejani tuzish uchun nimadan boshlayman?')

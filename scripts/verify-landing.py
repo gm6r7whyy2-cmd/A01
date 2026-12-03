@@ -22,15 +22,16 @@ def verify(browser, url, width, height, device):
     page.goto(url, wait_until='networkidle')
     assert 'A01' in page.title()
     assert page.locator('h1').count() == 1
+    assert page.get_by_role('heading', name='A01 qanday ishlaydi?', exact=True).is_visible()
     for image in page.locator('.hero-scene img').all():
         assert image.evaluate('(img) => img.complete && !!img.naturalWidth')
     assert not page.locator('.intro').evaluate("(intro) => intro.classList.contains('motion-active')")
     assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
     assert page.locator('link[rel="icon"]').get_attribute('href') == './assets/mark.png'
     assert not page.locator('html').evaluate("(html) => html.classList.contains('scroll-ready')")
-    news = page.get_by_role('region', name='A01 0.12.12 yangiliklari')
+    news = page.get_by_role('region', name='A01 yangiliklari')
     assert news.get_by_text('Hujjat va media vositalari', exact=True).is_visible()
-    assert news.get_by_role('link').get_attribute('href').endswith('/releases/tag/v0.12.12')
+    assert news.get_by_role('link').get_attribute('href').endswith('/releases/latest')
     assert page.get_by_role('link', name='macOS Intel va Apple Silicon · DMG').get_attribute('href').endswith('A01-macOS.dmg')
     first_download = page.locator('.hero .actions a').first
     assert first_download.get_attribute('href').endswith('A01-Setup.exe')

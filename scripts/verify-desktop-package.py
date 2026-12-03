@@ -64,8 +64,8 @@ if __name__ == 'package_probe':
             assert Presentation(ppt_path).slides[0].shapes.title.text == 'Vazifalar'
             window.evaluate_js("document.querySelector('#setup-close').click(); true")
             window.evaluate_js("document.querySelector('a[href=\\\"#agent\\\"]').click(); true")
-            assert window.evaluate_js("Boolean(window.jarvisFace && document.querySelector('#jarvis-face').width > 0)")
-            assert window.evaluate_js("document.querySelector('#jarvis-face').toDataURL().length > 10000")
+            assert window.evaluate_js("Boolean(window.voiceAvatar && document.querySelector('#voice-avatar').width > 0)")
+            assert window.evaluate_js("document.querySelector('#voice-avatar').toDataURL().length > 10000")
             window.evaluate_js("document.querySelector('#live-toggle').click(); true")
             for attempt in range(100):
                 if window.evaluate_js("document.querySelector('#desktop-setup').open && document.querySelector('#setup-panel [name=voice]').value==='gemini'"):

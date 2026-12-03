@@ -120,10 +120,10 @@
     submit.disabled = true;
     pick.disabled = true;
     clear.disabled = true;
-    answer.textContent = 'Jarvis javob tayyorlamoqda…';
+    answer.textContent = 'A01 javob tayyorlamoqda…';
     try {
       if (state.env === 'local' && !await window.requireDesktopSetup('ai')) {
-        answer.textContent = 'Jarvisga yozish uchun AI hisobini ulang.';
+        answer.textContent = 'A01’ga yozish uchun AI hisobini ulang.';
         return;
       }
       const result = await rpc('hud-chat', {text, file_token: file?.token});
@@ -133,21 +133,21 @@
       }
       const history = chat.querySelector('#agent-chat-history');
       for (const [author, value] of [['Siz',[text, file?.name].filter(Boolean).join('\n')],
-                                     ['Jarvis',result.text || 'Fayllar tayyor.']]) {
+                                     ['A01',result.text || 'Fayllar tayyor.']]) {
         const row = document.createElement('li');
         const title = document.createElement('strong');
         const body = document.createElement('p');
         title.textContent = author;
         body.textContent = value;
         row.append(title,body);
-        if (author==='Jarvis' && environment==='local' && result.text) {
+        if (author==='A01' && environment==='local' && result.text) {
           const listen = document.createElement('button');
           listen.type = 'button';
           listen.className = 'button chat-listen';
           listen.textContent = 'Tinglash';
           row.append(listen);
         }
-        if (author === 'Jarvis' && result.files?.length) {
+        if (author === 'A01' && result.files?.length) {
           const files = document.createElement('div');
           files.className = 'office-files';
           for (const output of result.files) {
@@ -195,7 +195,7 @@
   const stop = document.querySelector('#ongoing-live');
   const error = document.querySelector('#live-error');
   const events = document.querySelector('#live-events');
-  const labels = {idle:'Suhbatga tayyor', connecting:'Ulanmoqda…', live:'Jarvis tinglayapti',
+  const labels = {idle:'Suhbatga tayyor', connecting:'Ulanmoqda…', live:'A01 tinglayapti',
     stopping:'Yakunlanmoqda…', error:'Ulanish yakunlandi'};
   const kinds = {user:'Siz', assistant:'Yordamchi', action:'Amal', error:'Xato'};
   const actions = {point:'Kursor bilan ko‘rsatildi', click:'Bosildi', double_click:'Ikki marta bosildi',
@@ -222,13 +222,13 @@
   }
   function resetFace() {
     generation++; lastVoice = -Infinity;
-    window.jarvisFace.setPose(0,0); levels.fill(0); drawTrace(); updateStatus();
+    window.voiceAvatar.setPose(0,0); levels.fill(0); drawTrace(); updateStatus();
   }
   function updateStatus() {
     // Keep the caption steady across short gaps between syllables.
     const speaking = streamActive && performance.now() - lastVoice < 220;
     stage.toggleAttribute('data-speaking', speaking);
-    const label = speaking ? 'Jarvis gapiryapti' : restingLabel;
+    const label = speaking ? 'A01 gapiryapti' : restingLabel;
     if (status.textContent !== label) status.textContent = label;
   }
   drawTrace();
@@ -244,7 +244,7 @@
     try {
       const [open, spread]=await rpc('live-mouth');
       if (epoch!==generation || !streamActive) return;
-      if (!reducedMotion.matches) window.jarvisFace.setPose(open,spread);
+      if (!reducedMotion.matches) window.voiceAvatar.setPose(open,spread);
       if (open > 0) lastVoice = performance.now();
       updateStatus();
       levels.copyWithin(0,1);levels[levels.length-1]=open;drawTrace();

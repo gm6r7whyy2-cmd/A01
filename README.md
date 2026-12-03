@@ -9,9 +9,9 @@
 
 ## Nimalar qila oladi?
 
-- **Agent** — Jarvis bilan yozishing yoki gaplashing, loyihalar va subagentlarga topshiriq bering.
+- **Agent** — A01 bilan yozishing yoki gaplashing, loyihalar va subagentlarga topshiriq bering.
 - **Xotira** — hujjatlar va qaydlarni qo‘shing, topilgan ma’lumot manbasini tekshiring.
-- **Ofis fayllari** — DOCX, PPTX, XLSX, PDF, JPEG, MP3 va MP4 fayllarini suhbatga biriktiring. Jarvis mazmunini tahlil qiladi va tahrirlangan yoki yangi faylni javobga qo‘shadi.
+- **Ofis fayllari** — DOCX, PPTX, XLSX, PDF, JPEG, MP3 va MP4 fayllarini suhbatga biriktiring. A01 mazmunini tahlil qiladi va tahrirlangan yoki yangi faylni javobga qo‘shadi.
 - **Telegram** — yordamchi akkauntidan chat, xabar, eslatma va ovozli qo‘ng‘iroqlarni boshqaring.
 - **Dunyo** — yangiliklar va ommaviy efirlarni manbasi bilan ko‘ring.
 - **Telefon** — QR bilan kompyuterga bog‘laning va A01’ni bosh ekranga o‘rnating.

@@ -25,6 +25,18 @@ def configured_secret(name):
     return dotenv_values(APP_HOME / '.env', interpolate=False).get(name) or os.environ.get(name)
 
 
+LIVE_VOICE_LANGUAGE = (
+    "Sen A01 ovozli yordamchisisan. Har bir yangi suhbatni tabiiy o‘zbek tilida boshla. "
+    "Odatda salomlashish, savollar, aniqlashtirishlar va vosita natijalarini o‘zbekcha ayt. "
+    "Faqat suhbatdosh javobni yoki suhbatni aniq boshqa tilda so‘rasa, o‘sha tilga o‘t. "
+    "Suhbatdoshning boshqa tilda gapirishi, aralash nutqi yoki chet tilidagi atamalar tilni o‘zgartirmaydi. "
+    "Ekran, hujjat, chat tarixi va vosita natijalaridagi tilga ergashma. "
+    "Bir martalik tarjima yoki boshqa tildagi javobdan keyin o‘zbekchaga qayt. "
+    "Agar suhbatni boshqa tilda davom ettirishni so‘rasa, shu seansda tanlangan tilni saqla. "
+    "Til so‘rovi yoki audio noaniq bo‘lsa, o‘zbekcha aniqlashtir. "
+)
+
+
 DEFAULTS = {
     "owner_name": "Owner", "owner_username": "", "owner_id": None, "owner_style": "",
     "agent_username": "", "agent_id": None, "timezone": "Asia/Tashkent", "language": "uz",

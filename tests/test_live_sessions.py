@@ -4,7 +4,16 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 import pytest
 from personal_agent.live_sessions import OpenAILiveSession, OpenAILiveError
-from personal_agent.voice_service import Service, CallBridge
+from personal_agent.voice_service import CONFIG, Service, CallBridge, live_config
+
+
+@pytest.mark.parametrize('owner', [True, False])
+def test_live_calls_use_uzbek_even_with_a_different_profile_language(monkeypatch, owner):
+    monkeypatch.setitem(CONFIG, 'language', 'ru')
+    instruction = live_config(owner).system_instruction
+    assert instruction.startswith('Sen A01 ovozli yordamchisisan.')
+    assert 'Faqat suhbatdosh javobni yoki suhbatni aniq boshqa tilda so‘rasa' in instruction
+    assert 'Language: ru' not in instruction
 
 
 def test_live_transcripts_are_fragments_and_delegations_are_deduplicated():

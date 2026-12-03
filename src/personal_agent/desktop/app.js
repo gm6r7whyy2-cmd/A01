@@ -60,7 +60,7 @@ const state = {page:'agent',env:'local',environments:{},operation:null,hiddenOpe
   taskFilter:'active',taskForm:false,job:null,memoryTab:'sources',sources:null,source:null,facts:null,wikiPages:[],wikiPage:null,
   search:'',file:null,drafts:{},calendar:new Date(today+'T12:00:00'),selectedDay:today,logFilter:'all'};
 const pages = {
-  agent:['Agent','Jarvis, kameralar, ulanishlar va subagentlar.','message'],
+  agent:['Agent','A01, kameralar, ulanishlar va subagentlar.','message'],
   live:['Dunyo','Xarita, ochiq kameralar, jonli efirlar va yangiliklar.','globe'],
   overview:['Boshqaruv stoli','Yordamchingiz, rejalaringiz va xotirangiz — bir joyda.','grid'],
   projects:['Loyihalar','Papka, ko‘rsatmalar va loyiha suhbati.','layers'],

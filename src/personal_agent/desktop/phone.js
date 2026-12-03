@@ -8,7 +8,7 @@
   const storageKey = 'a01-phone';
   const legacyStorageKey = 'agentos-phone';
   const pages = {
-    chat: {title: 'Suhbat', description: 'Jarvisga savol yoki topshiriq yozing.', label: 'Xabaringiz',
+    chat: {title: 'Suhbat', description: 'A01’ga savol yoki topshiriq yozing.', label: 'Xabaringiz',
       placeholder: 'Bugun nimalarga e’tibor beray?', action: 'Yuborish'},
     search: {title: 'Xotira', description: 'Kompyuteringizdagi bilimlar orasidan qidiring.', label: 'Qidiruv so‘zi',
       placeholder: 'Masalan, uchrashuv qaydlari', action: 'Qidirish'},
@@ -137,7 +137,7 @@
     if (!token) throw new Error('QR kod orqali kompyuteringizni ulang.');
     const {projects} = await request('status');
     const project = form.elements.project;
-    project.replaceChildren(new Option('Jarvis', ''), ...projects.map(row => new Option(row.name, row.id)));
+    project.replaceChildren(new Option('A01', ''), ...projects.map(row => new Option(row.name, row.id)));
     connection('Kompyuterga ulandi', 'ready');
     pairing.hidden = true;
     select('#workspace').hidden = false;

@@ -21,7 +21,7 @@ Local-only authenticated web panel. Profiles, sessions and knowledge live outsid
 No model fine-tuning: relevant sources are retrieved at response time. Speech recognition and synthesis depend on browser support and language voices. No account credentials are shipped. Cloud AI needs the user's own authorized account. Background reminders require a running Telegram service.
 
 ## Brand Commitments
-Uzbek interface; configurable introduction. User requested a futuristic Jarvis-like 3D control panel. Clear everyday controls surround a single animated 3D nucleus; decorative animation never claims service health.
+Uzbek interface; configurable introduction. User requested a futuristic 3D control panel for a voice assistant. Clear everyday controls surround a single animated 3D nucleus; decorative animation never claims service health.
 
 ## Product Principles
 - State what is connected and what still needs setup.

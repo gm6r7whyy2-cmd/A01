@@ -77,7 +77,7 @@ def test_speaker_playback_and_delayed_adc_echo_never_reach_microphone_queue(monk
     assert not audio.echo_blocked() and audio.pop_audio() == user
 
 
-def test_headphones_allow_speech_while_jarvis_answers():
+def test_headphones_allow_speech_while_the_assistant_answers():
     audio = live.Audio(headphones=True)
     audio.mic_rate = audio.output_rate = 24000
     audio.input_converter = Mock()
@@ -149,7 +149,9 @@ async def test_cut_in_discards_old_response_and_accepts_next():
 
 @pytest.mark.parametrize('mode', ['voice', 'screen', 'control'])
 def test_model_permissions(mode):
-    names = {f.name for f in live.session_config(mode, 'Kore').tools[0].function_declarations}
+    config = live.session_config(mode, 'Kore')
+    assert 'Faqat suhbatdosh javobni yoki suhbatni aniq boshqa tilda so‘rasa' in config.system_instruction
+    names = {f.name for f in config.tools[0].function_declarations}
     assert 'search_memory' in names
     assert {'run_work', 'schedule_work', 'schedule_reminder'} <= names
     assert ('desktop_action' in names) == (mode == 'control')

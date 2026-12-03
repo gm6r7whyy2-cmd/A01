@@ -46,11 +46,11 @@
             </nav>
             <div class="live-stage" id="assistant-stage" data-phase="idle">
             <section class="analyst-panel instrument" aria-label="AI tahlilchi">
-              <header class="instrument-head"><span data-symbol="scan"></span><h2>Jarvis</h2></header>
+              <header class="instrument-head"><span data-symbol="scan"></span><h2>A01</h2></header>
               <div class="portrait-field">
                 <div class="portrait-reactor" aria-hidden="true"></div>
             <div class="portrait"><div class="dial" aria-hidden="true"></div>
-              <canvas id="jarvis-face" role="img" aria-label="Yordamchining ovozga mos harakatlanuvchi yuzi"></canvas>
+              <canvas id="voice-avatar" role="img" aria-label="Yordamchining ovozga mos harakatlanuvchi yuzi"></canvas>
             </div>
               </div>
               <div class="live-info"><p id="live-status" role="status">Suhbatga tayyor</p>
@@ -66,12 +66,12 @@
             </div>
             </section>
             </div>
-            <section class="panel agent-conversation" aria-label="Jarvis bilan yozishma">
+            <section class="panel agent-conversation" aria-label="A01 bilan yozishma">
               <header class="panel-head"><h2>Yozishma</h2></header>
           <form id="hud-chat-form" class="live-journal">
             <div class="agent-chat-scroll">
               <div id="agent-chat-empty">
-                <strong>Jarvisga nima topshirasiz?</strong>
+                <strong>A01’ga nima topshirasiz?</strong>
                 <p>Savol yozing yoki namunadan boshlang.</p>
                 <div class="chat-prompts" aria-label="Xabar namunalari">
                   <button type="button" class="button" data-prompt="Bugungi ishlarim uchun qisqa reja tuz.">Bugungi rejani tuzish</button>
@@ -80,7 +80,7 @@
               </div>
               <ol id="agent-chat-history" aria-label="Yozishma tarixi" hidden></ol>
             </div>
-            <label class="screenreader" for="hud-chat-text">Jarvisga yozish</label>
+            <label class="screenreader" for="hud-chat-text">A01’ga yozish</label>
             <div class="agent-chat-compose">
               <input id="hud-chat-text" maxlength="8000" placeholder="Xabar yozing…">
               <button class="button" type="button" id="chat-record" aria-pressed="false">Ovoz yozish</button>
@@ -163,7 +163,7 @@
                 <div id="home-camera-grid" aria-label="Kameralarning so‘nggi kadrlari"></div>
                 <section id="home-camera-analysis" aria-labelledby="home-camera-analysis-title" hidden>
                   <div class="home-camera-toolbar">
-                    <h3 id="home-camera-analysis-title">Jarvisdan so‘rash</h3>
+                    <h3 id="home-camera-analysis-title">A01’dan so‘rash</h3>
                     <div class="home-camera-actions">
                       <button id="home-camera-edit" class="atlas-action" type="button">Tahrirlash</button>
                       <button id="home-camera-remove" class="atlas-action" type="button">O‘chirish</button>

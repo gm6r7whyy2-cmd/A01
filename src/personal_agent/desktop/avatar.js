@@ -1,9 +1,9 @@
 /* Software-rendered portrait. Both desktop webviews draw the same local geometry. */
 (() => {
-  const canvas = document.querySelector('#jarvis-face');
+  const canvas = document.querySelector('#voice-avatar');
   const ctx = canvas.getContext('2d');
-  const vertices = jarvisMesh.vertices;
-  const faces = jarvisMesh.triangles;
+  const vertices = faceMesh.vertices;
+  const faces = faceMesh.triangles;
   const pitch = .035;
   const cosPitch = Math.cos(pitch), sinPitch = Math.sin(pitch);
   const topLip = [78,191,80,81,82,13,312,311,310,415,308];
@@ -149,6 +149,6 @@
     if(Math.abs(open-jaw)<.008 && Math.abs(wide-spread)<.018 && !!open===!!jaw) return;
     jaw=open; spread=wide;render();
   }
-  window.jarvisFace={setPose};
+  window.voiceAvatar={setPose};
   resize();
 })();

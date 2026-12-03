@@ -121,7 +121,7 @@ class SubagentTelegram:
             if operation == 'bot-prepare':
                 token = str(args.get('token') or '').strip()
                 if token and token == os.environ.get('TELEGRAM_BOT_TOKEN'):
-                    raise ValueError('Jarvis botidan boshqa, alohida bot tokenini kiriting.')
+                    raise ValueError('A01 botidan boshqa, alohida bot tokenini kiriting.')
                 bot = await call(client, token, 'getMe')
                 if any(self.read(agent['id'],'bot').get('bot_id') == bot['id'] for agent in agents()):
                     raise ValueError('Bu bot boshqa subagentga ulangan.')

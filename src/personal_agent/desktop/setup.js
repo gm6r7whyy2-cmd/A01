@@ -9,7 +9,7 @@
   const progress = dialog.querySelector('#setup-progress');
   const runtimeBars = [...document.querySelectorAll('[data-runtime-bar]')];
   const sections = {
-    ai: ['AI hisobini ulang', 'Jarvisga yozish va topshiriq berish'],
+    ai: ['AI hisobini ulang', 'A01’ga yozish va topshiriq berish'],
     connections: ['Ovoz va Telegram'],
     voice: ['Ovoz', 'Jonli suhbat, chat, STT va TTS'],
     permissions: ['Kompyuter ruxsatlari', 'Mikrofon, ekran va boshqaruv'],
@@ -81,7 +81,7 @@
         (mode==='wizard' ? [] : ['ai']).concat(['voice','telegram','bot','permissions','accounts','server']).map(tile).join('') +
         '</ul><div id="setup-start-services" hidden></div>';
     case 'permissions':
-      return '<p>Jarvis ishlatishi kerak bo‘lgan imkoniyatlarni belgilang.</p>' +
+      return '<p>A01 ishlatishi kerak bo‘lgan imkoniyatlarni belgilang.</p>' +
         permissions.map(permissionCheck).join('') +
         (status.platform==='darwin'
           ? '<p>Mac ruxsat so‘rasa, Privacy &amp; Security bo‘limida Microphone, Screen Recording yoki Accessibility’ni oching.</p>' +
@@ -158,7 +158,7 @@
       const phase = status.telegram_phase;
       if(status.telegram_connected) return '<p id="setup-telegram-state"></p>' +
         (mode!=='wizard' ? action('Telegram xizmatini ishga tushirish','telegram-service-start') : '');
-      if(phase==='owner') return '<p>Jarvisni qaysi Telegram akkauntidan boshqarishni tanlang.</p>' + action('Shu akkauntdan foydalanish','telegram-self') +
+      if(phase==='owner') return '<p>A01’ni qaysi Telegram akkauntidan boshqarishni tanlang.</p>' + action('Shu akkauntdan foydalanish','telegram-self') +
         field('Boshqa akkauntdan boshqarish uchun @username','username') + action('Boshqa egani ulash','telegram-owner');
       if(phase==='code' || phase==='password') return (phase==='code'
         ? '<p>Telegram yuborgan tasdiqlash kodini kiriting.</p>' + field('Telegram tasdiqlash kodi','code','','password')
@@ -174,10 +174,10 @@
         action('Telegram kodini olish','telegram-code');
     }
     case 'accounts':
-      return '<details><summary>Instagram</summary><p>Professional Creator yoki Business akkaunt uchun Meta tokeni. Jarvis profil va obunachilar sonini o‘qiy oladi.</p>' +
+      return '<details><summary>Instagram</summary><p>Professional Creator yoki Business akkaunt uchun Meta tokeni. A01 profil va obunachilar sonini o‘qiy oladi.</p>' +
         link('Meta ilova sozlamalari','https://developers.facebook.com/apps/') + field('Instagram access token','key','','password') +
         action('Instagramni tekshirish','instagram') + '</details><details><summary>Gmail, Google Calendar va Sheets</summary>' +
-        '<p>Google Cloud’dagi Desktop app OAuth JSON faylini tanlang. Jarvis xat mavzulari va yaqin tadbirlarni o‘qiy oladi.</p>' +
+        '<p>Google Cloud’dagi Desktop app OAuth JSON faylini tanlang. A01 xat mavzulari va yaqin tadbirlarni o‘qiy oladi.</p>' +
         link('Google Cloud OAuth sozlamalari','https://console.cloud.google.com/auth/clients') +
         '<label class="setup-check"><input type="checkbox" value="gmail" name="google-service" checked> Gmail</label>' +
         '<label class="setup-check"><input type="checkbox" value="calendar" name="google-service" checked> Google Calendar</label>' +
@@ -476,7 +476,7 @@
         busy(async()=>{
           await call('finish',{start_bot:startBot,start_telegram:startTelegram});
           dialog.close();
-          toast('A01 tayyor. Jarvisga yozib ko‘ring.');
+          toast('A01 tayyor. A01’ga yozib ko‘ring.');
         },'A01 tayyorlanmoqda…');
       }
       return;

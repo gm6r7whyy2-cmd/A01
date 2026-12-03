@@ -266,9 +266,9 @@ def analyze(provider, key, question, frames):
                                if item.get('type') == 'message' for part in item.get('content', [])
                                if part.get('type') == 'output_text')
     except Exception:
-        raise ValueError('Jarvis kadrni tahlil qila olmadi. AI kaliti, model ruxsati va internetni tekshiring.') from None
+        raise ValueError('A01 kadrni tahlil qila olmadi. AI kaliti, model ruxsati va internetni tekshiring.') from None
     if not answer.strip():
-        raise ValueError('Jarvis tasvir bo‘yicha javob qaytarmadi.')
+        raise ValueError('A01 tasvir bo‘yicha javob qaytarmadi.')
     return answer.strip()
 
 
@@ -367,7 +367,7 @@ class DesktopCameras:
         if not key:
             raise ValueError('Kamera savollari uchun shu kompyuterda Gemini yoki OpenAI API kalitini sozlang.')
         if not self.analysis_slot.acquire(blocking=False):
-            raise ValueError('Jarvis oldingi kamera savoliga javob tayyorlamoqda.')
+            raise ValueError('A01 oldingi kamera savoliga javob tayyorlamoqda.')
         try:
             with self.lock:
                 rows = self._rows()

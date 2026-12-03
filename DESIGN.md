@@ -68,7 +68,7 @@ components:
 
 ## Overview
 
-A01 opens its desktop workspace on Agent, with Jarvis conversation, device connections and agent configuration. Dunyo opens on the blue-toned world atlas with today's news, public cameras and live TV. Android and iPhone can pair with the desktop browser companion using a QR code.
+A01 opens its desktop workspace on Agent, with A01 conversations, device connections and agent configuration. Dunyo opens on the blue-toned world atlas with today's news, public cameras and live TV. Android and iPhone can pair with the desktop browser companion using a QR code.
 
 ## Colors
 
@@ -80,7 +80,7 @@ Use the locally bundled Geist on desktop. Desktop page titles scale from 25 to 3
 
 ## Layout
 
-- **Desktop.** Agent groups integrations, cameras, subagents, skills and plugins in a toolbar above the Jarvis and chat panels. The panels stack in a narrow window. Dunyo places news above the atlas. Trend Radar compares source counts and opens the corresponding source group. The Xotira graph shows Hindsight's typed links beside the selected node details.
+- **Desktop.** Agent groups integrations, cameras, subagents, skills and plugins in a toolbar above the voice and chat panels. The panels stack in a narrow window. Dunyo places news above the atlas. Trend Radar compares source counts and opens the corresponding source group. The Xotira graph shows Hindsight's typed links beside the selected node details.
 - **Android.** Use one scrolling column up to 640 px wide with an 18 px inset. Follow the portrait and connection state with three labeled destinations in order: Yangiliklar, Suhbat, Xotira. News opens first. Show pairing instructions when the phone needs a connection.
 - **Browser.** Keep navigation in a side rail on large screens. At 940 px and narrower it becomes an icon rail. At 700 px and narrower it moves above the workspace as a labeled three-column grid.
 

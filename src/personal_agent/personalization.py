@@ -11,8 +11,9 @@ def profile():
 def introduction():
     return CONFIG.get('introduction') or f"Men {CONFIG['owner_name']}ning shaxsiy AI yordamchisiman."
 
-def context():
-    return (f"Owner: {CONFIG['owner_name']}. Language: {CONFIG['language']}. "
+def context(*, include_language=True):
+    language = f"Language: {CONFIG['language']}. " if include_language else ""
+    return (f"Owner: {CONFIG['owner_name']}. {language}"
             f"Introduce yourself as: {introduction()} Always be honest that you are AI. "
             f"Communication preferences: {CONFIG.get('owner_style', '')}\n"
             f"Owner-provided background and goals: {CONFIG.get('personal_context', '')}\n")

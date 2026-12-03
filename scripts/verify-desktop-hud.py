@@ -60,7 +60,7 @@ def check(browser, name):
                                           'hermes_ready': True, 'ai_verified': True, 'voice_key_present': True,
                                           'google_services': [], 'google': {}, 'deploy': {}}}
         elif action == 'hud-chat':
-            return {'ok': True, 'result': {'text': 'Jarvis javobi'}}
+            return {'ok': True, 'result': {'text': 'A01 javobi'}}
         elif action == 'agent-workbench':
             return {'ok': True, 'result': workbench}
         elif action == 'agent-catalog-installed':
@@ -156,8 +156,8 @@ def check(browser, name):
     page.expose_function('invokeTest', invoke)
     page.add_init_script('window.pywebview={api:{invoke:(a,b)=>window.invokeTest(a,b)}}')
     page.goto(UI)
-    page.locator('#jarvis-face').wait_for()
-    page.wait_for_function("document.querySelector('#jarvis-face').getBoundingClientRect().width > 150")
+    page.locator('#voice-avatar').wait_for()
+    page.wait_for_function("document.querySelector('#voice-avatar').getBoundingClientRect().width > 150")
     assert page.evaluate("""() => {
       const now = Date.parse('2026-12-01T19:00:05Z');
       return publishedToday('2026-12-02T00:00:00+05:00', now) &&
@@ -176,7 +176,7 @@ def check(browser, name):
       return !first([a,b]);
     }""")
     assert not page.locator('[data-atlas-mode="transit"],[data-atlas-mode="cockpit"]').count()
-    image = "() => document.querySelector('#jarvis-face').toDataURL()"
+    image = "() => document.querySelector('#voice-avatar').toDataURL()"
     idle = page.evaluate(image)
     assert len(base64.b64decode(idle.split(',')[1])) > 5000
     stage = page.locator('#assistant-stage').bounding_box()
@@ -249,21 +249,24 @@ def check(browser, name):
     page.locator('#live-audio-dialog button[type=submit]').click()
     page.locator('#live-toggle').click()
     page.get_by_role('button', name='Gapni bo‘lish').wait_for()
-    assert page.locator('#jarvis-face').is_visible()
+    assert page.locator('#voice-avatar').is_visible()
     page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
     idle = page.evaluate(image)
     page.wait_for_timeout(180)
     assert page.evaluate(image) == idle, 'Listening changed the portrait'
     voiced = True
-    page.wait_for_function("rest => document.querySelector('#jarvis-face').toDataURL() !== rest", arg=idle)
-    assert page.locator('#live-status').text_content() == 'Jarvis gapiryapti'
+    page.wait_for_function("rest => document.querySelector('#voice-avatar').toDataURL() !== rest", arg=idle)
+    assert page.locator('#live-status').text_content() == 'A01 gapiryapti'
     page.get_by_role('button', name='Gapni bo‘lish').click()
     assert interruptions == [True]
     page.wait_for_function("document.querySelector('#live-status').textContent.includes('tinglayapti')")
     idle = page.evaluate(image)
-    page.evaluate('window.jarvisFace.setPose(0, 0)')
+    page.evaluate('window.voiceAvatar.setPose(0, 0)')
     assert page.evaluate(image) == idle, 'Interrupt did not reset the portrait pose'
     page.emulate_media(reduced_motion='reduce')
+    page.wait_for_function("matchMedia('(prefers-reduced-motion: reduce)').matches")
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    idle = page.evaluate(image)
     voiced = True
     page.wait_for_function("document.querySelector('#live-status').textContent.includes('gapiryapti')")
     assert page.evaluate(image) == idle, 'Reduced motion animated the portrait'
@@ -300,14 +303,14 @@ def check(browser, name):
     page.locator('#navigation [href="#agent"]').click()
     page.locator('#live-float').click()
     page.set_viewport_size({'width': 445, 'height': 320})
-    page.wait_for_function("document.body.classList.contains('floating') && document.querySelector('#jarvis-face').width < 300")
+    page.wait_for_function("document.body.classList.contains('floating') && document.querySelector('#voice-avatar').width < 300")
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.screenshot(path=OUTPUT/f'hud-{name}-compact.png')
     page.locator('#live-float').click()
     page.set_viewport_size({'width': 1440, 'height': 900})
-    page.locator('#hud-chat-text').fill('Salom, Jarvis')
+    page.locator('#hud-chat-text').fill('Salom, A01')
     page.locator('#hud-chat-form button[type=submit]').click()
-    page.locator('#agent-chat-history').get_by_text('Jarvis javobi').wait_for()
+    page.locator('#agent-chat-history').get_by_text('A01 javobi').wait_for()
     page.locator('#agent-connections').click()
     page.locator('#agent-connection-dialog [data-os=telegram-bot]').click()
     page.locator('#desktop-setup [name=key]').wait_for()

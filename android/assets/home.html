@@ -141,7 +141,7 @@
   </header>
   <main>
     <section class="hero">
-      <canvas id="jarvis-face" role="img" aria-label="Ovozli yordamchi"></canvas>
+      <canvas id="voice-avatar" role="img" aria-label="Ovozli yordamchi"></canvas>
       <div>
         <h1>Jonli HUD</h1>
         <p id="state">Kompyuterga ulanmoqda…</p>
@@ -275,14 +275,14 @@
       }
       clearTimeout(voiceTimer);
       if (event === 'word') {
-        window.jarvisFace?.setPose(0.65, 0.4);
+        window.voiceAvatar?.setPose(0.65, 0.4);
         voiceTimer = setTimeout(
-          () => window.jarvisFace?.setPose(0, 0),
+          () => window.voiceAvatar?.setPose(0, 0),
           Math.min(330, 60 + Number(value) * 35),
         );
         return;
       }
-      window.jarvisFace?.setPose(0, 0);
+      window.voiceAvatar?.setPose(0, 0);
       el('read-answer').textContent = 'Javobni tinglash';
       if (event === 'error') el('voice-note').textContent = value;
     }
