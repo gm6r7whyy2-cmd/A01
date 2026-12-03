@@ -63,7 +63,7 @@
 .setup-runtime-bar[data-phase=error] .setup-runtime-summary strong { color: #ffb8aa; }
 .setup-runtime-bar[data-phase=error] progress { accent-color: #ffb8aa; }
 .setup-runtime-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.setup-runtime-actions:has(> :not([hidden])) { grid-column: 1 / -1; }
+#setup-runtime .setup-runtime-actions:has(> :not([hidden])) { grid-column: 1 / -1; }
 .setup-runtime-actions:not(:has(> :not([hidden]))) { display: none; }
 #setup-runtime { grid-template-columns: minmax(0, 1fr) minmax(58px, 24%); padding-inline: var(--setup-inset); }
 .setup-ai-status { padding: 9px 12px; border-left: 2px solid var(--accent); background: var(--field); }
@@ -158,4 +158,6 @@
   #desktop-setup footer { padding-block: 8px; }
   .setup-runtime-bar { padding-inline: 10px; column-gap: 8px; }
   .setup-runtime-bar .button { padding-inline: 8px; }
+  .workspace > .setup-runtime-bar { grid-template-columns: minmax(0, 1fr) minmax(44px, 26%); }
+  .workspace .setup-runtime-actions { grid-column: 1 / -1; }
 }

@@ -19,7 +19,9 @@ RULES = {
     'phone': r'(?<!\w)\+998[\s-]*\d{2}[\s-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}\b',
     'credential-assignment': r'''(?i)["']?(?:api_hash|access_token|refresh_token|password)["']?\s*[:=]\s*["'][A-Za-z0-9_./+\-=]{20,}["']''',
 }
-SENSITIVE_NAMES = {'telegram.json', 'auth.json', 'control-token', 'config.json', 'voice_config.json', 'phone-link.json', 'telegram-remote.json', '.env'}
+SENSITIVE_NAMES = {'telegram.json', 'auth.json', 'auth.lock', 'control-token', 'config.json', 'voice_config.json',
+                   'phone-link.json', 'telegram-remote.json', '.env', 'cookies', 'login data'}
+SESSION_FIELDS = {'access_token', 'refresh_token', 'id_token', 'session_token', 'api_key'}
 
 def git(root, *args):
     return subprocess.check_output(['git', '-C', str(root), *args], stderr=subprocess.DEVNULL)
@@ -29,6 +31,7 @@ def known_values(roots):
     fields = {'api_hash', 'api_id', 'phone', 'owner_id', 'agent_id', 'owner_username', 'agent_username'}
     for root in roots:
         root = Path(root)
+        values.update(known_session_values(root))
         for file in [root/'.env', root/'config.json', root/'voice_config.json', root/'data/telegram.json', root/'.state/telegram.json', root/'.state/telegram-credentials.json']:
             if not file.is_file(): continue
             raw = file.read_text(encoding='utf-8')
@@ -44,6 +47,28 @@ def known_values(roots):
                         if len(value) >= 12: values.add(value)
     return values
 
+def known_session_values(root):
+    """Collect credential values for local comparisons only, never for a report."""
+    values = set()
+
+    def collect(node):
+        if isinstance(node, list):
+            for item in node:
+                collect(item)
+        elif isinstance(node, dict):
+            for key, item in node.items():
+                if key.casefold() in SESSION_FIELDS and isinstance(item, str) and len(item) >= 20:
+                    values.add(item)
+                elif isinstance(item, (dict, list)):
+                    collect(item)
+
+    for path in (root / 'auth.json', root / 'hermes-profile/auth.json'):
+        try:
+            collect(json.loads(path.read_text(encoding='utf-8-sig')))
+        except (OSError, ValueError):
+            continue
+    return values
+
 def inspect(data, location, known=()):
     text = data.decode('utf-8', errors='replace')
     findings=[]
@@ -55,9 +80,10 @@ def inspect(data, location, known=()):
     return findings
 
 def private_file(path):
-    return (path.name in SENSITIVE_NAMES or '.session' in path.name
+    name = path.name.casefold()
+    return (name in SENSITIVE_NAMES or name.startswith(('auth.json.', 'auth.json-')) or '.session' in name
             or path.suffix.casefold() in {'.key', '.pem', '.p12', '.pfx', '.db', '.sqlite', '.sqlite3', '.log'}
-            or (path.name.startswith('.env.') and path.name != '.env.example'))
+            or (name.startswith('.env.') and name != '.env.example'))
 
 
 def candidates(root):

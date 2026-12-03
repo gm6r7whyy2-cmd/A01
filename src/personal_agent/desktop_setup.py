@@ -51,6 +51,23 @@ INSTALL_LOG = APP_HOME / 'hermes-install.log'
 STAGE_MARKER = re.compile(rb'A01_SETUP (start|done) ([a-z-]+)')
 TRANSFER_MARKER = re.compile(rb'A01_TRANSFER ([0-9]{1,12})')
 
+BOOTSTRAP_ENV = {
+    'ALLUSERSPROFILE', 'APPDATA', 'COMSPEC', 'HOME', 'LOCALAPPDATA', 'PATH', 'PATHEXT',
+    'PROGRAMDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMW6432', 'SYSTEMDRIVE',
+    'SYSTEMROOT', 'TEMP', 'TMP', 'TMPDIR', 'USER', 'USERNAME', 'USERPROFILE', 'WINDIR', 'LANG', 'LC_ALL',
+    'PROCESSOR_ARCHITECTURE', 'PROCESSOR_ARCHITEW6432', 'NUMBER_OF_PROCESSORS',
+    'UV_CACHE_DIR', 'UV_PYTHON_INSTALL_DIR', 'UV_TOOL_DIR',
+    'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'SSL_CERT_FILE', 'REQUESTS_CA_BUNDLE',
+}
+
+
+def bootstrap_environment():
+    # Public dependency downloads need filesystem, tool and network settings.
+    # App API keys and provider credentials are unnecessary in this subprocess.
+    env = {key: value for key, value in os.environ.items() if key.upper() in BOOTSTRAP_ENV}
+    env.update(HERMES_HOME=str(HERMES_HOME), PYTHONUTF8='1', GIT_TERMINAL_PROMPT='0')
+    return env
+
 
 def gemini_connection_error(error):
     response = getattr(error, 'response', None)
@@ -120,17 +137,16 @@ class DesktopSetup:
         except Timeout:
             running = True
         setup = self.wizard.status()
-        if setup['ai_connected'] and not self.credentials_available(setup['provider']):
-            setup.update(ai_connected=False, ai_verified=False)
+        runtime_state = self.runtime_status()
         telegram_runtime = runtime() if setup['telegram_connected'] else {}
         voice_provider = CONFIG.get('desktop_voice_provider', 'gemini')
         voice_var = {'openai':'OPENAI_API_KEY', 'openrouter':'OPENROUTER_API_KEY'}.get(voice_provider, 'GEMINI_API_KEY')
         voice_key = bool(os.environ.get(voice_var))
         chat_provider = CONFIG['chat_speech_provider']
         return setup | {
-            'desktop_completed':bool(CONFIG.get('desktop_setup_completed') and setup['ai_verified'] and setup['hermes_installed']),
-            'hermes_ready':self.hermes_ready and setup['hermes_installed'],
-            'hermes_install':dict(self.install_progress),
+            'desktop_completed':bool(CONFIG.get('desktop_setup_completed') and runtime_state['ai_verified']
+                                     and setup['hermes_installed']),
+            **runtime_state,
             'ai_auth_mode': 'api' if CONFIG.get('anthropic_api_enabled') else 'oauth',
             'telegram_running':bool(telegram_runtime.get('running')),
             'telegram_ready':bool(telegram_runtime.get('ready')),
@@ -155,6 +171,12 @@ class DesktopSetup:
             'instagram':bool(os.environ.get('INSTAGRAM_ACCESS_TOKEN')),
             'google_services':google_record().get('services', []), 'google':self.google,
             'deploy':self.deploy}
+
+    def runtime_status(self):
+        connected = bool(CONFIG.get('ai_connected') and self.credentials_available(CONFIG.get('hermes_provider')))
+        return {'hermes_ready':self.hermes_ready and find_hermes().is_file(),
+                'hermes_install':dict(self.install_progress), 'ai_connected':connected,
+                'ai_verified':connected and bool(CONFIG.get('ai_verified'))}
 
     def credentials_available(self, provider):
         if provider == 'openrouter':
@@ -244,16 +266,26 @@ class DesktopSetup:
     async def _prepare_hermes(self):
         from .setup_wizard import stop_process
 
-        async def probe():
-            for candidate in hermes_candidates():
-                if not candidate.is_file():
-                    continue
+        async def probe(*, budget, per_candidate):
+            candidates = list(hermes_candidates())
+            if not os.environ.get('HERMES_BIN'):
+                dedicated = HERMES_HOME / 'bin' / ('hermes.exe' if sys.platform == 'win32' else 'hermes')
+                if dedicated in candidates:
+                    candidates.remove(dedicated)
+                    candidates.insert(0, dedicated)
+            candidates = [candidate for candidate in candidates if candidate.is_file()]
+            deadline = time.monotonic() + budget
+            for index, candidate in enumerate(candidates, 1):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                self.install_progress = dict(self.install_progress, check=index, checks=len(candidates))
                 try:
                     process = await asyncio.create_subprocess_exec(str(candidate), 'auth', 'add', '--help',
                         env=env, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
                         creationflags=flags)
                     try:
-                        if await asyncio.wait_for(process.wait(), 35) == 0:
+                        if await asyncio.wait_for(process.wait(), min(remaining, per_candidate)) == 0:
                             return candidate
                     finally:
                         await stop_process(process)
@@ -261,10 +293,9 @@ class DesktopSetup:
                     continue
             return None
 
-        env = dict(os.environ, HERMES_HOME=str(HERMES_HOME), PYTHONUTF8='1')
-        env.pop('PYTHONPATH', None)
+        env = bootstrap_environment()
         flags = 0x08000000 if sys.platform == 'win32' else 0
-        candidate = await probe()
+        candidate = await probe(budget=24, per_candidate=12)
         if candidate is not None:
             if candidate != find_hermes():
                 save_config({'hermes_bin':str(candidate)})
@@ -299,7 +330,7 @@ class DesktopSetup:
                 raise ValueError('Mac’dagi A01 Python vositalari topilmadi. A01’ni Applications papkasidan qayta oching.')
             raise ValueError('Hermes o‘rnatish bosqichi tugamadi. O‘rnatish jurnalini oching yoki qayta urinib ko‘ring.')
         self.mark_install('verify')
-        candidate = await probe()
+        candidate = await probe(budget=45, per_candidate=30)
         if candidate is None:
             raise ValueError('Hermes fayllari o‘rnatildi, lekin buyruq ishga tushmadi. O‘rnatish jurnalini oching.')
         save_config({'hermes_bin':str(candidate), 'ai_verified':False})
@@ -572,6 +603,7 @@ class DesktopSetup:
     async def handle(self, action, data):
         key = data.get('key', '').strip()
         if action == 'status': return self.status()
+        if action == 'runtime-status': return self.runtime_status()
         if action == 'permission':
             try: await asyncio.to_thread(self.permission, data['name'])
             except ValueError: raise
@@ -600,7 +632,7 @@ class DesktopSetup:
         if action == 'ai-install': await self.prepare_hermes(); return self.status()
         if action == 'ai-prepare':
             self.start_hermes()
-            return self.status()
+            return self.runtime_status()
         if action == 'install-log':
             if not INSTALL_LOG.is_file():
                 raise ValueError('O‘rnatish jurnali hali yaratilmagan.')

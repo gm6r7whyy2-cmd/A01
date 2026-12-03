@@ -20,10 +20,10 @@ def add_project(bundle, prefix):
                                                 'coolify-entrypoint.sh'))
     files.append(ROOT/'Dockerfile')
     files.extend(p for p in (ROOT / 'src').rglob('*') if p.is_file() and '__pycache__' not in p.parts)
-    from privacy_scan import SENSITIVE_NAMES, inspect
+    from privacy_scan import inspect, private_file
     for path in files:
-        if (path.is_symlink() or path.name in SENSITIVE_NAMES or path.suffix.lower() in
-                {'.pem','.key','.session','.sqlite3','.db','.crt'} or inspect(path.read_bytes(),str(path))):
+        if (path.is_symlink() or private_file(path) or path.suffix.lower() == '.crt'
+                or inspect(path.read_bytes(), str(path))):
             raise ValueError('Desktop paketida maxfiy fayl topildi: '+path.name)
         bundle.write(path, prefix + path.relative_to(ROOT).as_posix())
 

@@ -55,7 +55,7 @@ def check(browser, name):
             return {'ok': True, 'result': audio.mouth()}
         elif action == 'poll':
             return {'ok': True, 'environments': {'local': {'data': profile}}, 'operation': None}
-        elif action == 'setup-status':
+        elif action in ('setup-status', 'setup-runtime-status'):
             return {'ok': True, 'result': {'desktop_completed': True, 'auth': {}, 'permissions': {'microphone': True},
                                           'hermes_ready': True, 'ai_verified': True, 'voice_key_present': True,
                                           'google_services': [], 'google': {}, 'deploy': {}}}

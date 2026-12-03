@@ -31,6 +31,7 @@
   let mode = 'wizard';
   let startServices = {};
   let status = null;
+  let runtimeStatus = null;
   let pending = false;
   let botLink = '';
   let provider = 'openai-codex';
@@ -108,7 +109,8 @@
         action(provider==='openai-codex' ? 'ChatGPT’ga kirish' : provider==='anthropic-subscription' ?
           'Claude hisobiga kirish' : 'Kalitni ulash va sinash','connect-ai') +
         action('AI javobini sinash','ai-test','hidden') + '<div id="setup-auth" aria-live="polite"></div>' +
-        (provider==='openrouter' ? action('Faqat kalitni saqlash','router') : '');
+        (provider==='openrouter' ? action('Faqat kalitni saqlash','router') : '') +
+        (mode==='wizard' ? action('Boshqa ulanishlarni sozlash', 'show-connections') : '');
     }
     case 'voice': {
       const openai = voice==='openai', router = voice==='openrouter';
@@ -319,9 +321,11 @@
   }
 
   function refreshRuntimeBars() {
-    const runtime = status.hermes_install || {};
+    const snapshot = runtimeStatus || status;
+    if (!snapshot) return;
+    const runtime = snapshot.hermes_install || {};
     const phase = runtimeError ? 'error' : runtime.phase;
-    const ready = status.hermes_ready;
+    const ready = snapshot.hermes_ready;
     const total = runtime.total || 0;
     const completed = runtime.completed || 0;
     const percent = ready ? 100 : total ? Math.floor(100 * completed / total) : 0;
@@ -332,9 +336,11 @@
     const timer = elapsed >= 5 ? ' · ' + Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0') : '';
     const bytes = phase === 'running' && Number(runtime.transferred) > 0 ?
       ' · ' + (runtime.transferred / 1048576).toLocaleString('uz', {maximumFractionDigits:1}) + ' MB yuklandi' : '';
-    const steps = ready ? '100% · ' + (status.ai_verified ? 'Vazifalar tayyor' :
-      status.ai_connected ? 'AI sinovi kerak' : 'AI hisobi ulanmagan') :
-      percent + '%' + (total ? ' · ' + completed + '/' + total + ' bosqich' : '') + bytes + timer;
+    const checks = !ready && phase === 'running' && runtime.checks > 0 ?
+      ' · ' + runtime.check + '/' + runtime.checks + ' CLI tekshiruvi' : '';
+    const steps = ready ? '100% · ' + (snapshot.ai_verified ? 'Vazifalar tayyor' :
+      snapshot.ai_connected ? 'AI sinovi kerak' : 'AI hisobi ulanmagan') :
+      percent + '%' + (total ? ' · ' + completed + '/' + total + ' bosqich' : '') + bytes + checks + timer;
     for (const bar of runtimeBars) {
       bar.hidden = (bar.id === 'setup-runtime') !== dialog.open;
       bar.dataset.phase = phase || 'idle';
@@ -355,6 +361,10 @@
     first.hidden = Boolean(status.desktop_completed && !runtimeError);
     first.textContent = status.ai_verified || aiWaiting() ? 'Sozlashni davom ettirish' : 'Sozlashni boshlash';
     if(dialog.open) refreshLabels();
+    refreshRuntimeBars();
+  }
+  async function refreshRuntime() {
+    runtimeStatus = await rpc('setup-runtime-status');
     refreshRuntimeBars();
   }
   function message(text = '', error = false) {
@@ -439,8 +449,8 @@
     runtimeError = '';
     refreshRuntimeBars();
     try {
-      await call('ai-prepare');
-      await refresh();
+      runtimeStatus = await call('ai-prepare');
+      await refreshRuntime();
     } catch (error) {
       runtimeError = error.message;
       document.querySelector('#first-setup').hidden = false;
@@ -475,6 +485,7 @@
     if(!operation) return;
     if(operation==='retry-runtime') {prepareRuntime();return;}
     if(operation==='install-log') {call(operation).catch(error=>message(error.message,true));return;}
+    if(operation==='show-connections') {mode='connections';navigate('connections');return;}
     if(operation==='router-catalog') {loadRouterCatalog(true);return;}
     if(operation==='show-permissions') {navigate('permissions');return;}
     if(operation==='telegram-full-setup') {repairTelegram=false;message();render(true);return;}
@@ -624,7 +635,13 @@
   });
   document.querySelector('#open-desktop-setup').addEventListener('click',()=>open('connections'));
   document.querySelector('#first-setup').addEventListener('click',()=>open('wizard'));
-  document.querySelector('[data-setup-action=show-ai]').addEventListener('click',()=>open('single','ai'));
+  document.querySelector('.workspace > [data-runtime-bar]').addEventListener('click', event => {
+    const operation = event.target.closest('button')?.dataset.setupAction;
+    if (operation==='show-ai') open('single','ai');
+    if (operation==='show-connections') open('connections');
+    if (operation==='retry-runtime') prepareRuntime();
+    if (operation==='install-log') call(operation).catch(error=>toast(error.message,true));
+  });
   addEventListener('setup-connections', () => open('connections'));
   addEventListener('setup-ai-account', () => open('single','ai'));
   addEventListener('setup-voice', () => open('single','voice'));
@@ -647,11 +664,11 @@
     if(started || starting || typeof window.pywebview?.api?.invoke !== 'function') return;
     starting=true;
     try {
-      await refresh();
+      await refreshRuntime();
       started=true;
-      if (!status.desktop_completed) await open('wizard');
       document.body.dataset.setupReady='true';
-      await prepareRuntime();
+      prepareRuntime();
+      refresh().catch(error=>toast(error.message,true));
     } catch(error) {
       document.querySelector('#first-setup').hidden = false;
       toast(error.message,true);
@@ -660,9 +677,14 @@
   addEventListener('pywebviewready',start);
   if(window.pywebview?.api) start();
   let pollingSetup = false;
+  let pollingRuntime = false;
   setInterval(async () => {
-    if(!started || document.hidden || pollingSetup || pending) return;
-    if(!dialog.open && status.hermes_ready) return;
+    if(!started || document.hidden || pollingRuntime) return;
+    pollingRuntime = true;
+    try { await refreshRuntime(); } catch {} finally { pollingRuntime = false; }
+  }, 850);
+  setInterval(async () => {
+    if(!started || document.hidden || pollingSetup || pending || !dialog.open && status?.hermes_ready) return;
     pollingSetup = true;
     try { await refresh(); } catch {} finally { pollingSetup = false; }
   }, 1100);

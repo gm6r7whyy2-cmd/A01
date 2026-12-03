@@ -322,7 +322,12 @@
       <div class="setup-runtime-bar" data-runtime-bar hidden>
         <div class="setup-runtime-summary"><strong data-runtime-summary role="status"></strong><span data-runtime-steps></span></div>
         <progress data-runtime-progress max="100" value="0" aria-label="Hermes o‘rnatish jarayoni"></progress>
-        <button type="button" class="button" data-setup-action="show-ai">AI hisobi</button>
+        <div class="setup-runtime-actions">
+          <button type="button" class="button" data-setup-action="show-ai">AI hisobi</button>
+          <button type="button" class="button" data-setup-action="show-connections">Ulanishlar</button>
+          <button type="button" class="button" data-setup-action="retry-runtime" hidden>Qayta urinib ko‘rish</button>
+          <button type="button" class="button" data-setup-action="install-log" hidden>Jurnalni ochish</button>
+        </div>
       </div>
     </main>
   </div>

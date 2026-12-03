@@ -33,7 +33,7 @@ def check(browser, platform):
         nonlocal voice_attempts, install_attempts
         events.append(action)
         result = {}
-        if action == 'setup-status':
+        if action in ('setup-status', 'setup-runtime-status'):
             result = state
         elif action == 'setup-ai-prepare':
             install_attempts += 1
@@ -135,6 +135,10 @@ def check(browser, platform):
     page.reload()
     dialog = page.locator('#desktop-setup')
     page.wait_for_function("document.body.dataset.setupReady === 'true'")
+    assert not dialog.is_visible()
+    background = page.locator('.workspace > [data-runtime-bar]')
+    background.get_by_text('22% · 2/9 bosqich').wait_for()
+    page.locator('#first-setup').click()
     dialog.wait_for()
     SCREEN.parent.mkdir(parents=True,exist_ok=True)
     page.screenshot(path=SCREEN.with_stem(f'onboarding-{platform}'))
@@ -150,10 +154,15 @@ def check(browser, platform):
     state.update(voice_ready=True, voice_key_present=True)
     dialog.get_by_role('button',name='Keyinroq').click()
     page.locator('.workspace > [data-runtime-bar]').get_by_text('22% · 2/9 bosqich').wait_for()
-    page.evaluate("window.dispatchEvent(new Event('setup-connections'))")
+    background.get_by_role('button', name='Ulanishlar').click()
     dialog.locator('[data-setup-view=voice]').get_by_text('Gemini Live').wait_for()
     assert dialog.locator('[data-setup-view=voice] [aria-hidden=true]').inner_text() == '✓'
     assert dialog.locator('[data-setup-state=ai]').inner_text() == 'Ulanmagan'
+    dialog.locator('[data-setup-view=voice]').click()
+    state['hermes_install'] = {'phase':'running','completed':3,'total':9,'message':'Python muhitini tayyorlash'}
+    dialog.get_by_text('33% · 3/9 bosqich').wait_for()
+    assert dialog.get_by_role('button', name='Jonli ulanishni tekshirish').is_enabled()
+    back.click()
     dialog.locator('[data-setup-view=ai]').click()
     state['hermes_install'] = {'phase':'error','completed':2,'total':9,'error':'Sinov o‘rnatish xatosi'}
     dialog.get_by_text('Sinov o‘rnatish xatosi').wait_for()
@@ -299,6 +308,7 @@ def check(browser, platform):
     page.expose_function('fixtureBridge', invoke)
     page.add_init_script('window.pywebview={api:{invoke:(a,b)=>window.fixtureBridge(a,b)}}')
     page.goto(URL)
+    page.locator('#first-setup').click()
     page.get_by_role('button',name='A01’ni ochish').click()
     page.locator('#desktop-setup').wait_for(state='hidden')
     assert finished[-1] == {'start_bot': False, 'start_telegram': False}

@@ -10,6 +10,18 @@ from google.genai.errors import ClientError
 from personal_agent import desktop_setup as setup
 
 
+def test_hermes_bootstrap_inherits_tools_and_excludes_credentials(monkeypatch, tmp_path):
+    monkeypatch.setattr(setup, 'HERMES_HOME', tmp_path / 'hermes-profile')
+    monkeypatch.setenv('UV_CACHE_DIR', str(tmp_path / 'uv-cache'))
+    for key in ('OPENAI_API_KEY', 'GEMINI_API_KEY', 'CODEX_HOME', 'ANTHROPIC_API_KEY',
+                'GITHUB_TOKEN', 'HERMES_RUNTIME_DIR', 'PYTHONPATH'):
+        monkeypatch.setenv(key, 'fixture-value')
+    env = setup.bootstrap_environment()
+    assert env['HERMES_HOME'] == str(tmp_path / 'hermes-profile')
+    assert env['UV_CACHE_DIR'] == str(tmp_path / 'uv-cache')
+    assert set(env.values()).isdisjoint({'fixture-value'})
+
+
 @pytest.mark.asyncio
 async def test_hermes_progress_uses_completed_stages_and_retries(monkeypatch):
     desktop = object.__new__(setup.DesktopSetup)

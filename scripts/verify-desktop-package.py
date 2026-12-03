@@ -31,6 +31,9 @@ if __name__ == 'package_probe':
                 if window.evaluate_js("document.body.dataset.setupReady==='true'"):
                     break
                 time.sleep(.1)
+            assert window.evaluate_js("!document.querySelector('#desktop-setup').open")
+            assert window.evaluate_js("!document.querySelector('.workspace > [data-runtime-bar]').hidden")
+            window.evaluate_js("document.querySelector('#first-setup').click(); true")
             for attempt in range(100):
                 if window.evaluate_js("document.querySelector('#desktop-setup').open"):
                     break
@@ -39,10 +42,10 @@ if __name__ == 'package_probe':
             assert window.evaluate_js("document.querySelector('#setup-progress [aria-current=step]').textContent === '1. AI hisobi'")
             wait = time.monotonic() + 1450
             while time.monotonic() < wait:
-                setup = window._js_api.invoke('setup-status', {})
+                setup = window._js_api.invoke('setup-runtime-status', {})
                 if setup.get('result', {}).get('hermes_ready'):
                     break
-                if window.evaluate_js("!document.querySelector('[data-setup-action=retry-runtime]').hidden"):
+                if window.evaluate_js("!document.querySelector('#setup-runtime [data-setup-action=retry-runtime]').hidden"):
                     raise RuntimeError(window.evaluate_js("document.querySelector('#setup-runtime-message').textContent"))
                 time.sleep(.5)
             else:
