@@ -211,11 +211,30 @@ def main():
                 ROOT/'src/personal_agent/desktop/app.icns').read_bytes()
             launcher = contents/'MacOS'/plist['CFBundleExecutable']
             subprocess.run(['/bin/bash','-n',str(launcher)],check=True)
-            probe(root, resources/'a01', launcher)
+            probe_macos(root, resources/'a01')
         else:
             with zipfile.ZipFile(ROOT/'dist/A01-Windows.zip') as archive:
                 archive.extractall(root)
             probe(root, root/'A01', root/'A01/A01.exe')
+
+
+def probe_macos(root, project):
+    # Exercise the mounted bundle without requiring a WindowServer session.
+    # verify-desktop-setup.py covers the onboarding flow with macOS WebKit.
+    runtime = root/'package-runtime'
+    env = dict(os.environ, HPA_HOME=str(root/'instance'), HERMES_HOME=str(root/'hermes'),
+               UV_PROJECT_ENVIRONMENT=str(runtime), PYTHONPATH=str(project/'src'))
+    subprocess.run(['uv', 'sync', '--python', '3.11', '--frozen', '--no-install-project',
+                    '--no-dev', '--extra', 'calls', '--extra', 'desktop'],
+                   cwd=project, env=env, check=True, timeout=120)
+    smoke = (
+        "import ntgcalls, webview; from docx import Document; from pptx import Presentation; "
+        "from personal_agent.desktop_rpc import dispatch; "
+        "assert dispatch('snapshot')['memory']['sources'] == 0"
+    )
+    subprocess.run([str(runtime/'bin/python'), '-c', smoke],
+                   cwd=project, env=env, check=True, timeout=30)
+    print('macOS package verified: mounted DMG, app bundle, launcher and packaged runtime')
 
 
 def probe(root, project, launcher):
