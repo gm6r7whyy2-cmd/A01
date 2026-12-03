@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.amirsoy.com https://www.gazeta.uz https://global.unitednations.entermediadb.net https://images.data.gov.sg https://weathercam.digitraffic.fi https://volcanoes.usgs.gov https://images.antarctica.gov.au https://images.geonet.org.nz https://www.nps.gov https://cdn.pixelcaster.com; frame-src 'none'; media-src 'self' blob: https://assemblee-nationale.akamaized.net https://hls.datateam.kz:8456 https://streams.prd.commavservices.eu https://*.a01.azurefd.net https://tv.mtrk.my https://stream.utrk.kg https://*.qazcdn.com https://*.ipeye.ru https://tv-trtworld.medya.trt.com.tr https://dwamdstream103.akamaized.net https://amdlive-ch01-ctnd-com.akamaized.net https://tvbrasil-stream.ebc.com.br; connect-src 'self' blob: https://assemblee-nationale.akamaized.net https://hls.datateam.kz:8456 https://streams.prd.commavservices.eu https://*.a01.azurefd.net https://tv.mtrk.my https://stream.utrk.kg https://*.qazcdn.com https://*.ipeye.ru https://tv-trtworld.medya.trt.com.tr https://dwamdstream103.akamaized.net https://amdlive-ch01-ctnd-com.akamaized.net https://tvbrasil-stream.ebc.com.br">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.amirsoy.com https://www.gazeta.uz https://global.unitednations.entermediadb.net https://images.data.gov.sg https://weathercam.digitraffic.fi https://volcanoes.usgs.gov https://images.antarctica.gov.au https://images.geonet.org.nz https://www.nps.gov https://cdn.pixelcaster.com https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; media-src 'self' blob: https://assemblee-nationale.akamaized.net https://hls.datateam.kz:8456 https://streams.prd.commavservices.eu https://*.a01.azurefd.net https://tv.mtrk.my https://stream.utrk.kg https://*.qazcdn.com https://*.ipeye.ru https://tv-trtworld.medya.trt.com.tr https://dwamdstream103.akamaized.net https://amdlive-ch01-ctnd-com.akamaized.net https://tvbrasil-stream.ebc.com.br; connect-src 'self' blob: https://assemblee-nationale.akamaized.net https://hls.datateam.kz:8456 https://streams.prd.commavservices.eu https://*.a01.azurefd.net https://tv.mtrk.my https://stream.utrk.kg https://*.qazcdn.com https://*.ipeye.ru https://tv-trtworld.medya.trt.com.tr https://dwamdstream103.akamaized.net https://amdlive-ch01-ctnd-com.akamaized.net https://tvbrasil-stream.ebc.com.br">
   <title>A01</title>
-  <link rel="icon" href="app.ico">
+  <link rel="icon" type="image/png" href="brand-mark.png">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="live.css">
   <link rel="stylesheet" href="setup.css">
@@ -29,10 +29,10 @@
       <div class="profile"><span class="avatar">K</span><div><strong>Foydalanuvchi</strong><span>Shaxsiy yordamchi</span></div></div>
     </aside>
     <main class="workspace">
-      <header class="topbar"><span id="breadcrumb">Boshqaruv stoli</span><div class="topbar-right"><button type="button" class="button" id="first-setup" hidden>Hisoblarni ulash</button><span id="today-label"></span><span class="timezone">Toshkent · UTC+5</span><button class="icon-button" data-act="refresh" aria-label="Ma’lumotlarni yangilash" title="Yangilash" id="refresh-button"></button></div></header>
+      <header class="topbar"><span id="breadcrumb">Boshqaruv stoli</span><div class="topbar-right"><button type="button" class="button" id="first-setup" hidden>Sozlashni boshlash</button><span id="today-label"></span><span class="timezone">Toshkent · UTC+5</span><button class="icon-button" data-act="refresh" aria-label="Ma’lumotlarni yangilash" title="Yangilash" id="refresh-button"></button></div></header>
       <div class="content-scroll" id="content-scroll">
         <div class="page-heading"><div><h1 id="page-title">Boshqaruv stoli</h1><p id="page-description">Yordamchingiz, rejalaringiz va xotirangiz — bir joyda.</p></div><div class="environment-switch" role="group" aria-label="Boshqariladigan muhit"><button data-act="select-env" data-env="local" class="selected">Shu kompyuter</button><button data-act="select-env" data-env="server">VPS server</button></div></div>
-        <div id="desktop-browser-notice" class="live-journal" hidden><h2>Yordamchi desktop ilovada ishlaydi</h2><p>Windows’da A01 Setup’ni o‘rnating va Start menyusidan Yordamchini oching. Mac’da A01.app faylini oching.</p><a href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-Setup.exe">Windows o‘rnatuvchisini ochish</a></div>
+        <div id="desktop-browser-notice" class="live-journal" hidden><h2>A01 desktop ilovada ishlaydi</h2><p>Windows’da o‘rnatuvchini ishga tushiring. Mac’da disk tasvirini ochib, A01’ni Applications papkasiga ko‘chiring.</p><a href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-Setup.exe">Windows uchun yuklab olish</a> <a href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-macOS.dmg">macOS uchun yuklab olish</a></div>
         <div id="operation" aria-live="polite"></div>
         <section id="agent-studio" hidden aria-label="Agent">
           <div class="agent-workspace">
@@ -49,7 +49,6 @@
               <header class="instrument-head"><span data-symbol="scan"></span><h2>Jarvis</h2></header>
               <div class="portrait-field">
                 <div class="portrait-reactor" aria-hidden="true"></div>
-                <img class="studio-robot" src="studio-robot.webp" alt="" decoding="async">
             <div class="portrait"><div class="dial" aria-hidden="true"></div>
               <canvas id="jarvis-face" role="img" aria-label="Yordamchining ovozga mos harakatlanuvchi yuzi"></canvas>
             </div>
@@ -61,8 +60,9 @@
               <button id="live-mute" type="button" hidden>Mikrofonni o‘chirish</button>
               <button id="live-cut-in" type="button" hidden>Gapni bo‘lish</button>
               <button id="live-float" type="button" class="button">Oynalar ustida</button>
+              <button id="live-audio-open" type="button" class="button" aria-haspopup="dialog">Audio qurilmalari</button>
               <div class="voice-meter"><span>Ovoz chiqishi</span><canvas id="voice-trace" width="228" height="28" aria-hidden="true"></canvas></div>
-              <div id="live-input" hidden><label for="live-mic-level">Mikrofon signali</label><meter id="live-mic-level" min="0" max="100" value="0"></meter><small id="live-mic-hint" hidden>Ovoz kelmayapti. Mikrofon ovozi va Windows ovoz sozlamalarini tekshiring.</small></div>
+              <div id="live-input" hidden><label for="live-mic-level">Mikrofon signali</label><meter id="live-mic-level" min="0" max="100" value="0"></meter><small id="live-mic-hint" hidden>Mikrofon suhbat boshlanganidan beri signal olmadi. Qurilmani yoki mikrofon ruxsatini tekshiring.</small></div>
             </div>
             </section>
             </div>
@@ -185,9 +185,12 @@
               <header class="instrument-head"><span data-symbol="layers"></span><h2>Qatlamlar</h2></header>
               <div class="layer-list" aria-label="Xaritadagi qatlamlar">
                 <label><input type="checkbox" data-layer="camera" checked><span>Kameralar</span><b>—</b></label>
-                <label><input type="checkbox" data-layer="broadcast" checked><span>Siyosiy efirlar</span><b>—</b></label>
+                <label><input type="checkbox" data-layer="broadcast" checked><span>Kanallar va videolar</span><b>—</b></label>
                 <label><input type="checkbox" data-layer="flight" checked><span>Parvozlar</span><b>—</b></label>
                 <label><input type="checkbox" data-layer="weather" checked><span>Ob-havo</span><b>—</b></label>
+                <label><input type="checkbox" data-layer="earthquake" checked><span>Zilzilalar</span><b>—</b></label>
+                <label><input type="checkbox" data-layer="natural" checked><span>Tabiiy hodisalar</span><b>—</b></label>
+                <label><input type="checkbox" data-layer="disaster" checked><span>Ofat ogohlantirishlari</span><b>—</b></label>
                 <label><input type="checkbox" data-layer="news" checked><span>Yangiliklar</span><b>—</b></label>
               </div>
               <header class="instrument-head"><span data-symbol="camera"></span><h2>Kamera kadrlari</h2></header>
@@ -246,7 +249,7 @@
                 <button type="button" class="button" id="hud-world">Dunyo</button><button type="button" class="button" id="hud-region">O‘zbekiston</button>
                 <button type="button" class="button" id="map-in" aria-label="Xaritani kattalashtirish">+</button><button type="button" class="button" id="map-out" aria-label="Xaritani kichraytirish">−</button><button type="button" class="button" id="hud-locate">Mening joyim</button>
                 <button type="button" class="button" id="hud-street" hidden>Ko‘cha xaritasi</button>
-                <button id="atlas-cameras" class="button" type="button">Kameralar</button><button id="atlas-broadcasts" class="button" type="button">Jonli TV</button>
+                <button id="atlas-cameras" class="button" type="button">Kameralar</button><button id="atlas-broadcasts" class="button" type="button">Videolar</button>
               </div>
             </div>
               <section class="story-network" aria-label="Siyosiy xabarlar aloqalari">
@@ -258,11 +261,25 @@
                 <span id="atlas-center" aria-label="Xarita markazi"></span>
                 <span id="atlas-zoom"></span>
               </footer>
+              <details class="atlas-sources">
+                <summary>Ochiq ma’lumot manbalari</summary>
+                <p>USGS · zilzilalar. NASA EONET · tabiiy hodisalar. GDACS · ofat ogohlantirishlari. ADSB.lol · parvozlar. Open-Meteo · ob-havo.</p>
+                <p id="atlas-source-health" role="status" hidden></p>
+              </details>
             </section>
-            <section class="channel-rail instrument"><header class="instrument-head"><span data-symbol="broadcast"></span><h2>Siyosiy video manbalari</h2></header><div id="station-list"></div></section>
-
-
           </div>
+          <section class="channel-rail instrument" id="atlas-video-shelf" aria-labelledby="atlas-video-title">
+            <header class="instrument-head">
+              <span data-symbol="broadcast"></span><h2 id="atlas-video-title">Kanallar va videolar</h2>
+              <div class="station-filters" role="group" aria-label="Video turi">
+                <button class="atlas-action" type="button" data-station-filter="all" aria-pressed="true">Barchasi</button>
+                <button class="atlas-action" type="button" data-station-filter="live" aria-pressed="false">Jonli efirlar</button>
+                <button class="atlas-action" type="button" data-station-filter="tech" aria-pressed="false">Texnologiya · 72 soat</button>
+              </div>
+            </header>
+            <p class="rail-empty" id="station-empty" hidden role="status"></p>
+            <div id="station-list"></div>
+          </section>
           <div class="air-strip"><strong>Havodagi reyslar</strong><div id="flight-list"></div><small id="feed-health" role="status">Manbalar tekshirilmoqda…</small></div>
           <section class="hud-board" aria-labelledby="hud-title">
             <header class="hud-board-head">
@@ -275,6 +292,8 @@
             <div class="hud-tabs" role="group" aria-label="Signal turi">
               <button type="button" data-hud-filter="all" aria-pressed="true">Barchasi</button>
               <button type="button" data-hud-filter="news" aria-pressed="false">Yangiliklar</button>
+              <button type="button" data-hud-filter="broadcast" aria-pressed="false">Videolar</button>
+              <button type="button" data-hud-filter="hazards" aria-pressed="false">Tabiiy xavflar</button>
               <button type="button" data-hud-filter="topics" aria-pressed="false">Mavzularim</button>
               <button type="button" data-hud-filter="telegram" aria-pressed="false">Telegram</button>
               <button type="button" data-hud-filter="graph" aria-pressed="false">Bilimlar xaritasi</button>
@@ -297,7 +316,7 @@
   <div id="toast" role="status" aria-live="polite"></div>
             <dialog id="media-dialog" aria-labelledby="media-title">
               <header class="media-dialog-head"><h2 id="media-title"></h2><button class="atlas-action" id="monitor-close" type="button" autofocus>Yopish</button></header>
-              <section class="broadcast"><video id="world-video" muted playsinline controls preload="none" aria-label="Yangiliklar jonli efiri"></video><div class="media-actions"><select id="broadcast-channel" aria-label="Yangiliklar kanali"></select><button id="broadcast-toggle" class="atlas-action" type="button">Efirni ochish</button></div><small id="broadcast-state" role="status"></small><small id="broadcast-caption"></small><button id="official-tv" class="atlas-action" type="button" hidden>Rasmiy videolarni ochish ↗</button></section>
+              <section class="broadcast"><video id="world-video" muted playsinline controls preload="none" aria-label="Yangiliklar jonli efiri"></video><div id="broadcast-embed" hidden></div><div class="media-actions"><select id="broadcast-channel" aria-label="Yangiliklar kanali"></select><button id="broadcast-toggle" class="atlas-action" type="button">Efirni ochish</button></div><small id="broadcast-state" role="status"></small><small id="broadcast-caption"></small><button id="official-tv" class="atlas-action" type="button" hidden>Asl manbani ochish ↗</button></section>
               <section id="camera-monitor"><div class="camera-frame"><img id="camera-image" alt="Tanlangan ochiq kameraning kadri" hidden></div><label for="camera-choice">Kamera</label><select id="camera-choice"><option>Kadrlar kutilmoqda</option></select><video id="regional-camera-video" playsinline muted controls hidden></video><small id="camera-time"></small><button id="official-camera" class="atlas-action" type="button" hidden>Kamera sahifasini ochish ↗</button></section>
               <section id="home-camera-monitor" hidden><img id="home-camera-image" alt="" hidden><small id="home-camera-frame-status" role="status"></small><button id="home-camera-manage" class="atlas-action" type="button">Kamerani boshqarish</button></section>
             </dialog>
@@ -321,11 +340,23 @@
     <div id="workspace-dialog-body"></div>
   </dialog>
   <dialog id="desktop-setup" aria-labelledby="setup-title">
-    <header><p id="setup-progress"></p><h2 id="setup-title"></h2><button type="button" id="setup-close" class="button">Keyinroq</button></header>
-    <div id="setup-panel"></div>
-    <p id="setup-saved" aria-live="polite"></p>
-    <p id="setup-feedback" role="status"></p>
-    <footer><button type="button" id="setup-back" class="button">Ortga</button><button type="button" id="setup-next" class="button primary">Davom etish</button></footer>
+    <header>
+      <img src="brand-mark.png" alt="" width="40" height="40">
+      <h2 id="setup-title" tabindex="-1"></h2>
+      <button type="button" id="setup-close" class="button">Keyinroq</button>
+    </header>
+    <ol id="setup-progress" aria-label="Dastlabki sozlash qadamlari" hidden>
+      <li>1. AI hisobi</li><li>2. Ixtiyoriy ulanishlar</li>
+    </ol>
+    <div id="setup-scroll">
+      <div id="setup-panel"></div>
+      <p id="setup-saved" role="status"></p>
+      <p id="setup-feedback" role="status"></p>
+    </div>
+    <footer>
+      <button type="button" id="setup-back" class="button">Ortga</button>
+      <button type="button" id="setup-next" class="button primary">Davom etish</button>
+    </footer>
   </dialog>
   <dialog id="confirm-dialog"><form method="dialog"><div class="dialog-symbol" id="confirm-symbol"></div><h2 id="confirm-title"></h2><p id="confirm-text"></p><div class="actions"><button value="cancel" class="button">Bekor qilish</button><button value="confirm" class="button danger">Tasdiqlash</button></div></form></dialog>
   <dialog id="hud-settings-dialog" aria-labelledby="hud-settings-title">
@@ -357,6 +388,15 @@
       <button type="button" class="button" id="hud-bot-restart" hidden>Mahalliy botni qayta ishga tushirish</button>
       <p id="hud-bot-status" role="status"></p>
     </details>
+  </dialog>
+  <dialog id="live-audio-dialog" aria-labelledby="live-audio-title">
+    <form method="dialog">
+      <h2 id="live-audio-title">Audio qurilmalari</h2>
+      <div class="field"><label for="live-microphone">Mikrofon</label><select id="live-microphone"><option value="">Tizim tanlovi</option></select></div>
+      <div class="field"><label for="live-speaker">Karnay yoki quloqchin</label><select id="live-speaker"><option value="">Tizim tanlovi</option></select></div>
+      <p id="live-audio-status" role="status"></p>
+      <div class="actions"><button class="button primary" type="submit">Yopish</button></div>
+    </form>
   </dialog>
   <script src="app.js"></script>
   <script src="a01.js"></script>

@@ -11,8 +11,12 @@
 ## macOS
 
 1. **A01-macOS.dmg**’ni oching. **A01.app**’ni oynadagi **Applications** belgisi ustiga sudrang.
-2. Ilovani ishga tushiring va hisoblarni ulash oynasini oching. Paket Apple notarizatsiyasidan o‘tmagan. macOS paketni bloklasa, relizdagi SHA-256 qiymatini tekshiring va macOS xavfsizlik xabariga rioya qiling.
-3. Telegram ovozli qo‘ng‘iroqlari Apple Silicon va macOS 14+ da ishlaydi. Mos platformada matnli paneldan foydalanishingiz mumkin.
+2. Applications’dan A01’ni oching. Birinchi ochilishda kerakli kutubxonalar yuklanadi. Paket Apple notarizatsiyasidan o‘tmagan. macOS paketni bloklasa, relizdagi SHA-256 qiymatini tekshiring va macOS xavfsizlik xabariga rioya qiling.
+3. Telegram ovozli qo‘ng‘iroqlari Apple Silicon va macOS 14+ da ishlaydi.
+
+## Birinchi sozlash
+
+Windows va macOS’da **Sozlashni boshlash**ni bosing, AI hisobini ulang va javobini sinang. **Ixtiyoriy ulanishlar** sahifasida ovoz, kompyuter ruxsatlari, Telegram va boshqa xizmatlarni sozlashingiz yoki **A01’ni ochish**ni bosishingiz mumkin. Hisoblarni keyin **Agent → Ulanishlar → Ilovani sozlash** orqali qo‘shing.
 
 ## Linux
 

@@ -136,11 +136,20 @@ def session_config(mode, voice, provider='gemini', *, cameras=False):
         tools=[{'function_declarations': declarations}])
 
 
+def audio_devices():
+    import sounddevice as sd
+
+    devices, hosts = sd.query_devices(), sd.query_hostapis()
+    return {kind: [{'id': index, 'name': device['name'], 'host': hosts[device['hostapi']]['name']}
+                   for index, device in enumerate(devices) if device[f'max_{kind}_channels']]
+            for kind in ('input', 'output')}
+
+
 class Audio:
     """Bound input and playback latency even when the network stalls."""
     SPEAKER_ECHO_TAIL = .30
 
-    def __init__(self, headphones=False):
+    def __init__(self, headphones=False, input_device=None, output_device=None):
         self.mic = deque(maxlen=12)
         self.playback = bytearray()
         self.played = deque(maxlen=120)
@@ -154,20 +163,41 @@ class Audio:
         self.barge_until = 0.
         self.input_peak = 0.
         self.last_audible_input = 0.
+        self.input_device, self.output_device = input_device, output_device
+        self.input_channels = self.output_channels = 1
 
     def open(self, stack, input_rate=16000):
         import sounddevice as sd
         import soxr
-        self.mic_rate = int(sd.query_devices(kind='input')['default_samplerate'])
-        speaker_rate = int(sd.query_devices(kind='output')['default_samplerate'])
+        def stream_format(kind, device):
+            check = sd.check_input_settings if kind == 'input' else sd.check_output_settings
+            info = sd.query_devices(device, kind=kind)
+            rate = int(info['default_samplerate'])
+            try:
+                check(device=device, samplerate=rate, channels=1, dtype='int16')
+                return rate, 1
+            except sd.PortAudioError:
+                check(device=device, samplerate=rate, channels=2, dtype='int16')
+                return rate, 2
+
+        try:
+            self.mic_rate, self.input_channels = stream_format('input', self.input_device)
+            speaker_rate, self.output_channels = stream_format('output', self.output_device)
+        except (ValueError, sd.PortAudioError) as error:
+            raise ValueError('Audio qurilmasi ishlamadi. «Audio qurilmalari» bo‘limidan mikrofon yoki karnayni almashtiring.') from error
         self.input_converter = soxr.ResampleStream(self.mic_rate, input_rate, 1, dtype='int16')
         self.output_converter = soxr.ResampleStream(24000, speaker_rate, 1, dtype='int16')
         self.output_rate = speaker_rate
 
-        stack.enter_context(sd.RawOutputStream(samplerate=speaker_rate, channels=1, latency='low',
-            dtype='int16', blocksize=speaker_rate // 50, callback=self.play))
-        stack.enter_context(sd.RawInputStream(samplerate=self.mic_rate, channels=1, latency='low',
-            dtype='int16', blocksize=self.mic_rate // 25, callback=self.record))
+        try:
+            stack.enter_context(sd.RawOutputStream(device=self.output_device, samplerate=speaker_rate,
+                channels=self.output_channels, latency='low', dtype='int16',
+                blocksize=speaker_rate // 50, callback=self.play))
+            stack.enter_context(sd.RawInputStream(device=self.input_device, samplerate=self.mic_rate,
+                channels=self.input_channels, latency='low', dtype='int16',
+                blocksize=self.mic_rate // 25, callback=self.record))
+        except sd.PortAudioError as error:
+            raise ValueError('Ovoz oqimi ochilmadi. Audio qurilmalarini va operatsion tizimdagi mikrofon ruxsatini tekshiring.') from error
 
     def record(self, data, frames, timing, status):
         # Check the start of the captured block so a delayed ADC callback can't
@@ -177,6 +207,10 @@ class Audio:
         if not 0 <= capture_delay <= 2 or not timing.inputBufferAdcTime:
             capture_delay = block_duration
         captured = time.monotonic() - max(capture_delay, block_duration)
+        if self.input_channels > 1:
+            import numpy as np
+            samples = np.frombuffer(data, dtype='<i2').reshape(-1, self.input_channels)
+            data = samples.astype(np.int32).mean(axis=1).astype('<i2').tobytes()
         with self.lock:
             if self.headphones or (not self.playback and captured >= self.echo_until):
                 self.mic.append(bytes(data))
@@ -253,17 +287,23 @@ class Audio:
     def play(self, out, frames, timing, status):
         # PortAudio timestamps use its own clock. Translate the DAC deadline
         # into monotonic time so the face follows audible, not queued, samples.
-        delay = max(0., timing.outputBufferDacTime - timing.currentTime)
+        delay = timing.outputBufferDacTime - timing.currentTime
+        delay = delay if 0 <= delay <= 1 else 0.
         starts = time.monotonic() + delay
+        capacity = frames * 2
         with self.lock:
-            chunk = bytes(self.playback[:len(out)])
+            chunk = bytes(self.playback[:capacity])
             del self.playback[:len(chunk)]
             self.played.append((starts, starts + frames / self.output_rate, chunk))
             if chunk and not self.headphones:
                 self.mic.clear()
                 ends = starts + len(chunk) / (2 * self.output_rate)
                 self.echo_until = max(self.echo_until, ends + self.SPEAKER_ECHO_TAIL)
-        out[:] = chunk.ljust(len(out), b'\0')
+        output = chunk.ljust(capacity, b'\0')
+        if self.output_channels > 1:
+            import numpy as np
+            output = np.repeat(np.frombuffer(output, dtype='<i2'), self.output_channels).tobytes()
+        out[:] = output
 
     def mouth(self):
         import numpy as np
@@ -288,9 +328,14 @@ class Audio:
         jaw = min(1., (rms - .003) ** .59 * 3.55) * (1. - .52*spread)
         return (round(jaw, 3), round(spread, 3))
 
-    def output(self, data):
+    def output(self, data, *, final=False):
         import numpy as np
-        chunk = self.output_converter.resample_chunk(np.frombuffer(data, dtype='<i2')).tobytes()
+        samples = np.frombuffer(data, dtype='<i2')
+        if final:
+            chunk = self.output_converter.resample_chunk(samples, last=True).tobytes()
+            self.output_converter.clear()
+        else:
+            chunk = self.output_converter.resample_chunk(samples).tobytes()
         with self.lock:
             if chunk and not self.headphones:
                 self.mic.clear()
@@ -337,6 +382,7 @@ class DesktopLive:
         self.last_frame = self.marked = None
         self.mark_id = 0
         self.audio = None
+        self.input_device = self.output_device = None
         self.connected_at = 0.
         self.frame_lock = None
         self.sent_frame_at = 0.
@@ -362,7 +408,7 @@ class DesktopLive:
                     'mode': self.mode, 'environment': self.environment, 'muted': self.muted.is_set(),
                     'speaking': bool(self.mouth()[0]), 'echo_blocked': blocked,
                     'input_peak': self.audio.input_peak if listening and not blocked else 0.,
-                    'input_quiet': bool(listening and not blocked and time.monotonic() - max(last_input, self.connected_at) > 7),
+                    'input_quiet': bool(listening and not blocked and not last_input and time.monotonic() - self.connected_at > 7),
                     'mark_id': self.mark_id, 'suggested_mode': self.suggested_mode()}
 
     def annotation(self):
@@ -376,16 +422,20 @@ class DesktopLive:
             else:
                 self.events.append({'kind': kind, 'text': text[:1400], 'open': continuation})
 
-    def start(self, mode, environment, headphones=False):
+    def start(self, mode, environment, headphones=False, *, input_device=None, output_device=None):
         if mode is None:
             mode = self.suggested_mode()
         if mode not in ('voice', 'screen', 'control') or environment not in ('local', 'server'):
             raise ValueError('Noma’lum suhbat rejimi.')
+        if any(device is not None and (type(device) is not int or device < 0)
+               for device in (input_device, output_device)):
+            raise ValueError('Audio qurilmasini qayta tanlang.')
         with self.lock:
             if self.thread and self.thread.is_alive():
                 raise ValueError('Oldingi suhbat hali yakunlanmoqda.')
             self.mode, self.environment = mode, environment
             self.headphones = headphones is True
+            self.input_device, self.output_device = input_device, output_device
             self.response_in_progress = self.skip_response_audio = False
             self.phase, self.error, self.size = 'connecting', '', None
             self.frame_time = 0
@@ -469,7 +519,7 @@ class DesktopLive:
             key, model, voice = os.environ.get('GEMINI_API_KEY'), CONFIG['model'], CONFIG['voice']
         if not key:
             raise ValueError('Sozlash ustasida Gemini Live API kalitini kiriting.')
-        audio = Audio(headphones=self.headphones)
+        audio = Audio(headphones=self.headphones, input_device=self.input_device, output_device=self.output_device)
         with ExitStack() as stack:
             if sys.platform == 'darwin' and self.mode != 'voice':
                 import Quartz
@@ -711,6 +761,8 @@ class DesktopLive:
                             self.response_in_progress = True
                             if not self.skip_response_audio:
                                 audio.output(message.data)
+                        if content.turn_complete and self.response_in_progress and not self.skip_response_audio and not content.interrupted:
+                            audio.output(b'', final=True)
                         if content.interrupted or content.turn_complete:
                             self.response_in_progress = self.skip_response_audio = False
                     for kind, transcript in [('user', content.input_transcription), ('assistant', content.output_transcription)]:

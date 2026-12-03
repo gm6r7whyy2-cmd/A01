@@ -32,11 +32,13 @@ const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = selector => document.querySelector(selector);
 const markupCache = new WeakMap();
-function setMarkup(node, html) {
+function setMarkup(node, html, keepDisclosures=false) {
   if(markupCache.get(node)===html)return;
   const active=document.activeElement;
   const focused=node.contains(active)?{id:active.id,tag:active.tagName,attrs:[...active.attributes].filter(a=>a.name.startsWith('data-')||['href','name','type'].includes(a.name)).map(a=>[a.name,a.value])}:null;
+  const openDetails=keepDisclosures ? [...node.querySelectorAll('details[open][id]')].map(detail=>detail.id) : [];
   node.innerHTML=html;markupCache.set(node,html);
+  for(const id of openDetails){const detail=document.getElementById(id);if(detail)detail.open=true;}
   if(focused){
     const candidates=focused.id?[...node.querySelectorAll('[id]')].filter(n=>n.id===focused.id):[...node.querySelectorAll(focused.tag)].filter(n=>focused.attrs.every(([k,v])=>n.getAttribute(k)===v));
     const next=candidates.find(n=>!n.disabled);
@@ -121,6 +123,7 @@ async function confirmAction(title,text) {
 function navigate(page){state.page=page;location.hash=page;render();$('#content-scroll').scrollTop=0;}
 function renderShell() {
   const [title,description]=pages[state.page];
+  document.body.classList.toggle('settings-view',state.page==='settings');
   $('#page-title').textContent=title;$('#breadcrumb').textContent=title;$('#page-description').textContent=description;
   $('#today-label').textContent=formatDate(new Date(),{day:'numeric',month:'long',year:'numeric'});
   $('#refresh-button').innerHTML=icon('refresh');
@@ -137,7 +140,11 @@ function renderShell() {
       : button(rt?.running?'To‘xtatish':'Ishga tushirish',rt?.running?'stop-runtime':'start-runtime',{
           icon:rt?.running?'stop':'play',class:rt?.running?'':'primary',disabled:busy||!known,extra:`data-env="${env}"`});
     if (setupNeeded) label='Sozlash kerak';
-    return `<article class="runtime ${env===state.env?'selected':''}"><div class="runtime-main"><span class="device-symbol">${icon(env==='local'?'laptop':'server')}</span><div class="runtime-title"><h3>${env==='local'?'Shu kompyuter':'VPS server'}</h3><p>${env==='local'?'Mahalliy nusxa':'Ubuntu · masofaviy nusxa'}</p></div><div class="runtime-controls">${badge(rt?.ready&&known?'running':phase,label)}${runtimeButton}</div></div><div class="runtime-foot"><span>${icon(rt?.ready?'check':'clock')}${known&&rt?.ready?(rt.paused?'Avtomatik ishlar pauzada':rt.model || 'Xizmat tayyor'):setupNeeded?'Telegram akkaunti sozlanishi kerak':known?'Ishga tushirishga tayyor':'Holat aniqlanmoqda'}</span><span>${env===state.env?'Tanlangan muhit':button('Ko‘rish','select-env',{class:'subtle small',extra:`data-env="${env}"`})}</span></div></article>`;
+    const detail = record?.configured===false ? 'VPS ulanishi sozlanmagan' : record?.error ? 'Holatni tekshirib bo‘lmadi'
+      : known&&rt?.ready ? (rt.paused?'Avtomatik ishlar pauzada':rt.model || 'Xizmat tayyor')
+      : setupNeeded ? 'Telegram akkaunti sozlanishi kerak' : known ? 'Ishga tushirishga tayyor' : 'Holat aniqlanmoqda';
+    const footerAction = env===state.env ? 'Tanlangan muhit' : button('Ko‘rish','select-env',{class:'subtle small',extra:`data-env="${env}"`});
+    return `<article class="runtime ${env===state.env?'selected':''}"><div class="runtime-main"><span class="device-symbol">${icon(env==='local'?'laptop':'server')}</span><div class="runtime-title"><h3>${env==='local'?'Shu kompyuter':'VPS server'}</h3><p>${env==='local'?'Mahalliy nusxa':'Ubuntu · masofaviy nusxa'}</p></div><div class="runtime-controls">${badge(rt?.ready&&known?'running':phase,label)}${runtimeButton}</div></div><div class="runtime-foot"><span>${icon(known&&rt?.ready?'check':'info')}${esc(detail)}</span>${state.page==='settings'?'':`<span>${footerAction}</span>`}</div></article>`;
   }).join('');
   setMarkup($('#runtimes'),runtimeHtml);
   const running=Object.entries(state.environments).filter(([,v])=>v.data?.runtime?.ready&&!v.error);
@@ -258,7 +265,7 @@ function memoryPage(){
   }else{
     body=sources.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>Manba</th><th>Turi</th><th>Qo‘shilgan</th><th></th></tr></thead><tbody>${sources.map(s=>`<tr data-act="source-detail" data-id="${esc(s.id||s.source_id)}" ><td><button class="text-link cell-title" data-act="source-detail" data-id="${esc(s.id||s.source_id)}">${memoryText(s.title)}</button><span class="cell-note">${esc(s.trust==='owner'?'Siz qo‘shgansiz':s.trust==='assistant'?'Yordamchi javobi':'Tashqi ma’lumot')}</span></td><td><span class="badge-label">${sourceKind(s.kind||'note')}</span></td><td>${formatDate(s.created_at)}</td><td>${icon('chevron')}</td></tr>`).join('')}</tbody></table></div>`:empty('Manba topilmadi',state.search?'Boshqa so‘z bilan qidirib ko‘ring.':'Birinchi ma’lumotingizni o‘ng tomondagi shakl orqali qo‘shing.',null,null,'memory');
   }
-  return (state.env === 'local' ? constellationMarkup() : '') + `<div class="two-columns"><section class="panel"><div class="panel-head"><div><div class="section-title"><h2>Bilimlar bazasi</h2><span class="count">${snap().memory.sources} manba</span></div><p>${snap().memory.facts} fakt · ${snap().memory.conflicts} qarama-qarshilik</p><small id="memory-translation-status"></small></div>${button(memoryOriginal?'O‘zbekcha ko‘rish':'Asl tilni ko‘rish','memory-language',{class:'small'})}</div><div class="tabs"><button class="${state.memoryTab==='sources'?'active':''}" data-act="memory-tab" data-tab="sources">Manbalar</button><button class="${state.memoryTab==='facts'?'active':''}" data-act="memory-tab" data-tab="facts">Faktlar</button><button class="${state.memoryTab==='wiki'?'active':''}" data-act="memory-tab" data-tab="wiki">Wiki</button></div><form id="search-form" class="toolbar"><label class="search-wrap"><span class="screenreader">Xotiradan qidirish</span>${icon('search')}<input class="search-input" name="query" id="memory-search" value="${esc(state.search)}" placeholder="Xotiradan qidirish…"></label><button type="submit" class="button small">Qidirish</button>${state.search?button('Tozalash','clear-search',{class:'subtle small'}):''}</form>${body}</section><aside>${state.wikiPage?`<section class="panel"><div class="panel-head"><h2>Wiki sahifasi</h2><button class="icon-button" data-act="close-wiki" aria-label="Sahifani yopish">${icon('close')}</button></div><div class="panel-body"><h3>${esc(state.wikiPage.name)}</h3><div class="source-text">${memoryText(state.wikiPage.content)}</div></div></section>`:selected?`<section class="panel"><div class="panel-head"><h2>Manba mazmuni</h2><button class="icon-button" data-act="close-source" aria-label="Manbani yopish">${icon('close')}</button></div><div class="panel-body"><h3>${memoryText(selected.title)}</h3><div class="source-meta"><span>${sourceKind(selected.kind)}</span><span>${formatDate(selected.created_at)}</span></div><div class="source-text">${memoryText(selected.content)}</div>${selected.next_offset?`<div style="margin-top:12px">${button('Davomini yuklash','source-more',{class:'small'})}</div>`:''}<div class="actions">${button('Qidiruvdan chiqarish','forget-source',{class:'small',icon:'trash',extra:`data-id="${esc(selected.id)}"`})}</div><p class="subtle-note" style="margin-top:12px">Chiqarilgan manba javoblarda ishlatilmaydi. Audit va oldingi zaxiralar alohida saqlanadi.</p></div></section>`:memoryForm()}</aside></div>`;
+  return `<div class="two-columns"><section class="panel"><div class="panel-head"><div><div class="section-title"><h2>Bilimlar bazasi</h2><span class="count">${snap().memory.sources} manba</span></div><p>${snap().memory.facts} fakt · ${snap().memory.conflicts} qarama-qarshilik</p><small id="memory-translation-status"></small></div>${button(memoryOriginal?'O‘zbekcha ko‘rish':'Asl tilni ko‘rish','memory-language',{class:'small'})}</div><div class="tabs"><button class="${state.memoryTab==='sources'?'active':''}" data-act="memory-tab" data-tab="sources">Manbalar</button><button class="${state.memoryTab==='facts'?'active':''}" data-act="memory-tab" data-tab="facts">Faktlar</button><button class="${state.memoryTab==='wiki'?'active':''}" data-act="memory-tab" data-tab="wiki">Wiki</button></div><form id="search-form" class="toolbar"><label class="search-wrap"><span class="screenreader">Xotiradan qidirish</span>${icon('search')}<input class="search-input" name="query" id="memory-search" value="${esc(state.search)}" placeholder="Xotiradan qidirish…"></label><button type="submit" class="button small">Qidirish</button>${state.search?button('Tozalash','clear-search',{class:'subtle small'}):''}</form>${body}</section><aside>${state.wikiPage?`<section class="panel"><div class="panel-head"><h2>Wiki sahifasi</h2><button class="icon-button" data-act="close-wiki" aria-label="Sahifani yopish">${icon('close')}</button></div><div class="panel-body"><h3>${esc(state.wikiPage.name)}</h3><div class="source-text">${memoryText(state.wikiPage.content)}</div></div></section>`:selected?`<section class="panel"><div class="panel-head"><h2>Manba mazmuni</h2><button class="icon-button" data-act="close-source" aria-label="Manbani yopish">${icon('close')}</button></div><div class="panel-body"><h3>${memoryText(selected.title)}</h3><div class="source-meta"><span>${sourceKind(selected.kind)}</span><span>${formatDate(selected.created_at)}</span></div><div class="source-text">${memoryText(selected.content)}</div>${selected.next_offset?`<div style="margin-top:12px">${button('Davomini yuklash','source-more',{class:'small'})}</div>`:''}<div class="actions">${button('Qidiruvdan chiqarish','forget-source',{class:'small',icon:'trash',extra:`data-id="${esc(selected.id)}"`})}</div><p class="subtle-note" style="margin-top:12px">Chiqarilgan manba javoblarda ishlatilmaydi. Audit va oldingi zaxiralar alohida saqlanadi.</p></div></section>`:memoryForm()}</aside></div>`;
 }
 function callsPage(){
   const rt=runtime(),data=snap(),d=draft('call',{chat:'',purpose:''});
@@ -275,9 +282,107 @@ function callsPage(){
   return `<div class="page-grid"><div><section class="panel"><div class="panel-head"><h2>Ovozli suhbat</h2><span class="badge-label">${esc(rt.model||data.settings.voice_provider)}</span></div><div class="call-stage"><div class="call-orb" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><h2>${callHeading}</h2><p>${esc(callMessage)}</p>${setupAction || badge(rt.call==='connected'?'running':rt.call==='connecting'?'starting':'stopped',rt.call==='connected'?'Audio ulangan':rt.call==='connecting'?'Ulanmoqda':'Kutish holatida')}</div><form id="call-form" class="panel-body" data-form="call"><div class="form-grid"><div class="field"><label for="call-chat">Kimga qo‘ng‘iroq?</label><input id="call-chat" name="chat" value="${fieldValue(d,'chat')}" placeholder="Sizga yoki @username"><small>Bo‘sh qoldirsangiz, sizning akkauntingizga.</small></div><div class="field"><label for="call-purpose">Suhbat maqsadi</label><input id="call-purpose" name="purpose" value="${fieldValue(d,'purpose')}" placeholder="Masalan: uchrashuv vaqtini so‘rash"></div></div><div class="actions">${rt.call!=='idle'?button('Qo‘ng‘iroqni yakunlash','hangup',{class:'danger',icon:'phone',disabled:state.busy}):`<button class="button primary" type="submit" ${!rt.ready||state.busy?'disabled':''}>${icon('phone')}Qo‘ng‘iroq qilish</button>`}</div></form></section><section class="panel"><div class="panel-head"><h2>Audio diagnostikasi</h2></div><div class="panel-body"><dl class="info-list"><div><dt>Qabul qilingan kadrlar</dt><dd>${rt.frames_in||0}</dd></div><div><dt>Ijro qilingan kadrlar</dt><dd>${rt.frames_out||0}</dd></div><div><dt>Bufer yetishmasligi</dt><dd>${rt.playback_underruns||0}</dd></div><div><dt>Eng katta kechikish</dt><dd>${rt.native_max_gap_ms||rt.playback_max_lag_ms||0} ms</dd></div><div><dt>Oxirgi xato</dt><dd>${esc(rt.last_error||setupIssue?.message||'Xato yo‘q')}</dd></div></dl></div></section></div><aside><section class="panel"><div class="panel-head"><h2>Ovoz sozlamalari</h2></div><div class="panel-body"><dl class="info-list"><div><dt>Jonli model</dt><dd>${esc(rt.model||'—')}</dd></div><div><dt>Ovoz</dt><dd>${esc(rt.voice||data.settings.voice)}</dd></div><div><dt>Vazifalar modeli</dt><dd>${esc(rt.task_model||data.settings.hermes_model)}</dd></div></dl><div style="margin-top:18px">${button('Sozlamalarni ochish','nav-settings',{icon:'settings'})}</div></div></section><div class="inline-note" style="margin-top:20px">${icon('shield')}<span>Boshqa suhbatdoshlar sizning huquqlaringizga ega emas. Ular faqat sizga xabar yetkazishni so‘rashi mumkin.</span></div></aside></div>`;
 }
 function settingsPage(){
-  const settings=snap().settings,d=draft('settings',settings);
-  return `<div class="page-grid"><section class="panel"><div class="panel-head"><div><h2>Muloqot va modellar</h2><p>O‘zgarishlar tanlangan muhitda saqlanadi</p></div></div><form class="panel-body" id="settings-form" data-form="settings"><div class="form-grid"><div class="field"><label for="settings-provider">Jonli ovoz provayderi</label><select id="settings-provider" name="voice_provider"><option value="gemini" ${d.voice_provider==='gemini'?'selected':''}>Gemini 3.8 Live</option><option value="openai" ${d.voice_provider==='openai'?'selected':''}>GPT-Live 1</option></select><small>API kaliti shu muhitda oldindan sozlangan bo‘lishi kerak.</small></div><div class="field"><label for="settings-voice">Gemini ovozi</label><select id="settings-voice" name="voice">${[...new Set([d.voice,'Rasalgethi','Puck','Charon','Kore'])].map(v=>`<option ${v===d.voice?'selected':''}>${esc(v)}</option>`).join('')}</select></div><div class="field"><label for="settings-model">Vazifalar modeli</label><input id="settings-model" name="hermes_model" value="${fieldValue(d,'hermes_model')}" required><small>Tanlangan AI provayderida mavjud model nomini kiriting.</small></div><div class="field"><label for="settings-max">Qo‘ng‘iroq limiti (daqiqa)</label><input type="number" min="1" max="60" id="settings-max" name="max_call_minutes" value="${fieldValue(d,'max_call_minutes')}" required></div><div class="field"><label for="settings-openai-max">GPT-Live sinov limiti (daqiqa)</label><input type="number" min="1" max="60" id="settings-openai-max" name="openai_live_max_minutes" value="${fieldValue(d,'openai_live_max_minutes')}" required></div><div class="field"><label for="settings-language">Asosiy til</label><select id="settings-language" name="language">${[['uz','O‘zbekcha'],['ru','Ruscha'],['en','Inglizcha']].map(([k,v])=>`<option value="${k}" ${d.language===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="field full"><label for="settings-style">Siz bilan muomala uslubi</label><textarea id="settings-style" name="owner_style" rows="3">${fieldValue(d,'owner_style')}</textarea><small>Tanishtirish: “Men Ownerning shaxsiy AI yordamchisiman.”</small></div></div><div class="switch-row"><div><strong>Ma’lumotlardan avtomatik o‘rganish</strong><p>Manbalardan faktlarni ajratadi; obuna limitlaridan foydalanadi.</p></div><input type="checkbox" name="learning_enabled" id="settings-learning" aria-label="Avtomatik o‘rganish" ${d.learning_enabled?'checked':''}></div><div class="actions"><button class="button primary" type="submit" ${state.busy||runtime().call!=='idle'?'disabled':''}>${icon('check')}O‘zgarishlarni saqlash</button></div></form></section><aside><section class="panel"><div class="panel-head"><h2>Muhit haqida</h2></div><div class="panel-body"><dl class="info-list"><div><dt>Tanlangan muhit</dt><dd>${state.env==='local'?'Shu kompyuter':'VPS server'}</dd></div><div><dt>Ega</dt><dd>${snap().owner?'@'+esc(snap().owner):'Ko‘rsatilmagan'}</dd></div><div><dt>Agent</dt><dd>${snap().agent?'@'+esc(snap().agent):'Ko‘rsatilmagan'}</dd></div><div><dt>Vaqt zonasi</dt><dd>Asia/Tashkent</dd></div></dl><p class="subtle-note" style="margin-top:18px">Har muhitning xotira va vazifalari alohida. Muhitni almashtirish ma’lumotlarni avtomatik ko‘chirmaydi.</p></div></section><div class="inline-note" style="margin-top:20px">${icon('info')}<span>Ovoz provayderini almashtirishdan oldin faol qo‘ng‘iroqni tugating. Kalitlar bu oynada ko‘rsatilmaydi.</span></div></aside></div>`;
+  const d = draft('settings', snap().settings);
+  const environment = state.env === 'local' ? 'Shu kompyuter' : 'VPS server';
+  const callActive = runtime().call !== 'idle';
+  const voices = [...new Set([d.voice, 'Rasalgethi', 'Puck', 'Charon', 'Kore'])];
+  return `<section class="panel settings-panel" aria-labelledby="settings-general">
+    <header class="panel-head">
+      <div><h2 id="settings-general">Yordamchi sozlamalari</h2><p>Muhit · ${environment}</p></div>
+    </header>
+    <form id="settings-form" data-form="settings">
+      <fieldset class="settings-group">
+        <legend>Ovoz va qo‘ng‘iroqlar</legend>
+        <div class="form-grid">
+          <div class="field">
+            <label for="settings-provider">Jonli ovoz provayderi</label>
+            <select id="settings-provider" name="voice_provider" aria-describedby="settings-provider-hint">
+              <option value="gemini" ${d.voice_provider === 'gemini' ? 'selected' : ''}>Gemini 3.8 Live</option>
+              <option value="openai" ${d.voice_provider === 'openai' ? 'selected' : ''}>GPT-Live 1</option>
+            </select>
+            <small id="settings-provider-hint">API kaliti shu muhitda sozlangan bo‘lishi kerak.</small>
+          </div>
+          <div class="field">
+            <label for="settings-voice">Gemini ovozi</label>
+            <select id="settings-voice" name="voice">
+              ${voices.map(v => `<option ${v === d.voice ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="settings-max">Qo‘ng‘iroq limiti (daqiqa)</label>
+            <input type="number" min="1" max="60" id="settings-max" name="max_call_minutes" value="${fieldValue(d,'max_call_minutes')}" required>
+          </div>
+          <div class="field">
+            <label for="settings-openai-max">GPT-Live sinov limiti (daqiqa)</label>
+            <input type="number" min="1" max="60" id="settings-openai-max" name="openai_live_max_minutes" value="${fieldValue(d,'openai_live_max_minutes')}" required>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset class="settings-group settings-language">
+        <legend>Til va javob uslubi</legend>
+        <div class="form-grid">
+          <div class="field">
+            <label for="settings-language">Asosiy til</label>
+            <select id="settings-language" name="language">
+              ${[['uz','O‘zbekcha'],['ru','Ruscha'],['en','Inglizcha']].map(([key,label]) =>
+                `<option value="${key}" ${d.language === key ? 'selected' : ''}>${label}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="settings-style">Siz bilan muomala uslubi</label>
+            <textarea id="settings-style" name="owner_style" rows="3" aria-describedby="settings-style-hint">${fieldValue(d,'owner_style')}</textarea>
+            <small id="settings-style-hint">Tanishtirish: “Men Ownerning shaxsiy AI yordamchisiman.”</small>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset class="settings-group">
+        <legend>Vazifalar va xotira</legend>
+        <div class="field">
+          <label for="settings-model">Vazifalar modeli</label>
+          <input id="settings-model" name="hermes_model" value="${fieldValue(d,'hermes_model')}" aria-describedby="settings-model-hint" required>
+          <small id="settings-model-hint">Tanlangan AI provayderida mavjud model nomini kiriting.</small>
+        </div>
+        <label class="switch-row" for="settings-learning">
+          <span><strong id="settings-learning-label">Ma’lumotlardan avtomatik o‘rganish</strong><small id="settings-learning-hint">Manbalardan faktlarni ajratadi va obuna limitlaridan foydalanadi.</small></span>
+          <input type="checkbox" role="switch" name="learning_enabled" id="settings-learning" aria-labelledby="settings-learning-label" aria-describedby="settings-learning-hint" ${d.learning_enabled ? 'checked' : ''}>
+        </label>
+      </fieldset>
+      <div class="settings-save">
+        <p id="settings-call-hint" ${callActive ? '' : 'hidden'}>Saqlash uchun faol qo‘ng‘iroqni tugating.</p>
+        <button class="button primary" type="submit" ${state.busy || callActive ? 'disabled' : ''}>${icon('check')}O‘zgarishlarni saqlash</button>
+      </div>
+    </form>
+  </section>`;
 }
+
+function settingsSidebar(){
+  const profile = snap();
+  return `<aside class="settings-sidebar" aria-label="Qo‘shimcha sozlamalar">
+    ${profile ? settingsConnections() : ''}
+    <section class="panel settings-panel" aria-labelledby="settings-shortcuts">
+      <header class="panel-head"><h2 id="settings-shortcuts">Qisqa yo‘llar</h2></header>
+      <nav class="settings-shortcuts" aria-labelledby="settings-shortcuts">
+        <a href="#calls">${icon('phone')}<span>Telegram qo‘ng‘iroqlari</span>${icon('chevron')}</a>
+        <a href="#logs">${icon('log')}<span>Faoliyat jurnali</span>${icon('chevron')}</a>
+        <a href="#calendar">${icon('calendar')}<span>Kalendar</span>${icon('chevron')}</a>
+      </nav>
+    </section>
+    ${profile ? `<details class="panel settings-panel settings-service settings-disclosure" id="settings-environment">
+      <summary id="settings-environment-summary">Muhit haqida ${icon('down')}</summary>
+      <dl class="info-list">
+        <div><dt>Ega</dt><dd>${profile.owner ? '@' + esc(profile.owner) : 'Ko‘rsatilmagan'}</dd></div>
+        <div><dt>Agent</dt><dd>${profile.agent ? '@' + esc(profile.agent) : 'Ko‘rsatilmagan'}</dd></div>
+        <div><dt>Vaqt zonasi</dt><dd>Asia/Tashkent</dd></div>
+      </dl>
+      <p>Kompyuter va VPS o‘z xotirasi va vazifalariga ega.</p>
+    </details>` : ''}
+  </aside>`;
+}
+
+function settingsLayout(main){
+  return `<div class="settings-layout">${main}${settingsSidebar()}</div>`;
+}
+
 function logsPage(){const logs=(snap().logs||[]).filter(line=>state.logFilter!=='errors'||/ERROR|WARNING/.test(line));return `<section class="panel"><div class="panel-head"><div><h2>Xizmat qaydlari</h2><p>Oxirgi 80 ta qayd · ${state.env==='local'?'shu kompyuter':'VPS server'}</p></div><div><label class="screenreader" for="log-filter">Jurnal filtri</label><select class="search-input" style="padding:8px 12px" id="log-filter"><option value="all">Barcha qaydlar</option><option value="errors" ${state.logFilter==='errors'?'selected':''}>Xato va ogohlantirishlar</option></select></div></div><div class="panel-body">${logs.length?`<div class="log-view">${esc(logs.join('\n'))}</div>`:empty('Bu filtrda qayd yo‘q','Xizmat ishlaganida uning qaydlari shu yerda ko‘rinadi.',null,null,'log',true)}</div></section>`;}
 function render(){
   renderShell();
@@ -289,26 +394,41 @@ function render(){
   $('#page').hidden=studio||agent;
   $('#runtimes').hidden=studio||agent;
   $('#environment-error').hidden=studio||agent;
+  const constellation = $('#constellation-slot');
+  constellation.hidden = state.page !== 'memory' || state.env !== 'local' || !snap();
+  if (!constellation.hidden) connectConstellation();
   if(agent)return;
   if(studio)return;
   const page = $('#page');
   const view = state.env + ':' + state.page;
+  const settings = state.page==='settings';
   const data=snap();
   if(!data){
     const record = state.environments[state.env];
-    setMarkup(page, record?.configured === false ? '' : record?.error
+    const fallback = record?.configured === false ? '' : record?.error
       ? empty('Ulanish mavjud emas','Muhit holatini yangilang yoki ikkinchi muhitni tanlang.',null,null,'globe')
-      : '<div class="loading-surface"><div></div><div></div><div></div></div>');
+      : '<div class="loading-surface"><div></div><div></div><div></div></div>';
+    setMarkup(page, settings ? settingsLayout(record?.configured===false
+      ? empty('VPS server sozlanmagan','Sozlamalarni ko‘rish uchun “Shu kompyuter” muhitini tanlang.',null,null,'server')
+      : fallback) : fallback);
     delete page.dataset.view;
     return;
   }
-  if(page.dataset.view === view && page.contains(document.activeElement) && document.activeElement?.closest('form'))return;
+  if(page.dataset.view === view && page.contains(document.activeElement) && document.activeElement?.closest('form')){
+    if(settings){
+      const callActive=runtime().call!=='idle';
+      $('#settings-call-hint').hidden=!callActive;
+      $('#settings-form button[type="submit"]').disabled=state.busy||callActive;
+      updateHindsightStatus();
+    }
+    return;
+  }
   const scroll=$('#content-scroll').scrollTop;
   try {
-    const html=({overview,projects:projectPage,tasks:tasksPage,calendar:calendarPage,memory:memoryPage,calls:callsPage,settings:()=>agentSettings()+settingsPage(),logs:logsPage})[state.page]();
-    setMarkup(page,html);
+    const html=({overview,projects:projectPage,tasks:tasksPage,calendar:calendarPage,memory:memoryPage,calls:callsPage,settings:()=>settingsLayout(settingsPage()),logs:logsPage})[state.page]();
+    setMarkup(page,html,settings&&page.dataset.view===view);
     page.dataset.view = view;
-    if(state.page==='memory') connectConstellation();
+    if(settings) updateHindsightStatus();
   } catch (error) {
     delete page.dataset.view;
     setMarkup(page, empty('Sahifa ochilmadi','Ma’lumotni yangilab qayta urinib ko‘ring.','refresh','Yangilash','info'));
@@ -404,12 +524,24 @@ document.addEventListener('submit',async event=>{
   }else if(form.id==='call-form'){
     await mutate('call',{chat:data.chat.trim()||snap().owner,purpose:data.purpose},'Qo‘ng‘iroq boshlandi; ulanish holatini kuzating');
   }else if(form.id==='settings-form'){
+    if(runtime().call!=='idle')return;
+    const environment=state.env;
     data.max_call_minutes=Number(data.max_call_minutes);data.openai_live_max_minutes=Number(data.openai_live_max_minutes);
     data.learning_enabled=form.elements.learning_enabled.checked;
-    if(await mutate('settings-save',data,'Sozlamalar saqlandi')){state.environments[state.env].data.settings={...snap().settings,...data};delete state.drafts[state.env+':settings'];render();}
+    if(await mutate('settings-save',data,'Sozlamalar saqlandi')){
+      const profile=state.environments[environment]?.data;
+      if(profile) profile.settings={...profile.settings,...data};
+      delete state.drafts[environment+':settings'];render();
+    }
   }
 });
-window.addEventListener('hashchange',()=>{const page=location.hash.slice(1);if(pages[page]){state.page=page;render();}});
+window.addEventListener('hashchange',()=>{
+  const page=location.hash.slice(1);
+  if(!pages[page])return;
+  const resetScroll=page!==state.page&&(page==='settings'||state.page==='settings');
+  state.page=page;render();
+  if(resetScroll)$('#content-scroll').scrollTop=0;
+});
 let started=false;
 function start(){if(started)return;started=true;const page=location.hash.slice(1);if(pages[page])state.page=page;$('#desktop-browser-notice').hidden=true;renderShell();poll();setInterval(poll,2000);}
 window.addEventListener('pywebviewready',start);

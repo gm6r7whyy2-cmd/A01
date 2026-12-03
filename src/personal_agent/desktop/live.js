@@ -46,6 +46,7 @@
     finally { submit.disabled = false; }
   });
   const status = document.querySelector('#live-status');
+  const stage = document.querySelector('#assistant-stage');
   const toggle = document.querySelector('#live-toggle');
   const stop = document.querySelector('#ongoing-live');
   const error = document.querySelector('#live-error');
@@ -81,7 +82,9 @@
   }
   function updateStatus() {
     // Keep the caption steady across short gaps between syllables.
-    const label = streamActive && performance.now() - lastVoice < 220 ? 'Jarvis gapiryapti' : restingLabel;
+    const speaking = streamActive && performance.now() - lastVoice < 220;
+    stage.toggleAttribute('data-speaking', speaking);
+    const label = speaking ? 'Jarvis gapiryapti' : restingLabel;
     if (status.textContent !== label) status.textContent = label;
   }
   drawTrace();
@@ -137,6 +140,27 @@
   const cutIn = document.querySelector('#live-cut-in');
   const headphones = document.querySelector('#live-headphones');
   const floating = document.querySelector('#live-float');
+  const audioDialog = $('#live-audio-dialog');
+  const audioStatus = $('#live-audio-status');
+  const audioInputs = {input:$('#live-microphone'), output:$('#live-speaker')};
+  $('#live-audio-open').addEventListener('click', async () => {
+    audioDialog.showModal();
+    audioStatus.textContent = 'Qurilmalar aniqlanmoqda…';
+    const selects = Object.values(audioInputs);
+    selects.forEach(select => select.disabled = true);
+    try {
+      const devices = await rpc('live-audio-devices');
+      for (const [type, select] of Object.entries(audioInputs)) {
+        const previous = select.selectedOptions[0];
+        select.replaceChildren(new Option('Tizim tanlovi', ''), ...devices[type].map(device =>
+          new Option(`${device.name.replace(/\s+/g, ' ')} · ${device.host}`, device.id)));
+        const choice = [...select.options].find(option => option.value === previous.value && option.text === previous.text);
+        if (choice) select.value = choice.value;
+      }
+      audioStatus.textContent = active ? 'Qurilmani almashtirish uchun suhbatni yakunlang.' : 'Tanlov keyingi suhbatda ishlatiladi.';
+      selects.forEach(select => select.disabled = active);
+    } catch (error) { audioStatus.textContent = error.message; }
+  });
   mic.addEventListener('click', async () => {
     try { paint(await rpc('live-mute', {muted:mic.getAttribute('aria-pressed') !== 'true'})); }
     catch (e) { toast(e.message, true); }
@@ -177,7 +201,7 @@
     active = ['connecting','live','stopping'].includes(result.phase);
     displayMark(result.mark_id || 0);
     restingLabel = (labels[result.phase] || labels.idle) + (active ? (result.environment === 'server' ? ' · VPS' : ' · Shu kompyuter') : '');
-    document.querySelector('#assistant-stage').dataset.phase = result.phase;
+    stage.dataset.phase = result.phase;
     if (streamActive && result.muted) restingLabel = 'Mikrofon o‘chiq';
     else if (streamActive && result.echo_blocked) restingLabel = 'Mikrofon vaqtincha pauzada';
     updateStatus();
@@ -218,7 +242,9 @@
     toggle.disabled = stop.disabled = true;
     try {
       const result = await rpc(end ? 'live-stop' : 'live-start', {
-        mode:null, headphones:headphones.checked
+        mode:null, headphones:headphones.checked,
+        input_device:audioInputs.input.value === '' ? null : Number(audioInputs.input.value),
+        output_device:audioInputs.output.value === '' ? null : Number(audioInputs.output.value)
       });
       busy = false;
       paint(result);

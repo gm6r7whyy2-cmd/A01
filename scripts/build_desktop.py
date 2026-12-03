@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = tomllib.loads((ROOT/'pyproject.toml').read_text(encoding='utf-8'))['project']['version']
+ASSETS = ROOT / 'src/personal_agent/desktop'
 
 
 def add_project(bundle, prefix):
@@ -33,13 +34,13 @@ def build(output):
     with zipfile.ZipFile(output / 'A01-macOS.zip', 'w', zipfile.ZIP_DEFLATED) as bundle:
         add_project(bundle, contents + 'Resources/a01/')
         bundle.writestr(contents + 'Info.plist', plistlib.dumps({
-            'CFBundleName': 'A01', 'CFBundleIdentifier': 'uz.codify.yordamchi',
+            'CFBundleName': 'A01', 'CFBundleDisplayName': 'A01', 'CFBundleIdentifier': 'uz.codify.yordamchi',
             'CFBundlePackageType': 'APPL', 'CFBundleExecutable': 'A01', 'CFBundleIconFile': 'A01.icns',
             'CFBundleVersion': VERSION, 'CFBundleShortVersionString': VERSION,
             'NSMicrophoneUsageDescription': 'Jonli suhbat uchun mikrofon kerak.',
             'NSScreenCaptureUsageDescription': 'Ekran bo‘yicha savollarga javob berish uchun.',
             'NSHighResolutionCapable': True}))
-        bundle.write(ROOT / 'src/personal_agent/desktop/app.icns', contents + 'Resources/A01.icns')
+        bundle.write(ASSETS / 'app.icns', contents + 'Resources/A01.icns')
         executable = zipfile.ZipInfo(contents + 'MacOS/A01')
         executable.create_system = 3
         executable.external_attr = 0o100755 << 16
@@ -49,7 +50,7 @@ def build(output):
         with tempfile.TemporaryDirectory() as temp:
             launcher = Path(temp) / 'A01.exe'
             subprocess.run([compiler, '/nologo', '/codepage:65001', '/target:winexe', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
-                '/win32icon:' + str(ROOT / 'src/personal_agent/desktop/app.ico'),
+                '/win32icon:' + str(ASSETS / 'app.ico'),
                 '/out:' + str(launcher), str(ROOT / 'scripts/DesktopLauncher.cs')], check=True)
             with zipfile.ZipFile(output / 'A01-Windows.zip', 'w', zipfile.ZIP_DEFLATED) as bundle:
                 add_project(bundle, 'A01/')

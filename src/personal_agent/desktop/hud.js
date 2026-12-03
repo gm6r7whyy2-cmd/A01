@@ -217,24 +217,23 @@
     const intersects=(a,b)=>a.x<b.x+b.w+4 && a.x+a.w+4>b.x && a.y<b.y+b.h+3 && a.y+a.h+3>b.y;
     const ranked=items.map((item,index)=>({item,node:$('#hud-markers').children[index]}))
       .filter(({item})=>item.embedded || item.kind==='camera' || item.political)
-      .sort((a,b)=>Number(a.item.kind==='news')-Number(b.item.kind==='news') || Number(!!b.item.captured)-Number(!!a.item.captured) ||
-                    Number(!!b.item.embedded)-Number(!!a.item.embedded) ||
-                    (b.item.kind==='camera')-(a.item.kind==='camera') ||
-                    (a.item.feed===b.item.feed?0:(a.item.id.startsWith('sg:')-b.item.id.startsWith('sg:'))));
+      .sort((a,b)=>Number(b.item.id===inspected)-Number(a.item.id===inspected) ||
+                    monitorPriority(a.item)-monitorPriority(b.item) || Number(!!b.item.captured)-Number(!!a.item.captured));
     const visibleFeeds=new Set();
-    const mediaKinds=new Set(ranked.filter(({item})=>positions.has(item.id)).map(({item})=>item.kind));
-    const limit=width<500?2:width<820?4:6, perKind=Math.ceil(limit/Math.max(mediaKinds.size,1));
-    const kindsShown={camera:0,broadcast:0,news:0};
+    const counts={};
+    const compact=width<550;
+    const limits={live:compact?1:width<920?3:5,techLive:1,tech:compact?1:width<920?3:5,camera:compact?1:2,news:1};
     for(const {item,node} of ranked){
       const card=node.querySelector('.map-card');
       if(!card)continue;
       const point=positions.get(item.id);
       card.hidden=true;
-      const headline=item.kind==='news', feed=headline?item.source:(item.feed||item.id);
-      const w=headline?(width<720?117:153):(width<720?78:104);
-      const h=headline?52:(width<720?52:67);
-      if(headline && (kindsShown.news>=(width<600?1:2) || visibleFeeds.has(feed)))continue;
-      if(!point || (!headline && kindsShown[item.kind]>=perKind))continue;
+      const headline=item.kind==='news';
+      const type=item.kind==='broadcast'?(item.recent?'tech':item.topic==='Texnologiya'?'techLive':'live'):item.kind;
+      const feed=headline || item.recent?item.source:item.id;
+      const w=headline?(width<720?117:153):(compact?88:112);
+      const h=headline?52:(compact?54:72);
+      if(!point || counts[type]>=limits[type] || visibleFeeds.has(feed))continue;
       let chosen;
       for(const d of [8,35,75,125,190]){
         for(const [dx,dy] of [[1,-1],[-1,-1],[1,1],[-1,1],[0,-1],[0,1]]){
@@ -246,11 +245,16 @@
         if(chosen)break;
       }
       if(!chosen)continue;
-      visibleFeeds.add(feed);kindsShown[item.kind]++;taken.push(chosen);
+      visibleFeeds.add(feed);counts[type]=(counts[type]||0)+1;taken.push(chosen);
       card.style.cssText='left:'+(chosen.x-point.x+13)+'px;top:'+(chosen.y-point.y+13)+'px;width:'+w+'px;height:'+h+'px';
       card.hidden=false;
       leaders.push({point,x:chosen.x+w/2,y:chosen.y+h/2});
     }
+  }
+
+  function monitorPriority(item){
+    if(item.kind==='broadcast')return item.topic==='Texnologiya'?0:item.poster?1:2;
+    return item.kind==='camera'?3:4;
   }
 
   const normalizePlace=(point)=>Number.isFinite(point.lat) && Number.isFinite(point.lon);
@@ -322,8 +326,9 @@
     if(item.kind==='news' && item.language==='uz')return 'regional-news';
     return item.kind;
   }
+  const hazards=new Set(['earthquake','natural','disaster']);
   const signalLabels={telegram:'Telegram xabari',watch:'Kuzatuv signali',news:'Jahon yangiligi','regional-news':'Mahalliy nashr',
-    camera:'Kamera',broadcast:'Siyosiy efir',flight:'Parvoz',weather:'Ob-havo'};
+    camera:'Kamera',flight:'Parvoz',weather:'Ob-havo'};
   function updateHeadlines(){
     const list=data.items.filter(row=>row.kind==='news' && publishedToday(row.at)).sort((a,b)=>Number(b.language==='uz')-Number(a.language==='uz') || new Date(b.at)-new Date(a.at)).slice(0,3);
     $('#news-empty').hidden=Boolean(list.length);
@@ -348,7 +353,7 @@
   function updateMarkers() {
     const items = [...mapItems];
     if(location) items.push({...location, id:'home', home:true, title:location.label});
-    const key = JSON.stringify(items.map(({id, title, image_url, at})=>[id, title, image_url, at]));
+    const key = JSON.stringify(items.map(({id,title,image_url,at,poster,embedded})=>[id,title,image_url,at,poster,embedded]));
     if(key !== markerKey) {
       markerKey = key;
       $('#hud-markers').replaceChildren();
@@ -358,6 +363,10 @@
         button.dataset.kind=item.kind || 'home';
         if(item.kind==='camera' || item.kind==='broadcast' || item.kind==='flight'){
           button.textContent={camera:'◉',broadcast:'▶',flight:'✈'}[item.kind];
+        }
+        if(item.topic==='Texnologiya')button.dataset.videoStyle='tech';
+        if(hazards.has(item.kind)){
+          button.textContent={earthquake:'M',natural:'◆',disaster:'!'}[item.kind];
         }
         if(item.kind==='weather')button.textContent=item.symbol;
         button.title = item.title;
@@ -369,22 +378,27 @@
         }
         if(item.kind==='camera' || item.embedded){
           const card=make('span','','map-card');
-          const thumb=make(item.kind==='camera'?'img':'canvas','','map-preview');
-          if(item.kind==='camera'){
-            thumb.alt='';thumb.onerror=()=>{thumb.hidden=true;type.textContent='KADR OCHILMADI';};
+          const thumb=make(item.kind==='camera'||item.poster?'img':'canvas','','map-preview');
+          const label=make('span',item.title,'map-card-title');
+          const status=item.recent?formatDate(item.at,{day:'numeric',month:'short'}):
+            item.poster?'Efir':item.preview?'Kurort surati':item.kind==='camera'?'Kadr':'Efir';
+          const type=make('span',status,'map-type');
+          if(thumb.tagName==='IMG'){
+            thumb.alt='';thumb.onerror=()=>{thumb.hidden=true;};
+            thumb.src=item.poster||item.image_url;
+            if(item.poster)thumb.loading='lazy';
           }else{
             thumb.dataset.channelPreview=item.id;thumb.width=160;thumb.height=90;thumb.hidden=true;
           }
-          const label=make('span',item.title,'map-card-title');
-          const type=make('span',item.preview?'KURORT SURATI':item.kind==='camera'?'KADR':'ULANMOQDA','map-type');
           if(item.kind==='camera' && item.at){
             label.title=new Date(item.at).toLocaleString('uz-UZ');
             const at=new Date(item.at), old=Date.now()-at.getTime()>86400000;
             type.textContent='KADR · '+(old?at.toLocaleDateString('uz-UZ',{day:'numeric',month:'short'}):
               at.toLocaleTimeString('uz-UZ',{hour:'2-digit',minute:'2-digit'}));
           }
-          if(item.kind==='camera')thumb.src=item.image_url;
-          card.append(thumb,type,label);button.append(card);
+          card.append(thumb,type,label);
+          if(item.kind==='broadcast')card.append(make('span','▶','map-play'));
+          button.append(card);
         }
         button.onclick = () => {
           const latest=mapItems.find(row=>row.id===item.id)||item;
@@ -481,6 +495,7 @@
 
   function filtered() {
     return [...data.items,...observations].filter(item => filter==='all' || item.kind===filter ||
+      (filter==='hazards' && hazards.has(item.kind)) ||
       (filter==='topics' && item.kind==='news' && item.matches?.length));
   }
   function select(item, zoom = false) {
@@ -644,6 +659,8 @@
     mapItems = current && Number.isFinite(current.lat) && !related.some(item=>item.id===current.id)
       ? [current, ...related] : related;
     mapItems=mapItems.filter(item=>!hiddenLayers.has(item.kind));
+    mapItems.sort((a,b)=>Number(b.kind==='broadcast')-Number(a.kind==='broadcast') ||
+      Number(a.kind==='flight')-Number(b.kind==='flight'));
     const selected=mapItems.find(item=>item.id===inspected);
     const readout=$('#atlas-inspect');
     readout.hidden=!selected;

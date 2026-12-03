@@ -219,9 +219,19 @@ def assemblee_stream():
 
 
 def observations():
-    with ThreadPoolExecutor(max_workers=10) as pool:
+    from xml.etree.ElementTree import ParseError
+
+    from .atlas_feeds import (LIVE_PAGES, VIDEO_CHANNELS, channel_videos, current_video, disaster_alerts,
+                              earthquakes, natural_events)
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
         sources={key:pool.submit(reader) for key,reader in [('house_stream',house_stream),('assemblee_stream',assemblee_stream)]}
-        jobs = {region: pool.submit(flights, region) for region in REGIONS}
+        live = {key: pool.submit(current_video, key, url) for key, url in LIVE_PAGES.items()}
+        jobs = {'USGS Earthquakes': pool.submit(earthquakes), 'NASA EONET': pool.submit(natural_events),
+                'GDACS': pool.submit(disaster_alerts)}
+        for channel in VIDEO_CHANNELS:
+            jobs[channel[0]] = pool.submit(channel_videos, channel)
+        jobs.update({region: pool.submit(flights, region) for region in REGIONS})
         jobs['Open-Meteo'] = pool.submit(regional_weather)
         for city in CITY_CAMERAS:
             jobs['Toshkent · '+city[0]]=pool.submit(tashkent_camera,city)
@@ -236,7 +246,7 @@ def observations():
         for source, future in jobs.items():
             try:
                 items.extend(dict(item, feed=source) for item in future.result())
-            except (OSError, ValueError, KeyError, IndexError, TypeError, OverflowError, subprocess.SubprocessError):
+            except (OSError, ValueError, KeyError, IndexError, TypeError, OverflowError, ParseError, subprocess.SubprocessError):
                 unavailable.append(source)
         # Order each feed by great-circle distance from Tashkent and merge duplicate aircraft.
     def distance(item):
@@ -252,7 +262,13 @@ def observations():
             political[key]=source.result()
         except (OSError,ValueError,TypeError,KeyError):
             political[key]=''
-    return {'items':sorted(rows.values(),key=distance),'unavailable':unavailable,**political}
+    live_videos = {}
+    for key, future in live.items():
+        try:
+            live_videos[key] = future.result()
+        except (OSError, ValueError):
+            continue
+    return {'items':sorted(rows.values(),key=distance),'unavailable':unavailable,'live_videos':live_videos,**political}
 
 
 

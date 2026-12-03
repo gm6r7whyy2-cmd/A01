@@ -35,7 +35,9 @@ Section
   File /r "${PAYLOAD}\*"
   Delete "$SMPROGRAMS\Yordamchi.lnk"
   Delete "$SMPROGRAMS\AgentOS.lnk"
-  CreateShortcut "$SMPROGRAMS\A01.lnk" "$INSTDIR\A01.exe"
+  CreateShortcut "$SMPROGRAMS\A01.lnk" "$INSTDIR\A01.exe" "" "$INSTDIR\src\personal_agent\desktop\app.ico"
+  System::Call 'shell32::SHChangeNotify(i 0x2000, i 5, w "$INSTDIR\A01.exe", p 0)'
+  System::Call 'shell32::SHChangeNotify(i 0x2000, i 5, w "$SMPROGRAMS\A01.lnk", p 0)'
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Yordamchi" "DisplayName" "A01"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Yordamchi" "DisplayVersion" "${VERSION}"

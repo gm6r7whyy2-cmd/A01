@@ -4,13 +4,15 @@
 
 Dastur **Agent** sahifasida ochiladi. **Dunyo** sahifasida Toshkent vaqti bo‘yicha bugun e’lon qilingan yangiliklar ko‘rinadi. Mahalliy nashrlar birinchi chiqadi. Kun almashganda kechagi xabarlar chiqariladi.
 
-**Xotira.** Eski manbalar va fayllar mahalliy bilimlar omborida saqlanadi. Birinchi manba saqlanganda, avvalgi bilimlar ombori ochilganda yoki dastlabki sozlash tugaganda dastur Hindsight va ko‘p tilli qidiruv modelini internetdan yuklab, eski bilimlarni indekslaydi. Birinchi yuklash vaqt olishi mumkin. Jarayonni **Sozlamalar → Hindsight xotirasi** orqali kuzating. Bir profilga ulangan Telegram, HUD va Android shu manbalardan foydalanadi. Kompyuter va VPS alohida profillardir.
+**Xotira.** Eski manbalar va fayllar mahalliy bilimlar omborida saqlanadi. Birinchi manba saqlanganda, avvalgi bilimlar ombori ochilganda yoki dastlabki sozlash tugaganda dastur Hindsight va ko‘p tilli qidiruv modelini internetdan yuklab, eski bilimlarni indekslaydi. Birinchi yuklash vaqt olishi mumkin. Jarayonni **Sozlamalar → Ulanishlar → Hindsight xotirasi** orqali kuzating. Bir profilga ulangan Telegram, HUD va Android shu manbalardan foydalanadi. Kompyuter va VPS alohida profillardir.
+
+**Xotira grafigi.** Graf fonini surib 3D ko‘rinishni aylantiring. Shift bilan surish grafni siljitadi. **Sig‘dirish** barcha tugunlarni maydonga qaytaradi. Tugunni tanlash uning matni va bog‘lanishlarini ochadi.
 
 **Loyihalar.** Papkani tanlang yoki to‘liq manzilini kiriting, loyiha konteksti va agent amal qiladigan ko‘rsatmalarni yozib saqlang. Keyingi topshiriqni shu loyiha ichidan yuboring. Hermes tanlangan papkada ishlaydi va loyiha suhbatini davom ettiradi. **Xotira** bo‘limida bilim uchun doimiy kuzatiladigan papkalarni ham tanlash mumkin.
 
-**AI hisobi.** **Sozlamalar → AI hisobini almashtirish** orqali ChatGPT hisobiga kirish, Claude API yoki OpenRouter tanlanadi. Claude obunasi bilan loyiha ochish uchun **Claude Code’da ochish** tugmasini bosing. Bu rasmiy Claude Code dasturini ishga tushiradi. Dastur hali o‘rnatilmagan bo‘lsa, rasmiy o‘rnatish sahifasi ochiladi. Jonli ovoz provayderi uchun alohida ulanish kerak.
+**AI hisobi.** **Sozlamalar → Ulanishlar → AI hisobini almashtirish** orqali ChatGPT hisobiga kirish, Claude API yoki OpenRouter tanlanadi. Claude obunasi bilan loyiha ochish uchun **Claude Code’da ochish** tugmasini bosing. Bu rasmiy Claude Code dasturini ishga tushiradi. Dastur hali o‘rnatilmagan bo‘lsa, rasmiy o‘rnatish sahifasi ochiladi. Jonli ovoz provayderi uchun alohida ulanish kerak.
 
-**Android va iPhone.** A01 ishlayotgan kompyuterda **Agent → Ulanishlar → Android va iPhone → QR kod yaratish**ni bosing. Telefon kamerasi bilan bir martalik kodni skanerlab, ochilgan HTTPS sahifasida Jarvis, yangiliklar va xotiradan foydalaning. Sertifikat o‘rnatilmaydi. Vaqtincha HTTPS manzil localhost.run orqali ishlaydi. QR kod 5 daqiqa amal qiladi. **Sozlamalar → Android va iPhone → Telefonlarni uzish** orqali kirishni bekor qiling.
+**Android va iPhone.** A01 ishlayotgan kompyuterda **Agent → Ulanishlar → Android va iPhone → QR kod yaratish**ni bosing. Telefon kamerasi bilan bir martalik kodni skanerlab, ochilgan HTTPS sahifasida Jarvis, yangiliklar va xotiradan foydalaning. Sertifikat o‘rnatilmaydi. Vaqtincha HTTPS manzil localhost.run orqali ishlaydi. QR kod 5 daqiqa amal qiladi. **Sozlamalar → Ulanishlar → Android va iPhone → Telefonlarni uzish** orqali kirishni bekor qiling.
 
 **Hermes kengaytmalari.** Agent sahifasida **Connectorlar va MCP**, **Skillar** yoki **Pluginlar**ni oching. Katalogdagi skill va pluginlarni qidiring yoki GitHub havolasini kiriting. Higgsfield uchun brauzerda hisobga kiring, GitHub uchun repozitoriyga tegishli ruxsatlar berilgan Personal Access Token kiriting. O‘rnatilgan skill va connectorlar shu kompyuterdagi Hermes profiliga qo‘shiladi.
 
@@ -93,6 +95,8 @@ Gemini Live asosiy monitor tasvirini taxminan 1,25 soniyada bir marta oladi. Ope
 **Ixcham oyna** yordamchini boshqa dastur ustida saqlaydi. Suhbat paytida mikrofonni o‘chirib-yoqish mumkin. Kursor rejimida **Ctrl + Alt + Esc** butun suhbatni to‘xtatadi. Ilovani yopish ham audio va asosiy ekranni ulashishni yakunlaydi. Yangi suhbat boshlanganda oldingi suhbatning paneldagi matni tozalanadi.
 
 Karnay ishlatilganda mikrofon Jarvisning javobi va undan keyingi qisqa vaqt davomida pauzada bo‘ladi. **Gapni bo‘lish** tugmasi ovozni to‘xtatadi. Jarvis yana tinglashga o‘tgach gapiring. Suhbatdan oldin **Quloqchin ishlatyapman** katagini belgilasangiz, gap ustida ovoz bilan bo‘lish mumkin.
+
+**Audio qurilmalari** orqali mikrofon va karnayni tanlang. Tanlov keyingi suhbatda ishlatiladi. Mikrofon signali harakatlanmasa, qurilma ovozsiz holatdan chiqarilganini va tizimda mikrofon ruxsati yoqilganini tekshiring.
 
 ## VPS bilan ishlash
 

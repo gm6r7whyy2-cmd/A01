@@ -23,23 +23,59 @@ function projectForm(p = {}) {
   <label>Agent uchun ko‘rsatmalar<textarea name="instructions" maxlength="16000" placeholder="Qaysi fayl va qoidalarga amal qilish kerak?">${esc(p.instructions || '')}</textarea></label>
   <button class="button primary">Loyihani saqlash</button></form>`;
 }
-function agentSettings() {
-  if (state.env !== 'local')
-    return '<div class="os-links"><a href="#calls">Telegram qo‘ng‘iroqlari</a><a href="#logs">Faoliyat jurnali</a><a href="#calendar">Kalendar</a></div>';
+function settingsConnections() {
+  if (state.env !== 'local') return '';
+  return `<section class="panel settings-panel" aria-labelledby="settings-connections">
+    <header class="panel-head"><h2 id="settings-connections">Ulanishlar</h2></header>
+    <div class="settings-service">
+      <h3>AI hisobi</h3>
+      <p>ChatGPT obunasi, Claude API yoki OpenRouter. Claude obunasi uchun Claude Code’ni oching.</p>
+      <div class="settings-actions">
+        <button type="button" class="button" data-os="provider">AI hisobini almashtirish</button>
+        <button type="button" class="button" data-os="setup-connections">Barcha ulanishlar</button>
+        <button type="button" class="button" data-os="claude">Claude Code</button>
+      </div>
+    </div>
+    <div class="settings-service">
+      <h3>Telegram</h3>
+      <div class="settings-actions">
+        <button type="button" class="button" data-os="telegram-account">Akkauntni ulash</button>
+        <button type="button" class="button" data-os="telegram-bot">Botni ulash</button>
+      </div>
+    </div>
+    <div class="settings-service">
+      <h3>Android va iPhone</h3>
+      <div class="settings-actions">
+        <button type="button" class="button" data-os="phone">QR orqali ulash</button>
+        <button type="button" class="button" data-os="unlink">Telefonlarni uzish</button>
+      </div>
+    </div>
+    <div class="settings-service">
+      <h3>Hindsight xotirasi</h3>
+      <p id="settings-hindsight-status" role="status"></p>
+      <div class="settings-actions"><button type="button" class="button" data-os="hindsight">Indeksni yangilash</button></div>
+    </div>
+    <details class="settings-service settings-disclosure" id="settings-vision">
+      <summary id="settings-vision-summary">Rasm orqali qidiruv ${icon('down')}</summary>
+      <form id="vision-settings" class="os-form">
+        <label>Google Cloud Vision API kaliti<input name="key" type="password" required autocomplete="off"></label>
+        <button type="submit" class="button">Kalitni saqlash</button>
+        <p role="status"></p>
+      </form>
+    </details>
+  </section>`;
+}
+
+function updateHindsightStatus() {
+  const status = $('#settings-hindsight-status');
+  if (!status) return;
   const phase = {
-    off: 'Ulanmagan',
-    starting: 'Komponentlar tayyorlanmoqda',
-    indexing: 'Bilimlar indekslanmoqda',
-    ready: 'Tayyor',
-    retry: 'Ulanish qayta tekshiriladi',
+    off: 'Ulanmagan', starting: 'Komponentlar tayyorlanmoqda', indexing: 'Bilimlar indekslanmoqda',
+    ready: 'Tayyor', retry: 'Ulanish qayta tekshiriladi',
   };
   const h = snap()?.hindsight || {};
-  return `<div class="os-settings"><section class="panel panel-body"><h2>AI hisobi</h2><p>ChatGPT obunasi, Claude API yoki OpenRouter orqali agentni ulang. Claude obunasi rasmiy Claude Code oynasida ishlaydi.</p><div class="actions"><button class="button primary" data-os="provider">AI hisobini almashtirish</button><button class="button" data-os="claude">Claude Code</button></div></section>
-  <section class="panel panel-body"><h2>Hindsight xotirasi</h2><p>${esc(phase[h.phase] || 'Tekshirilmoqda')} · ${Number(h.indexed || 0)} ta manba indekslangan</p><button class="button" data-os="hindsight">Indeksni yangilash</button></section>
-  <section class="panel panel-body"><h2>Telegram</h2><div class="actions"><button class="button" data-os="telegram-account">Telegram akkauntini ulash</button><button class="button" data-os="telegram-bot">Telegram botini ulash</button></div></section>
-  <section class="panel panel-body"><h2>Android va iPhone</h2><div class="actions"><button class="button" data-os="phone">QR orqali ulash</button><button class="button" data-os="unlink">Telefonlarni uzish</button></div></section>
-  <section class="panel panel-body"><h2>Rasm orqali qidiruv</h2><form id="vision-settings" class="os-form"><label>Google Cloud Vision API kaliti<input name="key" type="password" required autocomplete="off"></label><button type="submit" class="button">Kalitni saqlash</button><p role="status"></p></form></section></div>
-  <div class="os-links"><a href="#calls">Telegram qo‘ng‘iroqlari</a><a href="#logs">Faoliyat jurnali</a><a href="#calendar">Kalendar</a></div>`;
+  const text = `${phase[h.phase] || 'Tekshirilmoqda'} · ${Number(h.indexed || 0)} ta manba indekslangan`;
+  if (status.textContent !== text) status.textContent = text;
 }
 document.addEventListener('click', async (event) => {
   const row = event.target.closest('[data-project]'),
@@ -67,6 +103,10 @@ document.addEventListener('click', async (event) => {
     }
     if (op === 'provider') {
       window.dispatchEvent(new Event('setup-ai-account'));
+      return;
+    }
+    if (op === 'setup-connections') {
+      window.dispatchEvent(new Event('setup-connections'));
       return;
     }
     if (op === 'claude' || op === 'claude-project') {

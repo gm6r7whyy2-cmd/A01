@@ -1,7 +1,8 @@
 """Check PCM-driven portrait rendering in Edge and WebKit without accounts or a microphone."""
 import base64
 import io
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -38,6 +39,10 @@ def check(browser, name):
         if action == 'live-start':
             phase = 'live'
             started.append(args['headphones'])
+            assert args['input_device'] == 3 and args['output_device'] == 5
+        elif action == 'live-audio-devices':
+            return {'ok': True, 'result': {'input': [{'id': 3, 'name': 'Sinov mikrofoni', 'host': 'Sinov'}],
+                                          'output': [{'id': 5, 'name': 'Sinov karnayi', 'host': 'Sinov'}]}}
         elif action == 'live-stop':
             phase, voiced = 'idle', False
         elif action == 'live-cut-in':
@@ -51,7 +56,8 @@ def check(browser, name):
         elif action == 'poll':
             return {'ok': True, 'environments': {'local': {'data': profile}}, 'operation': None}
         elif action == 'setup-status':
-            return {'ok': True, 'result': {'desktop_completed': True}}
+            return {'ok': True, 'result': {'desktop_completed': True, 'auth': {}, 'permissions': {},
+                                          'google_services': [], 'google': {}, 'deploy': {}}}
         elif action == 'hud-chat':
             return {'ok': True, 'result': {'text': 'Jarvis javobi'}}
         elif action == 'agent-workbench':
@@ -119,12 +125,20 @@ def check(browser, name):
                               'title':'Shartnoma','evidence':'Orion Vega’ga uskuna yetkazadi.',
                               'source_id':'fixture'}] if args.get('graph') else []}}
         elif action == 'hud-observations':
-            return {'ok': True, 'result': {'items': [
+            now = datetime.now(timezone.utc)
+            cameras = [
                 {'id': identifier, 'title': title, 'kind': 'camera', 'lat': 41.31, 'lon': 69.28,
                  'source': 'Sinov kamerasi', 'image_url': camera_image,
-                 'at': datetime.now(timezone.utc).isoformat()}
+                 'at': now.isoformat()}
                 for identifier, title in [('gate', 'Darvoza kamerasi'), ('yard', 'Hovli kamerasi')]
-            ]}}
+            ]
+            tech = {'id':'tech:fixture', 'kind':'broadcast', 'title':'Robototexnika yangiligi', 'topic':'Texnologiya',
+                    'source':'Sinov nashri', 'place':'Berlin', 'lat':52.52, 'lon':13.39, 'recent':True,
+                    'video_id':'M7lc1UVf-VE', 'at':(now - timedelta(hours=55)).isoformat()}
+            stale = dict(tech, id='tech:old', at=(now - timedelta(hours=73)).isoformat())
+            quake = {'id':'usgs:test', 'kind':'earthquake', 'title':'Sinov zilzilasi',
+                     'source':'USGS', 'lat':-8.6, 'lon':120.5, 'at':now.isoformat()}
+            return {'ok': True, 'result': {'items': [*cameras, tech, stale, quake]}}
         elif action == 'hud-location':
             if 'lat' in args:
                 location = {'lat':float(args['lat']),'lon':float(args['lon']),'label':args['label']}
@@ -137,12 +151,11 @@ def check(browser, name):
     page = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='no-preference')
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
+    page.route('https://www.youtube-nocookie.com/embed/**', lambda route: route.fulfill(body='Video test'))
     page.expose_function('invokeTest', invoke)
     page.add_init_script('window.pywebview={api:{invoke:(a,b)=>window.invokeTest(a,b)}}')
     page.goto(UI)
-    page.locator('.studio-robot').wait_for()
-    assert page.locator('.studio-robot').evaluate('(image) => image.complete && image.naturalWidth > 0')
-    assert not page.locator('#jarvis-face').is_visible()
+    page.locator('#jarvis-face').wait_for()
     page.wait_for_function("document.querySelector('#jarvis-face').getBoundingClientRect().width > 150")
     assert page.evaluate("""() => {
       const now = Date.parse('2026-12-01T19:00:05Z');
@@ -191,6 +204,19 @@ def check(browser, name):
     page.locator('#hud-world').click()
     page.wait_for_function("document.querySelector('#atlas-zoom').textContent==='100%'")
     page.locator('#camera-shelf [data-camera=gate]').wait_for()
+    assert page.locator('#hud-earth').bounding_box()['width'] > 940
+    assert page.locator('#atlas-video-shelf').bounding_box()['y'] >= page.locator('.atlas-panel').bounding_box()['y'] + page.locator('.atlas-panel').bounding_box()['height']
+    page.locator('[data-station-filter=tech]').click()
+    assert page.locator('[data-station="tech:fixture"]').count() == 1
+    assert page.locator('[data-station="tech:old"]').count() == 0
+    page.locator('#hud-markers button[aria-label="Robototexnika yangiligi"] .map-card').click()
+    expect(page.locator('#broadcast-embed iframe')).to_have_attribute('src', re.compile(r'/embed/M7lc1UVf-VE\?'))
+    page.locator('#monitor-close').click()
+    expect(page.locator('#broadcast-embed iframe')).to_have_count(0)
+    page.locator('[data-layer=earthquake]').uncheck()
+    expect(page.locator('#hud-markers [data-kind=earthquake]')).to_have_count(0)
+    page.locator('[data-layer=earthquake]').check()
+    expect(page.locator('#hud-markers [data-kind=earthquake]')).to_have_count(1)
     expect(page.locator('#hud-markers [data-kind=camera]')).to_have_count(2)
     page.locator('#hud-markers [data-kind=camera] .map-card:not([hidden])').first.click()
     page.wait_for_function("document.querySelector('#camera-image').naturalWidth > 0")
@@ -198,10 +224,10 @@ def check(browser, name):
     page.screenshot(path=OUTPUT/f'hud-camera-{name}.png')
     page.keyboard.press('Escape')
     page.locator('#media-dialog').wait_for(state='hidden')
-    point=page.get_by_role('button',name='AI investitsiyasi',exact=True).first
+    point=page.locator('#hud-markers button[aria-label="AI investitsiyasi"]')
     anchor=point.bounding_box()
     page.locator('#map-in').click()
-    page.wait_for_function("x=>Math.abs(document.querySelector('#hud-markers button').getBoundingClientRect().x-x)>8",arg=anchor['x'])
+    page.wait_for_function("""x => Math.abs(document.querySelector('#hud-markers button[aria-label="AI investitsiyasi"]').getBoundingClientRect().x-x)>8""",arg=anchor['x'])
     page.locator('#atlas-cameras').click()
     page.locator('#camera-choice').select_option('yard')
     assert page.locator('#media-title').text_content() == 'Hovli kamerasi'
@@ -216,9 +242,12 @@ def check(browser, name):
     page.locator('#hud-world').click()
     page.screenshot(path=OUTPUT/f'hud-{name}.png')
     page.locator('#navigation [href="#agent"]').click()
+    page.locator('#live-audio-open').click()
+    page.locator('#live-microphone').select_option('3')
+    page.locator('#live-speaker').select_option('5')
+    page.locator('#live-audio-dialog button[type=submit]').click()
     page.locator('#live-toggle').click()
     page.get_by_role('button', name='Gapni bo‘lish').wait_for()
-    assert not page.locator('.studio-robot').is_visible()
     assert page.locator('#jarvis-face').is_visible()
     page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
     idle = page.evaluate(image)
@@ -228,9 +257,11 @@ def check(browser, name):
     page.wait_for_function("rest => document.querySelector('#jarvis-face').toDataURL() !== rest", arg=idle)
     assert page.locator('#live-status').text_content() == 'Jarvis gapiryapti'
     page.get_by_role('button', name='Gapni bo‘lish').click()
-    page.wait_for_function("rest => document.querySelector('#jarvis-face').toDataURL() === rest", arg=idle)
     assert interruptions == [True]
     page.wait_for_function("document.querySelector('#live-status').textContent.includes('tinglayapti')")
+    idle = page.evaluate(image)
+    page.evaluate('window.jarvisFace.setPose(0, 0)')
+    assert page.evaluate(image) == idle, 'Interrupt did not reset the portrait pose'
     page.emulate_media(reduced_motion='reduce')
     voiced = True
     page.wait_for_function("document.querySelector('#live-status').textContent.includes('gapiryapti')")
@@ -246,7 +277,7 @@ def check(browser, name):
     assert started == [False,True]
     page.locator('#live-toggle').click()
     page.locator('#navigation [href="#live"]').click()
-    page.locator('#hud-markers button').first.click()
+    page.locator('#hud-markers button[aria-label="AI investitsiyasi"]').click()
     assert 'Investitsiya tafsilotlari.' in page.locator('#hud-detail').text_content()
     page.get_by_role('button', name='Mavzularim', exact=True).click()
     assert page.locator('#hud-list button').count() == 1

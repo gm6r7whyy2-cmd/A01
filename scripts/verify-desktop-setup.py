@@ -1,4 +1,5 @@
 """Check the complete desktop wizard and the direct HTML fallback with simulated accounts."""
+import sys
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -8,17 +9,20 @@ URL = (ROOT/'src/personal_agent/desktop/index.html').as_uri()
 SCREEN = ROOT/'.state/desktop-check/onboarding.png'
 
 
-def check(browser):
+def check(browser, platform):
     page = browser.new_page(viewport={'width':1280,'height':850})
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(URL)
-    page.get_by_text('Yordamchi desktop ilovada ishlaydi').wait_for()
+    page.get_by_text('A01 desktop ilovada ishlaydi').wait_for()
     assert not page.locator('.loading-surface').is_visible()
 
     state = {'desktop_completed':False,'auth':{},'provider':'openai-codex','ai_model':'gpt-6.1-terra',
-             'permissions':{},'platform':'win32','hermes_installed':True,'voice_provider':'gemini',
+             'permissions':{},'platform':platform,'hermes_installed':True,'voice_provider':'gemini',
              'gemini_model':'gemini-3.8-live','openai_model':'gpt-realtime-2.1','google':{},
              'google_services':[],'deploy':{},'router_model':'openrouter/auto'}
     events = []
+    finished = []
     voice_attempts = 0
     def invoke(action, data):
         nonlocal voice_attempts
@@ -30,8 +34,13 @@ def check(browser):
             state['permissions'][data['name']] = True
             result = state
         elif action == 'setup-ai-connect':
-            assert data['provider'] == 'openai-codex'
-            state['auth'] = {'phase':'waiting','provider':'openai-codex','code':'HEL0-TEST','urls':[]}
+            if data['provider'] == 'openrouter':
+                assert data['key'] == 'router-fixture-only'
+                state.update(provider='openrouter', ai_connected=True, ai_verified=True)
+            else:
+                assert data['provider'] == 'openai-codex'
+                state['auth'] = {'phase':'waiting','provider':'openai-codex','code':'HEL0-TEST',
+                                 'urls':['https://auth.openai.com/codex/device']}
         elif action == 'setup-ai-test':
             state['ai_verified'] = True
             result = {'text':'Salom!'}
@@ -53,8 +62,7 @@ def check(browser):
             assert data['username'] == 'me'
             state.update(telegram_connected=True, telegram_phase='idle')
         elif action == 'setup-finish':
-            assert data['start_bot'] and state['permissions']['microphone']
-            assert data['start_telegram']
+            finished.append({name:data[name] for name in ('start_bot','start_telegram')})
             state['desktop_completed'] = True
         elif action == 'runtime-start':
             assert data['environment'] == 'local'
@@ -71,47 +79,78 @@ def check(browser):
     dialog = page.locator('#desktop-setup')
     page.wait_for_function("document.body.dataset.setupReady === 'true'")
     assert not dialog.is_visible() and page.locator('#agent-studio').is_visible()
-    page.get_by_role('button',name='Hisoblarni ulash').click()
+    page.locator('#first-setup').click()
     dialog.wait_for()
     SCREEN.parent.mkdir(parents=True,exist_ok=True)
-    page.screenshot(path=SCREEN)
+    page.screenshot(path=SCREEN.with_stem(f'onboarding-{platform}'))
     next_step = page.locator('#setup-next')
-    page.get_by_role('checkbox',name='Mikrofon',exact=True).check()
-    page.get_by_text('Ruxsat tekshirildi.').wait_for()
-    next_step.click()
+    back = page.locator('#setup-back')
+    assert page.locator('#setup-progress [aria-current=step]').inner_text() == '1. AI hisobi'
     assert next_step.is_disabled()
-    page.get_by_role('button',name='Hisobni ulash').click()
+    assert not dialog.get_by_role('button',name='AI javobini sinash').is_visible()
+    dialog.get_by_role('button',name='Keyinroq').click()
+    assert page.locator('#agent-studio').is_visible() and 'setup-finish' not in events
+    page.locator('#first-setup').click()
+    page.get_by_role('button',name='ChatGPT’ga kirish').click()
     page.get_by_text('HEL0-TEST').wait_for()
+    page.get_by_role('button',name='ChatGPT sahifasini ochish').click()
+    assert 'setup-open-link' in events
+    assert next_step.is_disabled()
+    state.update(ai_connected=True, auth={'phase':'connected'})
     page.get_by_role('button',name='AI javobini sinash').click()
     next_step.click()
-    page.get_by_role('heading',name='OpenRouter').wait_for()
-    next_step.click()
-    assert next_step.is_disabled()
+    page.get_by_role('heading',name='Ixtiyoriy ulanishlar').wait_for()
+    assert page.locator('#setup-progress [aria-current=step]').inner_text() == '2. Ixtiyoriy ulanishlar'
+    assert next_step.is_enabled()
+    page.screenshot(path=SCREEN.with_stem(f'connections-{platform}'))
+    page.set_viewport_size({'width':360,'height':560})
+    assert dialog.evaluate('(el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight')
+    page.screenshot(path=SCREEN.with_stem(f'connections-{platform}-compact'))
+    page.set_viewport_size({'width':1280,'height':850})
+    dialog.locator('[data-setup-view=permissions]').click()
+    settings = 'Tizim sozlamalarini ochish' if platform == 'darwin' else 'Mikrofon sozlamalarini ochish'
+    dialog.get_by_role('button',name=settings).click()
+    page.wait_for_function("!document.querySelector('#setup-panel').hasAttribute('aria-busy')")
+    assert 'setup-permission-settings' in events
+    page.get_by_role('checkbox',name='Mikrofon',exact=True).check()
+    page.get_by_text('Ruxsat tekshirildi.').wait_for()
+    back.click()
+    dialog.locator('[data-setup-view=voice]').click()
     key = dialog.get_by_label('Jonli ovoz API kaliti',exact=True)
     key.fill('AQ.fixture.test')
     page.get_by_role('button',name='Jonli ulanishni tekshirish').click()
     page.get_by_text('Sinov ulanish xatosi').wait_for()
     assert key.input_value() == 'AQ.fixture.test'
-    assert next_step.is_disabled()
+    assert next_step.is_hidden()
     page.get_by_role('button',name='Jonli ulanishni tekshirish').click()
     page.get_by_text('Jonli ulanish tasdiqlandi.').wait_for()
     assert key.input_value() == ''
-    next_step.click()
-    assert next_step.is_disabled()
+    back.click()
+    assert dialog.locator('[data-setup-state=voice]').inner_text() == 'Ulangan'
+    dialog.locator('[data-setup-view=bot]').click()
     page.get_by_label('Bot tokeni',exact=True).fill('fixture-only')
     page.get_by_role('button',name='Bot tokenini tekshirish').click()
     page.get_by_role('button',name='Bog‘lanishni tekshirish').click()
     state['telegram_phase'] = 'owner'
-    page.get_by_text('Bot hisobingizga bog‘landi.').wait_for()
-    next_step.click()
+    page.get_by_text('Bot ulangan · @example_bot').wait_for()
+    back.click()
+    dialog.locator('[data-setup-view=telegram]').click()
     dialog.get_by_role('button',name='Shu akkauntdan foydalanish').click()
     dialog.get_by_text('Akkaunt ulandi.',exact=False).wait_for()
-    next_step.click()
-    next_step.click()
-    assert dialog.get_by_role('checkbox',name='Telegram akkaunt xizmatini shu kompyuterda ishga tushirish').is_checked()
+    back.click()
+    telegram = dialog.get_by_role('checkbox',name='Telegram akkaunt xizmatini shu kompyuterda ishga tushirish')
+    assert telegram.is_checked()
+    telegram.uncheck()
+    dialog.locator('[data-setup-view=accounts]').click()
+    dialog.get_by_text('Gmail, Google Calendar va Sheets').wait_for()
+    back.click()
+    assert not telegram.is_checked()
+    dialog.locator('[data-setup-view=server]').click()
+    dialog.get_by_text('VPS’ga o‘rnatish',exact=True).wait_for()
+    back.click()
     next_step.click()
     dialog.wait_for(state='hidden')
-    assert 'setup-finish' in events
+    assert finished == [{'start_bot': True, 'start_telegram': False}]
     page.reload()
     page.wait_for_function("document.body.dataset.setupReady === 'true'")
     assert not dialog.is_visible()
@@ -121,14 +160,36 @@ def check(browser):
     assert 'runtime-start' in events
     page.evaluate("window.dispatchEvent(new Event('setup-telegram-account'))")
     dialog.get_by_text('Telegram xizmati ishlayapti.').wait_for()
+    page.keyboard.press('Escape')
+    page.evaluate("window.dispatchEvent(new Event('setup-connections'))")
+    dialog.locator('[data-setup-view=ai]').click()
+    dialog.get_by_label('AI xizmati').select_option('openrouter')
+    dialog.get_by_label('API kaliti').fill('router-fixture-only')
+    dialog.get_by_role('button',name='Kalitni ulash va sinash').click()
+    dialog.get_by_text('AI javobi tekshirildi.').wait_for()
+    assert not errors, errors
+    page.close()
+
+    # A verified AI session can finish setup without opening any optional service.
+    state.update(desktop_completed=False, bot='', telegram_connected=False, telegram_running=False)
+    page = browser.new_page()
+    page.expose_function('fixtureBridge', invoke)
+    page.add_init_script('window.pywebview={api:{invoke:(a,b)=>window.fixtureBridge(a,b)}}')
+    page.goto(URL)
+    page.get_by_role('button',name='Sozlashni davom ettirish').click()
+    page.get_by_role('button',name='A01’ni ochish').click()
+    page.locator('#desktop-setup').wait_for(state='hidden')
+    assert finished[-1] == {'start_bot': False, 'start_telegram': False}
+    page.close()
 
 
 if __name__ == '__main__':
     with sync_playwright() as runtime:
-        for engine, options in [(runtime.chromium, {'channel':'msedge'}), (runtime.webkit,{})]:
+        chromium_options = {'channel':'msedge'} if sys.platform == 'win32' else {}
+        for engine, options, platform in [(runtime.chromium, chromium_options, 'win32'), (runtime.webkit, {}, 'darwin')]:
             browser = engine.launch(**options)
             try:
-                check(browser)
-                print(f'{engine.name}: direct HTML, mandatory steps, optional skips and reopening passed')
+                check(browser, platform)
+                print(f'{engine.name}: AI onboarding, optional services, compact layout and reopening passed')
             finally:
                 browser.close()

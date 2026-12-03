@@ -300,6 +300,9 @@ class DesktopApi:
                 return {'ok': True}
             if action == 'live-status':
                 return {'ok': True, 'result': self._live.status()}
+            if action == 'live-audio-devices':
+                from .desktop_live import audio_devices
+                return {'ok': True, 'result': audio_devices()}
             if action == 'hud-memory-uz':
                 rows = []
                 for text in args.get('values', [])[:24]:
@@ -339,7 +342,9 @@ class DesktopApi:
                     'www.openstreetmap.org', 'kun.uz', 'www.gazeta.uz', 'gazeta.uz', 'nrg-bi.uz', 'yandex.uz', 'atto.uz', 'videos.assemblee-nationale.fr', 'live.house.gov', 'audiovisual.ec.europa.eu', 'www.bundestag.de', 'webtv.un.org', 'www.bbc.com', 'www.bbc.co.uk', 'tass.com', 'mtrk.uz', 'qazaqstan.tv', 'utrk.kg',
                     'www.pbs.org', 'www.republicanleader.senate.gov','snowbro.uz','www.amirsoy.com', 'www.whitehouse.gov', 'president.uz', 'www.president.uz',
                     'www.youtube.com','youtu.be','t.me', 'earthquake.usgs.gov',
-                    'www.federalreserve.gov', 'www.ecb.europa.eu', 'news.un.org', 'techcrunch.com'
+                    'www.federalreserve.gov', 'www.ecb.europa.eu', 'news.un.org', 'techcrunch.com',
+                    'esrs.jsc.nasa.gov', 'www.aljazeera.com', 'eonet.gsfc.nasa.gov', 'www.gdacs.org',
+                    'www.trtworld.com', 'tvbrasil.ebc.com.br'
                 } or parsed.username or parsed.password:
                     raise ValueError('Bu manzilni HUD’dan ochib bo‘lmaydi.')
                 return {'ok': True, 'result': open_url(url)}
@@ -378,7 +383,8 @@ class DesktopApi:
                 return {'ok': True, 'result': self._live.stop()}
             if action == 'live-start':
                 return {'ok': True, 'result': self._live.start(
-                    args.get('mode'), args.get('environment', 'local'), args.get('headphones'))}
+                    args.get('mode'), args.get('environment', 'local'), args.get('headphones'),
+                    input_device=args.get('input_device'), output_device=args.get('output_device'))}
             if action == 'poll':
                 for env in ('local', 'server'):
                     if time.time() - self._cache.get(env, {}).get('time', 0) > (4 if env == 'local' else 10):
@@ -544,11 +550,12 @@ def main():
         from .hindsight_memory import configuration
         configuration(api._home/'data',create=True)
     ui = Path(__file__).parent / 'desktop/index.html'
-    icon = ui.with_name('app.ico')
+    icon = ui.with_name('app.icns' if sys.platform == 'darwin' else 'app.ico')
     window = webview.create_window('A01', url=str(ui), js_api=api,
         width=1440, height=940, min_size=(245, 215), background_color='#080C15', text_select=True)
     api._window = window
-    window.events.shown += lambda: attach_window_identity(window, icon)
+    if sys.platform == 'win32':
+        window.events.shown += lambda: attach_window_identity(window, icon)
     alive = threading.Event()
     alive.set()
     window.events.closed += lambda: alive.clear()
@@ -586,8 +593,8 @@ def main():
             closed.wait(min(NEWS_INTERVAL, (start + timedelta(days=1) - now).total_seconds()))
     threading.Thread(target=update_local_news,daemon=True).start()
     try:
-        webview.start(gui='edgechromium' if os.name == 'nt' else None, debug=False,
-                      icon=str(icon) if os.name == 'nt' else None)
+        webview.start(gui='edgechromium' if sys.platform == 'win32' else None, debug=False,
+                      icon=str(icon) if sys.platform in ('win32', 'darwin') else None)
     finally:
         closed.set()
         with api._lock:

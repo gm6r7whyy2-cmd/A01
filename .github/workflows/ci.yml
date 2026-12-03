@@ -64,6 +64,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --python 3.11 --frozen --extra desktop --extra calls --extra dev
+      - if: runner.os == 'macOS'
+        run: uv run --no-sync python -m playwright install chromium webkit
+      - if: runner.os == 'Windows'
+        run: uv run --no-sync python -m playwright install webkit
+      - run: uv run --no-sync python scripts/verify-desktop-setup.py
       - if: runner.os == 'Windows'
         run: choco install nsis -y
       - if: runner.os == 'Windows'
@@ -77,15 +82,7 @@ jobs:
         run: |
           uv run --no-sync python scripts/build_desktop.py
           uv run --no-sync python scripts/build_dmg.py dist/A01-macOS.zip dist/A01-macOS.dmg
-          ditto -x -k dist/A01-macOS.zip "$RUNNER_TEMP/A01 Package"
-          app="$RUNNER_TEMP/A01 Package/A01.app"
-          plutil -lint "$app/Contents/Info.plist"
-          test -x "$app/Contents/MacOS/A01"
-          bash -n "$app/Contents/MacOS/A01"
-          cd "$app/Contents/Resources/a01"
-          export PYTHONPATH="$PWD/src" HPA_HOME="$RUNNER_TEMP/private instance" UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/package-runtime"
-          uv sync --python 3.11 --frozen --no-install-project --extra calls --extra desktop
-          "$UV_PROJECT_ENVIRONMENT/bin/python" -c 'import webview,ntgcalls; from personal_agent.desktop_rpc import dispatch; assert dispatch("snapshot")["memory"]["sources"] == 0'
+          uv run --no-sync python scripts/verify-desktop-package.py
       - if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:

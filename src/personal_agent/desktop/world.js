@@ -8,39 +8,86 @@
     ['bundestag','Bundestag · parlament TV','Berlin',52.52,13.38,'','https://www.bundestag.de/mediathek/parlamentsfernsehen'],
     ['un-tv','BMT majlislari','Nyu-York',40.75,-73.97,'','https://webtv.un.org/en'],
     ['ebs-plus','Yevrokomissiya · EbS+','Bryussel',50.84,4.38,'https://streams.prd.commavservices.eu/live/ebsplus/index.m3u8','https://audiovisual.ec.europa.eu/en/ebs/live'],
-    ['pbs-politics','PBS NewsHour · Siyosat','Vashington',38.90,-77.05,'','https://www.pbs.org/newshour/politics']
+    ['pbs-politics','PBS NewsHour · Siyosat','Vashington',38.90,-77.05,'','https://www.pbs.org/newshour/politics'],
+    ['nasa-iss','NASA · ISS jonli kamera','Hyuston',29.55,-95.09,'','https://esrs.jsc.nasa.gov/ESRS/HDEV/','Texnologiya'],
+    ['dw-live','DW News','Bonn',50.72,7.12,'','https://www.youtube.com/@dwnews/live','Jahon yangiliklari'],
+    ['france24-live','France 24 English','Parij',48.83,2.26,'','https://www.youtube.com/@France24_en/live','Jahon yangiliklari'],
+    ['aljazeera-live','Al Jazeera English','Doha',25.31,51.51,'','https://www.aljazeera.com/live','Jahon yangiliklari'],
+    ['trt-world','TRT World','Istanbul',41.03,28.98,'https://tv-trtworld.medya.trt.com.tr/master.m3u8','https://www.trtworld.com/video/tv','Jahon yangiliklari'],
+    ['tv-brasil','TV Brasil','Brazilia',-15.79,-47.88,'https://tvbrasil-stream.ebc.com.br/index.m3u8','https://tvbrasil.ebc.com.br/webtv','Ommaviy efir']
   ];
-  const channels=stations.map(([id,title,place,lat,lon,stream,url])=>({id,title,place,lat,lon,kind:'broadcast',url,
-    topic:'Siyosiy video',source:title,detail:place+' · majlislar va siyosiy xabarlar',embedded:!!stream || ['house','assemblee'].includes(id)}));
+  const channels=stations.map(([id,title,place,lat,lon,stream,url,topic='Siyosat'])=>({
+    id,title,place,lat,lon,kind:'broadcast',url,topic,source:title,
+    detail:place+' · '+(id==='nasa-iss'?'NASA boshqaruv markazi':topic),
+    embedded:!!stream || ['house','assemblee'].includes(id), liveChannel:!!stream || ['house','assemblee','nasa-iss','dw-live','france24-live','aljazeera-live'].includes(id)
+  }));
   document.querySelectorAll('[data-symbol]').forEach(node=>node.innerHTML=icon(node.dataset.symbol));
   const clock=$('#atlas-clock');
   function updateClock(){
     if(state.page==='live' && !document.hidden)clock.textContent='UTC '+new Date().toISOString().slice(11,19);
   }
   updateClock();setInterval(updateClock,1000);
-  const railPreviews = new Map();
-  for(const channel of channels){
-    const row=document.createElement('button');
-    row.type='button';
-    const name=document.createElement('strong'),city=document.createElement('small');
-    name.textContent=channel.title;city.textContent=channel.place;
-    row.innerHTML=icon('play');row.append(name,city);
-    const preview = document.createElement('canvas');
-    preview.width = 160;
-    preview.height = 90;
-    preview.hidden = true;
-    preview.setAttribute('aria-hidden', 'true');
-    row.append(preview);
-    railPreviews.set(channel.id, preview);
-    row.onclick=()=>openMonitor(channel);
-    $('#station-list').append(row);
+  const railPreviews = new Map(), stationList=$('#station-list');
+  const stationFilters=[...document.querySelectorAll('[data-station-filter]')];
+  const videoCode=/^[A-Za-z0-9_-]{11}$/;
+  function withPoster(item){
+    return videoCode.test(item.video_id || '') ? {...item,embedded:true,
+      poster:'https://i.ytimg.com/vi/'+item.video_id+'/mqdefault.jpg'} : item;
   }
+  let stationFilter='all', stationKey='', recentVideos=[], videoFeedsLoaded=false;
+  function renderStations(){
+    const choices=[...channels,...recentVideos];
+    const live=channels.filter(ch=>ch.liveChannel);
+    const shown=stationFilter==='live'?live:
+      stationFilter==='tech'?[...channels.filter(ch=>ch.topic==='Texnologiya'),...recentVideos]:
+      [...live.slice(0,2),...recentVideos.slice(0,4),...live.slice(2),...recentVideos.slice(4),...channels.filter(ch=>!ch.liveChannel)];
+    const empty=$('#station-empty');
+    empty.hidden=stationFilter!=='tech' || !!recentVideos.length;
+    empty.textContent=videoFeedsLoaded?'Oxirgi 72 soat uchun texnologiya videosi hozircha topilmadi.':'Texnologiya videolari tekshirilmoqda…';
+    const key=JSON.stringify([stationFilter,choices.map(({id,video_id,title})=>[id,video_id,title])]);
+    if(key===stationKey)return;
+    stationKey=key;
+    const selected=selector.value;
+    selector.replaceChildren(...choices.map(ch=>new Option(ch.recent?ch.source+' · '+ch.title:ch.title,ch.id)));
+    if(choices.some(ch=>ch.id===selected))selector.value=selected;
+    const scroll=stationList.scrollLeft;
+    const focus=stationList.contains(document.activeElement)?document.activeElement.dataset.station:null;
+    railPreviews.clear();stationList.replaceChildren();
+    for(const item of shown){
+      const row=document.createElement('button'), picture=document.createElement('span');
+      const name=document.createElement('strong'), meta=document.createElement('small');
+      row.type='button';row.className='station-card';row.dataset.station=item.id;
+      row.dataset.videoStyle=item.topic==='Texnologiya'?'tech':'live';
+      name.textContent=item.title;
+      meta.textContent=item.recent ? item.source+' · '+formatDate(item.at,{day:'numeric',month:'short'}) :
+        item.place+' · '+(item.liveChannel?'Efir':item.topic);
+      picture.className='station-picture';picture.innerHTML=icon('play');
+      if(item.poster){
+        const img=document.createElement('img');
+        img.loading='lazy';img.alt='';img.src=item.poster;img.onerror=()=>img.remove();
+        picture.append(img);
+      }else if(item.embedded){
+        const preview=document.createElement('canvas');
+        preview.width=192;preview.height=108;preview.hidden=true;
+        preview.setAttribute('aria-hidden','true');
+        picture.append(preview);railPreviews.set(item.id,preview);
+      }
+      row.append(picture,name,meta);row.onclick=()=>openMonitor(item);
+      stationList.append(row);
+      if(focus===item.id)row.focus({preventScroll:true});
+    }
+    stationList.scrollLeft=scroll;
+  }
+  for(const button of stationFilters)button.onclick=()=>{
+    stationFilter=button.dataset.stationFilter;
+    for(const control of stationFilters)control.setAttribute('aria-pressed',String(control===button));
+    renderStations();stationList.scrollLeft=0;
+  };
   function openMonitor(item){
     window.dispatchEvent(new CustomEvent('world-monitor',{detail:item}));
   }
-  const selector=$('#broadcast-channel'), wall=$('#media-dialog'), toggle=$('#broadcast-toggle');
+  const selector=$('#broadcast-channel'), wall=$('#media-dialog'), toggle=$('#broadcast-toggle'), embed=$('#broadcast-embed');
   const cameraMonitor = $('#camera-monitor'), homeMonitor = $('#home-camera-monitor');
-  selector.replaceChildren(...channels.map(ch=>new Option(ch.title,ch.id)));
   const placeholder=$('#world-video'), slot=placeholder.parentNode;
   const media=channels.map((channel,i)=>{
     const video=i?document.createElement('video'):placeholder;
@@ -113,19 +160,42 @@
       hls.on(Hls.Events.MANIFEST_PARSED,begin);hls.loadSource(m.stream);hls.attachMedia(m.video);
     }else failed();
   }
-  function selectChannel(idx){
-    if(idx<0)return;
-    selector.selectedIndex=idx;$('#media-title').textContent=channels[idx].title;$('#broadcast-state').textContent='Manba tekshirilmoqda · '+channels[idx].place;$('#broadcast-caption').textContent='Subtitr kutilmoqda';
-    const official=stations[idx][6];
+  function clearEmbed(){
+    embed.hidden=true;embed.replaceChildren();
+  }
+  function selectChannel(item){
+    if(!item)return;
+    const idx=channels.findIndex(ch=>ch.id===item.id);
+    const official=item.url;
+    selector.value=item.id;
+    $('#media-title').textContent=item.title;
+    $('#broadcast-caption').textContent='Subtitr kutilmoqda';
     $('#official-tv').hidden=!official;
     $('#official-tv').onclick=()=>rpc('hud-open-source',{url:official}).catch(e=>toast(e.message,true));
     media.forEach((m,i)=>{
       m.video.hidden=i!==idx || !m.stream;
       if (i !== idx) m.video.muted = true;
     });
-    toggle.hidden=!media[idx].stream;
-    $('#broadcast-caption').hidden=!media[idx].stream;
-    media[idx].paused=false;media[idx].retryAt=0;start(media[idx]);
+    const selected=media[idx];
+    toggle.hidden=!selected?.stream;
+    $('#broadcast-caption').hidden=!selected?.stream;
+    clearEmbed();
+    if(videoCode.test(item.video_id || '')){
+      const player=document.createElement('iframe');
+      player.title=item.title;
+      player.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+      player.allowFullscreen=true;
+      player.referrerPolicy='strict-origin-when-cross-origin';
+      player.sandbox='allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox';
+      player.src='https://www.youtube-nocookie.com/embed/'+item.video_id+'?autoplay=1&mute=1&playsinline=1&rel=0';
+      embed.append(player);embed.hidden=false;
+    }
+    $('#broadcast-state').textContent=[item.source, item.place,
+      item.recent?formatDate(item.at,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):
+        selected?.stream?'Efir ulanmoqda':item.video_id?'Jonli efir':'Rasmiy video sahifasi'].filter(Boolean).join(' · ');
+    if(selected?.stream){
+      selected.paused=false;selected.retryAt=0;start(selected);
+    }
   }
   const pendingCaptions=new Map();
   window.addEventListener('broadcast-caption',e=>{
@@ -157,9 +227,10 @@
       }
     }catch{}finally{pollingCaption=false;}
   },1100);
-  selector.onchange=()=>selectChannel(selector.selectedIndex);
+  selector.onchange=()=>selectChannel([...channels,...recentVideos].find(ch=>ch.id===selector.value));
   toggle.onclick=()=>{
     const m=media[selector.selectedIndex];
+    if(!m?.stream)return;
     if(m.started){m.paused=true;release(m);}else{m.paused=false;m.retryAt=0;start(m);}
   };
   let cameraMedia;
@@ -171,6 +242,7 @@
   $('#monitor-close').onclick=()=>wall.close();
   wall.addEventListener('close', () => {
     clearCameraPlayer();
+    clearEmbed();
     for (const {video} of media) video.muted = true;
     $('#home-camera-image').removeAttribute('src');
   });
@@ -182,29 +254,30 @@
     channels.forEach((ch,i)=>{
       const m=media[i], thumb=document.querySelector('[data-channel-preview="'+ch.id+'"]');
       const selected=wall.open && !slot.hidden && selector.selectedIndex===i;
+      const rail=railPreviews.get(ch.id);
       const visible=thumb && !thumb.parentNode.hidden && !thumb.closest('button').hidden &&
         $('#hud-earth').offsetHeight && $('#hud-street-view').hidden;
       if(!m.stream){
-        if(thumb)thumb.parentNode.querySelector('.map-type').textContent='VIDEO MANBA';
-        if(selected)$('#broadcast-state').textContent='Siyosiy chiqishlar · rasmiy sahifa';
+        if(thumb)thumb.parentNode.querySelector('.map-type').textContent='Video manbasi';
         return;
       }
       if(!active || (!visible && !selected)){
         if(m.started)release(m);
+        if(thumb)thumb.hidden=true;
+        if(rail)rail.hidden=true;
         return;
       }
       start(m);
       const playing=m.video.readyState>=2 && !m.video.paused;
       const label=playing?'JONLI':m.paused?'PAUZA':m.retryAt>Date.now()?'ULANMADI':'ULANMOQDA';
-      const rail = railPreviews.get(ch.id);
       if(thumb){
         thumb.hidden=!playing;
         thumb.parentNode.querySelector('.map-type').textContent=label;
         if(playing)thumb.getContext('2d').drawImage(m.video,0,0,thumb.width,thumb.height);
       }
-      if (playing) {
-        rail.getContext('2d').drawImage(m.video, 0, 0, rail.width, rail.height);
-        rail.hidden = false;
+      if (rail) {
+        rail.hidden=!playing;
+        if(playing)rail.getContext('2d').drawImage(m.video,0,0,rail.width,rail.height);
       }
       if(selected){
         $('#broadcast-state').textContent=label+' · '+ch.place;
@@ -261,11 +334,12 @@
     slot.hidden=item.kind!=='broadcast';cameraMonitor.hidden=item.kind!=='camera';homeMonitor.hidden=true;
     $('#media-title').textContent=item.title;
     if (!wall.open) wall.showModal();
-    if(item.kind==='broadcast'){clearCameraPlayer();selectChannel(channels.findIndex(ch=>ch.id===item.id));}
-    else {camera.value=item.id;showCamera();}
+    if(item.kind==='broadcast'){clearCameraPlayer();selectChannel(item);}
+    else {clearEmbed();camera.value=item.id;showCamera();}
   });
   window.addEventListener('home-camera-preview', event => {
     slot.hidden = cameraMonitor.hidden = true;
+    clearEmbed();
     homeMonitor.hidden = false;
     $('#media-title').textContent = event.detail.name;
     $('#home-camera-image').alt = event.detail.name;
@@ -295,18 +369,30 @@
     shelf.scrollTop=scroll;
   }
   function paint(result){
+    const liveSelection=wall.open && !slot.hidden && selector.value;
+    const previousLive=channels.find(ch=>ch.id===liveSelection)?.video_id;
+    for(const [id,code] of Object.entries(result.live_videos||{})){
+      const index=channels.findIndex(ch=>ch.id===id);
+      if(index<0 || (channels[index].video_id||'')===code)continue;
+      const {poster, ...channel}=channels[index];
+      channels[index]=withPoster({...channel,video_id:code,embedded:false});
+    }
     for(const [id,field] of [['house','house_stream'],['assemblee','assemblee_stream']]){
       if(!Object.hasOwn(result,field))continue;
       const index=channels.findIndex(ch=>ch.id===id), m=media[index];
       if(m.stream!==result[field]){
         if(m.started)release(m);
         m.stream=result[field];m.retryAt=0;
-        if(wall.open && !slot.hidden && selector.selectedIndex===index)selectChannel(index);
+        if(liveSelection===id)selectChannel(channels[index]);
       }
     }
     const failed=new Set(result.unavailable||[]);
     const cached=items.filter(row=>failed.has(row.feed) || failed.has('Ommaviy manbalar'));
     items=[...(result.items||[]),...cached];
+    videoFeedsLoaded ||= Array.isArray(result.items) && !failed.has('Ommaviy manbalar');
+    publishWorldData();
+    const updated=channels.find(ch=>ch.id===liveSelection);
+    if(updated && updated.video_id!==previousLive)selectChannel(updated);
     renderCameras(items.filter(i=>i.kind==='camera'));
     const previous=camera.value;
     camera.replaceChildren(...items.filter(i=>i.kind==='camera').map(i=>new Option(i.title,i.id)));
@@ -321,14 +407,28 @@
       flights.append(btn);
     }
     if(!routes.length)flights.textContent='Hozircha reys ma’lumoti olinmadi.';
-    $('#feed-health').textContent='ADSB.lol · '+routes.length+' kuzatuv'+
-      (result.unavailable?.length?' · Ulanmadi: '+result.unavailable.join(', '):'');
-    window.dispatchEvent(new CustomEvent('world-data',{detail:[...channels,...items]}));
+    $('#feed-health').textContent='ADSB.lol · '+routes.length+' kuzatuv';
+    const health=$('#atlas-source-health');
+    health.textContent=result.unavailable?.length?'Vaqtincha ulanmagan manbalar: '+result.unavailable.join(', '):'';
+    health.hidden=!health.textContent;
+  }
+  let publishedVideos='';
+  function publishWorldData(force=true){
+    const now=Date.now();
+    recentVideos=items.filter(item=>item.recent && videoCode.test(item.video_id||'') &&
+      now-Date.parse(item.at)>=0 && now-Date.parse(item.at)<=72*3600000)
+      .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).map(withPoster);
+    const key=recentVideos.map(item=>item.id).join(',');
+    if(!force && key===publishedVideos)return;
+    publishedVideos=key;
+    renderStations();
+    window.dispatchEvent(new CustomEvent('world-data',{detail:[...channels,...recentVideos,...items.filter(item=>!item.recent)]}));
   }
   async function tick(){
     if(document.hidden || state.page!=='live' || document.body.classList.contains('floating')){
       return;
     }
+    publishWorldData(false);
     if(!window.pywebview?.api || busy || Date.now()<next)return;
     busy=true;
     try {paint(await rpc('hud-observations',{environment:'local'}));}
@@ -336,6 +436,6 @@
     finally {busy=false;next=Date.now()+90000;}
   }
   // The channel catalogue is available while the first observation request is pending.
-  setTimeout(()=>window.dispatchEvent(new CustomEvent('world-data',{detail:channels})),0);
+  setTimeout(publishWorldData,0);
   setInterval(tick,1000);
 })();

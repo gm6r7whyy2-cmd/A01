@@ -3,16 +3,34 @@
   const panel = dialog.querySelector('#setup-panel');
   const feedback = dialog.querySelector('#setup-feedback');
   const next = dialog.querySelector('#setup-next');
-  const steps = ['Kompyuter ruxsatlari', 'AI hisobingiz', 'OpenRouter', 'Jonli ovoz',
-    'Telegram bot', 'Telegram akkaunt', 'Instagram va Google', 'VPS server'];
-  let step = 0;
+  const back = dialog.querySelector('#setup-back');
+  const close = dialog.querySelector('#setup-close');
+  const title = dialog.querySelector('#setup-title');
+  const progress = dialog.querySelector('#setup-progress');
+  const sections = {
+    ai: ['AI hisobini ulang', 'Jarvisga yozish va topshiriq berish'],
+    connections: ['Ixtiyoriy ulanishlar'],
+    voice: ['Jonli ovoz', 'Jarvis bilan gaplashish'],
+    permissions: ['Kompyuter ruxsatlari', 'Mikrofon, ekran va boshqaruv'],
+    telegram: ['Telegram akkaunt', 'Xabarlar va qo‘ng‘iroqlar'],
+    bot: ['Telegram bot', 'Bot orqali topshiriq berish'],
+    accounts: ['Google va Instagram', 'Pochta, kalendar, jadvallar va profil'],
+    server: ['VPS server', 'Telegram botni serverda ishlatish'],
+  };
+  const providers = {'openai-codex':'ChatGPT obunasi', openrouter:'OpenRouter', anthropic:'Claude API'};
+  const permissions = [
+    ['microphone', 'Mikrofon', 'Jonli suhbatda ovozingizni eshitish'],
+    ['screen', 'Ekranni ko‘rish', 'Ekrandagi savollarga javob berish'],
+    ['control', 'Kursor va klaviatura', 'Ruxsat bergan amallaringizni bajarish'],
+  ];
+  let view = 'ai';
+  let mode = 'wizard';
+  let startServices = {};
   let status = null;
   let pending = false;
   let botLink = '';
   let provider = 'openai-codex';
   let voice = 'gemini';
-  let telegramOnly = false;
-  let botOnly = false;
   let repairTelegram = false;
 
   const link = (text,url) => '<button type="button" class="setup-link" data-url="' + esc(url) + '">' + text + '</button>';
@@ -22,68 +40,86 @@
     '" type="' + type + '" value="' + esc(value) + '" placeholder="' + esc(placeholder) + '" autocomplete="off"></label>';
   const read = name => panel.querySelector('[name="' + name + '"]')?.value.trim() || '';
   const clear = (...names) => names.forEach(name => {const input=panel.querySelector('[name="' + name + '"]');if(input)input.value='';});
+  const aiVerified = () => status.ai_verified && status.provider === provider;
+  const aiWaiting = () => status.auth.phase === 'waiting';
+  const permissionCheck = ([name,label,description]) =>
+    '<label class="setup-check"><input type="checkbox" data-permission="' + name + '" ' +
+    (status.permissions[name]?'checked':'') + ' aria-label="' + label + '"><span>' + label +
+    '<small>' + description + '</small></span></label>';
+  const tile = name => '<li><button type="button" class="setup-connection" data-setup-view="' + name +
+    '"><span><strong>' + (name==='ai' ? 'AI hisobi' : sections[name][0]) + '</strong><small>' + sections[name][1] +
+    '</small></span><span data-setup-state="' + name + '"></span></button></li>';
 
   function content() {
-    switch(step) {
-    case 0:
-      return '<p>Jarvis tinglashi, ekranni ko‘rishi yoki tugmalarni bosishi uchun kerakli ruxsatlarni belgilang.</p>' +
-        [['microphone','Mikrofon'],['screen','Ekranni ko‘rish'],['control','Kursor va klaviatura']].map(([name,label]) =>
-          '<label class="setup-check"><input type="checkbox" data-permission="' + name + '" ' +
-            (status.permissions[name]?'checked':'') + '>' + label + '</label>').join('') +
-        (status.platform==='win32' ? action('Windows mikrofon sozlamalari','microphone-settings') : '');
-    case 1:
-      return '<p>Jarvisga topshiriqlarni tushunadigan AI hisobini ulang.</p><label>Hisob<select name="provider">' +
-        [['openai-codex','ChatGPT obunasi'],['anthropic','Claude API']].map(([id,label]) =>
+    switch(view) {
+    case 'connections':
+      return '<p>' + (mode==='wizard'
+        ? 'Matnli suhbat tayyor. Istagan xizmatni hozir ulang yoki shu yerdan A01’ni oching.'
+        : 'Kerakli xizmatni tanlang.') + '</p><ul id="setup-connections">' +
+        (mode==='wizard' ? [] : ['ai']).concat(['voice','permissions','telegram','bot','accounts','server']).map(tile).join('') +
+        '</ul><div id="setup-start-services" hidden></div>';
+    case 'permissions':
+      return '<p>Jarvis ishlatishi kerak bo‘lgan imkoniyatlarni belgilang.</p>' +
+        permissions.map(permissionCheck).join('') +
+        (status.platform==='darwin'
+          ? '<p>Mac ruxsat so‘rasa, Privacy &amp; Security bo‘limida Microphone, Screen Recording yoki Accessibility’ni oching.</p>' +
+            action('Tizim sozlamalarini ochish','permission-settings')
+          : status.platform==='win32' ? action('Mikrofon sozlamalarini ochish','permission-settings') : '');
+    case 'ai': {
+      const defaults = {'openai-codex':'gpt-6.1-terra', anthropic:'claude-sonnet-4-6', openrouter:status.router_model};
+      return '<p>Jarvis bilan yozishish uchun foydalanadigan AI hisobingizni tanlang.</p><label>AI xizmati<select name="provider">' +
+        Object.entries(providers).map(([id,label]) =>
           '<option value="' + id + '" ' + (provider===id?'selected':'') + '>' + label + '</option>').join('') +
-        '</select></label>' +
-        (provider==='openai-codex' ? '<p>Rasmiy sahifada ChatGPT hisobingizga kirasiz. Qurilma kodi chiqsa, o‘sha sahifaga kiriting.</p>' :
-        '<p>Provayder hisobingizdan yaratilgan API kalitini kiriting.</p>' + field('API kaliti','key','','password') +
-        link('Claude Console','https://platform.claude.com/')) +
-        '<details><summary>Model sozlamasi</summary>' + field('Model','model','','text',
-          status.provider===provider ? status.ai_model : ({'openai-codex':'gpt-6.1-terra',anthropic:'claude-sonnet-4-6'})[provider]) + '</details>' +
-        action('Hisobni ulash','connect-ai') + ' ' + action('AI javobini sinash','ai-test') +
-        '<div id="setup-auth"></div>';
-    case 2:
-      return '<p>OpenRouter turli GPT, Claude, Gemini va boshqa modellarga bitta kalit orqali ulanish imkonini beradi.</p>' +
-        field('OpenRouter API kaliti','key','','password') + link('OpenRouter kalit yaratish sahifasi','https://openrouter.ai/keys') +
-        '<details><summary>Model sozlamasi</summary>' + field('Model','model','','text',status.router_model) + '</details>' +
-        action('Kalitni tekshirish','router') + ' ' + action('Topshiriqlarda OpenRouter’ni ishlatish','router-select');
-    case 3:
-      return '<p>Jonli suhbat uchun Gemini Live yoki OpenAI Realtime API kalitini ulang. Ikkalasi ham ekran bilan ishlash rejimlarini qo‘llaydi.</p>' +
-        '<label>Jonli ovoz<select name="voice" aria-label="Jonli ovoz provayderi"><option value="gemini"' + (voice==='gemini'?' selected':'') + '>Gemini Live</option>' +
+        '</select></label>' + (provider==='openai-codex'
+          ? '<p>ChatGPT’ga brauzer orqali kirasiz. Keyin shu oynada AI javobini tekshirasiz.</p>'
+          : field('API kaliti','key','','password') +
+            (provider==='openrouter' ? link('OpenRouter’da kalit yaratish','https://openrouter.ai/keys')
+              : link('Claude Console’da kalit yaratish','https://platform.claude.com/'))) +
+        action(provider==='openai-codex' ? 'ChatGPT’ga kirish' : 'Kalitni ulash va sinash','connect-ai') +
+        action('AI javobini sinash','ai-test','hidden') + '<div id="setup-auth" aria-live="polite"></div>' +
+        '<details><summary>Model sozlamasi</summary>' +
+        field('Model','model','','text',status.provider===provider ? status.ai_model : defaults[provider]) +
+        (provider==='openrouter' ? action('Faqat kalitni saqlash','router') : '') + '</details>';
+    }
+    case 'voice':
+      return '<p>Ovoz xizmatini tanlang, API kalitini kiriting va ulanishni sinang.</p>' +
+        '<label>Ovoz xizmati<select name="voice"><option value="gemini"' + (voice==='gemini'?' selected':'') + '>Gemini Live</option>' +
         '<option value="openai"' + (voice==='openai'?' selected':'') + '>OpenAI Realtime</option></select></label>' +
         field('Jonli ovoz API kaliti','key',voice==='openai' ? 'OpenAI Platform kaliti' : 'Google AI Studio kaliti · AQ. yoki AIza','password') +
         (voice==='openai' ? link('OpenAI API kaliti','https://platform.openai.com/api-keys') :
           link('Gemini API kaliti','https://aistudio.google.com/apikey')) +
         '<details><summary>Model sozlamasi</summary>' + field('Ovoz modeli','model','','text',
           voice==='openai' ? status.openai_model : status.gemini_model) + '</details>' +
-        action('Jonli ulanishni tekshirish','voice') + action('Ovozni keyin ulash','skip-optional');
-    case 4:
-      return '<p>BotFather’da bot yarating, tokenni kiriting va botni o‘zingizning Telegram hisobingizga bog‘lang.</p>' +
-        link('Telegram’da BotFather’ni ochish','https://t.me/BotFather') + field('Bot tokeni','key','','password') +
-        action('Bot tokenini tekshirish','bot') + (botOnly ? '' : action('Botni keyin ulash','skip-optional')) +
-        (botLink ? '<p>Telegram’da botni oching, <strong>Start</strong> tugmasini bosing va bu yerga qayting.</p>' +
-          link('Telegram’da botni ochish',botLink) + action('Bog‘lanishni tekshirish','bot-pair') : '') +
-        (botOnly && status.bot && !status.bot_vps && !botLink
+        action('Jonli ulanishni tekshirish','voice') +
+        permissionCheck(permissions[0]) + action('Barcha kompyuter ruxsatlari','show-permissions');
+    case 'bot':
+      return (botLink ? '<p>Telegram’da botni oching, <strong>Start</strong> tugmasini bosing va bu yerga qayting.</p>' +
+          link('Telegram’da botni ochish',botLink) + action('Bog‘lanishni tekshirish','bot-pair') + action('Boshqa token kiritish','bot-reset') :
+        '<p>BotFather’da /newbot buyrug‘i bilan bot yarating. BotFather bergan tokenni kiriting.</p>' +
+          link('Telegram’da BotFather’ni ochish','https://t.me/BotFather') + field('Bot tokeni','key','','password') +
+          action('Bot tokenini tekshirish','bot')) +
+        (mode!=='wizard' && status.bot && !status.bot_vps && !botLink
           ? action(status.bot_running ? 'Botni to‘xtatish' : 'Botni ishga tushirish', status.bot_running ? 'bot-stop' : 'bot-start') : '');
-    case 5: {
+    case 'telegram': {
       const phase = status.telegram_phase;
       if(status.telegram_connected) return '<p id="setup-telegram-state"></p>' +
-        (telegramOnly ? action('Telegram xizmatini ishga tushirish','telegram-service-start') : '');
-      if(phase==='owner') return action('Shu akkauntdan foydalanish','telegram-self') +
+        (mode!=='wizard' ? action('Telegram xizmatini ishga tushirish','telegram-service-start') : '');
+      if(phase==='owner') return '<p>Jarvisni qaysi Telegram akkauntidan boshqarishni tanlang.</p>' + action('Shu akkauntdan foydalanish','telegram-self') +
         field('Boshqa akkauntdan boshqarish uchun @username','username') + action('Boshqa egani ulash','telegram-owner');
-      if(phase==='code' || phase==='password') return (phase==='code' ? field('Telegram tasdiqlash kodi','code','','password') :
-        field('Telegram ikki bosqichli paroli','password','','password')) + action('Tasdiqlash','telegram-verify');
+      if(phase==='code' || phase==='password') return (phase==='code'
+        ? '<p>Telegram yuborgan tasdiqlash kodini kiriting.</p>' + field('Telegram tasdiqlash kodi','code','','password')
+        : '<p>Telegram’da yoqqan ikki bosqichli parolingizni kiriting.</p>' +
+          field('Telegram ikki bosqichli paroli','password','','password')) + action('Tasdiqlash','telegram-verify');
       if(repairTelegram) return '<p>Mavjud Telegram sessiyasi topildi. API ID va API Hash’ni kiritib, shu sessiyani tekshiring.</p>' +
         link('Telegram API development tools','https://my.telegram.org/apps') + field('Telegram API ID','api_id') +
         field('Telegram API Hash','api_hash','','password') + action('Sessiyani tiklash','telegram-repair') +
         action('Boshqa usulda ulash','telegram-full-setup');
-      return '<p>Shaxsiy Telegram akkauntingizni yoki yordamchi uchun ajratilgan akkauntni ulang.</p>' +
-        link('Telegram API development tools','https://my.telegram.org/apps') + field('Telegram API ID','api_id') +
+      return '<p>Telegram saytida API ID va API Hash oling. Keyin ulanadigan akkaunt telefon raqamini kiriting.</p>' +
+        link('Telegram’da API ma’lumotlarini olish','https://my.telegram.org/apps') + field('Telegram API ID','api_id') +
         field('Telegram API Hash','api_hash','','password') + field('Yordamchi akkauntining telefoni','phone','+998', 'tel') +
         action('Telegram kodini olish','telegram-code');
     }
-    case 6:
+    case 'accounts':
       return '<details><summary>Instagram</summary><p>Professional Creator yoki Business akkaunt uchun Meta tokeni. Jarvis profil va obunachilar sonini o‘qiy oladi.</p>' +
         link('Meta ilova sozlamalari','https://developers.facebook.com/apps/') + field('Instagram access token','key','','password') +
         action('Instagramni tekshirish','instagram') + '</details><details><summary>Gmail, Google Calendar va Sheets</summary>' +
@@ -94,7 +130,7 @@
         '<label class="setup-check"><input type="checkbox" value="sheets" name="google-service"> Google Sheets · hisobot yozish</label>' +
         action('Google hisobini ulash','google') + action('Gmailni tekshirish','google-gmail') +
         action('Kalendarni tekshirish','google-calendar') + '</details><pre id="setup-account-result" hidden></pre>';
-    case 7:
+    case 'server':
       return '<p>Ixtiyoriy. Linux VPS’da Docker va Docker Compose tayyor bo‘lsa, Telegram bot kompyuter o‘chiq bo‘lganda ham ishlaydi.</p>' +
         '<details><summary>VPS’ga o‘rnatish</summary><p>Bot sozlamalari va OpenRouter yoki Claude API kaliti VPS’ga uzatiladi. VPS panelidagi SSH fingerprint’ni solishtiring.</p>' +
         field('VPS IP manzili','host') + field('SSH foydalanuvchisi','user','ubuntu') +
@@ -103,26 +139,61 @@
         '<label class="setup-check"><input type="checkbox" name="fingerprint"> Fingerprint VPS panelidagi qiymatga mos</label>' +
         '<label class="setup-check"><input type="checkbox" name="vps_media"> Media tahlili uchun Gemini kalitini shu VPS’ga yuborish</label>' +
         action('Botni VPS’ga o‘rnatish','vps-deploy') + '</details>' +
-        (!status.bot || status.bot_vps ? '' : '<label class="setup-check"><input type="checkbox" name="start-bot" checked> Botni shu kompyuterda ishga tushirish</label>') +
-        (status.telegram_connected && !status.telegram_running ? '<label class="setup-check"><input type="checkbox" name="start-telegram" checked> Telegram akkaunt xizmatini shu kompyuterda ishga tushirish</label>' : '') +
         (status.bot_running ? action('Mahalliy botni to‘xtatish','bot-stop') : '');
     }
   }
 
-  function render() {
-    dialog.querySelector('#setup-progress').textContent = telegramOnly || botOnly ? '' : (step + 1) + ' / ' + steps.length;
-    dialog.querySelector('#setup-title').textContent = steps[step];
+  function render(focus = false) {
+    const overview = view === 'connections';
+    const wizard = mode === 'wizard';
+    title.textContent = overview && !wizard ? 'Ulanishlar' : view === 'ai' && !wizard ? 'AI hisobi' : sections[view][0];
+    close.textContent = wizard ? 'Keyinroq' : 'Yopish';
+    progress.hidden = !wizard;
+    [...progress.children].forEach((item, index) => {
+      if (index === (view === 'ai' ? 0 : 1)) item.setAttribute('aria-current','step');
+      else item.removeAttribute('aria-current');
+    });
+    back.hidden = mode === 'single' || (wizard ? view === 'ai' : overview);
+    back.textContent = wizard && overview ? 'AI hisobiga qaytish' : 'Ulanishlarga qaytish';
+    next.hidden = !wizard || (view !== 'ai' && !overview);
+    next.textContent = overview ? 'A01’ni ochish' : 'Davom etish';
+    dialog.querySelector('footer').hidden = back.hidden && next.hidden;
     panel.innerHTML = content();
-    dialog.querySelector('#setup-back').hidden = telegramOnly || botOnly;
-    dialog.querySelector('#setup-back').disabled = step === 0;
+    dialog.querySelector('#setup-scroll').scrollTop = 0;
     refreshLabels();
+    if(focus) title.focus();
+  }
+
+  function refreshConnections() {
+    const states = {
+      ai: status.ai_verified ? 'Tayyor' : '',
+      voice: status.voice_ready ? (status.permissions.microphone ? 'Ulangan' : 'Mikrofon kerak') : '',
+      permissions: permissions.some(([name]) => status.permissions[name]) ? 'Sozlangan' : '',
+      telegram: status.telegram_connected ? 'Ulangan' : '',
+      bot: status.bot ? 'Ulangan' : '',
+      accounts: status.instagram || status.google_services.length ? 'Ulangan' : '',
+      server: status.bot_vps ? 'Ishlayapti' : '',
+    };
+    panel.querySelectorAll('[data-setup-state]').forEach(label => {
+      const text = states[label.dataset.setupState] || 'Sozlash';
+      if (label.textContent !== text) label.textContent = text;
+    });
+    const services = panel.querySelector('#setup-start-services');
+    if (mode !== 'wizard') return;
+    const options = [];
+    if (status.bot && !status.bot_vps && !status.bot_running) options.push(['start_bot','Telegram botni shu kompyuterda ishga tushirish']);
+    if (status.telegram_connected && !status.telegram_running) options.push(['start_telegram','Telegram akkaunt xizmatini shu kompyuterda ishga tushirish']);
+    const markup = options.map(([name, label]) => '<label class="setup-check"><input type="checkbox" name="' +
+      name + '"' + (startServices[name] === false ? '' : ' checked') + '>' + label + '</label>').join('');
+    if (services.dataset.markup !== markup) { services.innerHTML = markup; services.dataset.markup = markup; }
+    services.hidden = !markup;
   }
 
   function refreshLabels() {
-    next.textContent = telegramOnly || botOnly ? 'Yopish' :
-      step === 7 ? 'Sozlashni yakunlash' : [2,5,6].includes(step) ? 'Davom etish' : 'Keyingi qadam';
-    next.disabled = pending || (!botOnly && !telegramOnly && ((step===1 && !status.ai_verified) || (step===3 && !status.voice_ready) ||
-      (step===4 && !status.bot) || (step===7 && status.deploy.phase==='working')));
+    next.disabled = pending || (view === 'ai' && (!aiVerified() || aiWaiting())) ||
+      (view === 'connections' && (!status.ai_verified || status.deploy.phase==='working'));
+    back.disabled = close.disabled = pending;
+    if (view === 'connections') refreshConnections();
     const telegramState = panel.querySelector('#setup-telegram-state');
     if (telegramState) {
       telegramState.textContent = status.telegram_ready ? 'Telegram xizmati ishlayapti.' : status.telegram_running ?
@@ -133,88 +204,116 @@
     const auth = panel.querySelector('#setup-auth');
     if(auth) {
       const login = status.auth;
-      const markup = (login.phase==='waiting' ? '<p>ChatGPT tasdig‘i kutilmoqda.</p>' : '') +
-        (login.code ? '<p>Qurilma kodi <strong>' + esc(login.code) + '</strong></p>' : '') +
-        (login.urls || []).map(url => link('Rasmiy ChatGPT sahifasini ochish',url)).join(' ') +
-        (login.phase==='waiting' ? action('Kirishni bekor qilish','ai-cancel') : '') +
-        (login.phase==='connected' && !status.ai_verified ? '<p>Hisob ulandi. AI javobini sinang.</p>' : '') +
-        (login.phase==='error' ? '<p>Kirish tugamadi. Hisob sozlamalarini tekshirib qayta urinib ko‘ring.</p>' : '');
+      const waiting = aiWaiting();
+      const url = login.urls?.at(-1);
+      const connected = status.ai_connected && status.provider === provider;
+      panel.querySelector('[name=provider]').disabled = waiting || pending;
+      const connect = panel.querySelector('[data-setup-action=connect-ai]');
+      const test = panel.querySelector('[data-setup-action=ai-test]');
+      connect.hidden = waiting;
+      connect.classList.toggle('primary', !connected);
+      test.hidden = waiting || !connected;
+      test.classList.toggle('primary', !aiVerified());
+      const markup = waiting ? (url ? '<p>ChatGPT sahifasini ochib kirishni yakunlang.</p>' :
+        '<p>ChatGPT sahifasi tayyorlanmoqda…</p>') +
+        (login.code ? '<p>Sahifa so‘rasa, shu kodni kiriting <strong>' + esc(login.code) + '</strong></p>' : '') +
+        (url ? action('ChatGPT sahifasini ochish','open-auth','data-url="' + esc(url) + '"') : '') +
+        action('Kirishni bekor qilish','ai-cancel') :
+        (provider==='openai-codex' && login.phase==='error' ? '<p>Kirish tugamadi. ChatGPT’ga kirishni qayta boshlang.</p>' :
+          connected && !aiVerified() ? '<p>Hisob ulandi. Davom etish uchun AI javobini sinang.</p>' : '');
       if(auth.dataset.markup !== markup) {auth.innerHTML=markup;auth.dataset.markup=markup;}
     }
     let note = '';
-    if(step===1 && status.ai_verified) note = 'AI javobi tekshirildi.';
-    if(step===2 && status.router) note = 'OpenRouter kaliti saqlangan.';
-    if(step===3 && status.voice_ready) note = 'Jonli ovoz ulangan.';
-    if(step===4 && status.bot) note = 'Bot ulangan · @' + status.bot;
-    if(step===6) note = status.google.message || (status.google.phase==='waiting' ? 'Google tasdig‘i kutilmoqda.' :
+    if(view==='ai') note = aiVerified() ? 'AI javobi tekshirildi.' : provider==='openrouter' && status.router ? 'Kalit saqlangan.' : '';
+    if(view==='voice' && status.voice_ready && status.voice_provider===voice) note = 'Jonli ovoz ulangan.';
+    if(view==='bot' && status.bot) note = 'Bot ulangan · @' + status.bot;
+    if(view==='accounts') note = status.google.message || (status.google.phase==='waiting' ? 'Google tasdig‘i kutilmoqda.' :
       [status.instagram?'Instagram ulangan':'', ...status.google_services].filter(Boolean).join(' · '));
-    if(step===7) note = status.deploy.message || (status.bot_vps ? 'Bot VPS’da · ' + status.bot_vps : '');
-    dialog.querySelector('#setup-saved').textContent = note;
+    if(view==='server' || view==='connections') note = status.deploy.message || (status.bot_vps && view==='server' ? 'Bot VPS’da · ' + status.bot_vps : '');
+    const saved = dialog.querySelector('#setup-saved');
+    if (saved.textContent !== note) saved.textContent = note;
   }
 
   async function refresh() {
     status = await rpc('setup-status');
-    document.querySelector('#first-setup').hidden = Boolean(status.desktop_completed);
+    const first = document.querySelector('#first-setup');
+    first.hidden = Boolean(status.desktop_completed);
+    first.textContent = status.ai_verified || aiWaiting() ? 'Sozlashni davom ettirish' : 'Sozlashni boshlash';
     if(dialog.open) refreshLabels();
   }
-  async function open(resume = false, calls = false, accounts = false, bot = false) {
-    if(dialog.open) return;
+  function message(text = '', error = false) {
+    feedback.textContent = text;
+    feedback.toggleAttribute('data-error', error);
+  }
+  function navigate(section) {
+    view = section;
+    repairTelegram = section==='telegram' && status.telegram_repair_available && !status.telegram_connected;
+    message();
+    render(true);
+  }
+  let opening = false;
+  async function open(surface, section) {
+    if(dialog.open || opening) return;
+    opening = true;
     try {
       await refresh();
-      telegramOnly = calls;
-      botOnly = bot;
-      repairTelegram = calls && status.telegram_repair_available && !status.telegram_connected;
-      step = bot ? 4 : accounts ? 1 : calls ? 5 : resume === true && status.ai_verified && !status.voice_ready ? 3 : 0;
-      provider = status.provider === 'anthropic' ? 'anthropic' : 'openai-codex';
+      mode = surface;
+      view = section || (mode==='wizard' && (!status.ai_verified || aiWaiting()) ? 'ai' : 'connections');
+      repairTelegram = view==='telegram' && status.telegram_repair_available && !status.telegram_connected;
+      provider = aiWaiting() ? 'openai-codex' : Object.hasOwn(providers,status.provider) ? status.provider : 'openai-codex';
       voice = status.voice_provider;
-      feedback.textContent = '';
+      startServices = {};
+      message();
       render();
       dialog.showModal();
+      title.focus();
     } catch(error) { toast(error.message,true); }
+    finally { opening = false; }
   }
-  async function busy(work, message='Tekshirilmoqda…') {
+  async function busy(work, working='Tekshirilmoqda…') {
     if(pending) return;
     pending = true;
-    feedback.textContent = message;
+    panel.setAttribute('aria-busy','true');
+    message(working);
     refreshLabels();
-    try { const result=await work(); feedback.textContent = result || ''; await refresh(); }
-    catch(error) { feedback.textContent = error.message; }
-    finally { pending=false; refreshLabels(); }
+    try { const result=await work(); message(result); await refresh(); }
+    catch(error) { message(error.message,true); }
+    finally { pending=false; panel.removeAttribute('aria-busy'); if(dialog.open) refreshLabels(); }
   }
   const call = (name,args={}) => rpc('setup-'+name,args);
   dialog.addEventListener('click', event => {
     if(pending) return;
     const target = event.target.closest('button');
     if(!target) return;
-    if(target.dataset.url) {call('open-link',{url:target.dataset.url}).catch(e=>feedback.textContent=e.message);return;}
-    if(target.id==='setup-close') {dialog.close();return;}
-    if(target.id==='setup-back' || target.id==='setup-next') {
-      if(telegramOnly || botOnly) {
-        dialog.close();
-        rpc('refresh',{environment:'local'}).then(poll).catch(e=>toast(e.message,true));
-        return;
+    if(target.dataset.url) {call('open-link',{url:target.dataset.url}).catch(e=>message(e.message,true));return;}
+    if(target.dataset.setupView) {navigate(target.dataset.setupView);return;}
+    if(target === close) {dialog.close();return;}
+    if(target === back) {navigate(view==='connections' ? 'ai' : 'connections');return;}
+    if(target === next) {
+      if(view==='ai') navigate('connections');
+      else if(view==='connections') {
+        const startBot = panel.querySelector('[name=start_bot]')?.checked || (status.bot_running && !status.bot_vps) || false;
+        const startTelegram = panel.querySelector('[name=start_telegram]')?.checked || false;
+        busy(async()=>{
+          await call('finish',{start_bot:startBot,start_telegram:startTelegram});
+          dialog.close();
+          toast('A01 tayyor. Jarvisga yozib ko‘ring.');
+        },'A01 tayyorlanmoqda…');
       }
-      if(target.id==='setup-back') step--;
-      else if(step===7) {
-        const startBot = panel.querySelector('[name=start-bot]')?.checked || false;
-        const startTelegram = panel.querySelector('[name=start-telegram]')?.checked || false;
-        busy(async()=>{await call('finish',{start_bot:startBot,start_telegram:startTelegram});dialog.close();});return;
-      } else if(step===5) {
-        busy(async()=>{await call('telegram-cancel');step++;render();});return;
-      } else step++;
-      feedback.textContent='';render();return;
+      return;
     }
     const operation = target.dataset.setupAction;
     if(!operation) return;
-    if(operation==='skip-optional' && [3,4].includes(step)){step++;feedback.textContent='';render();return;}
-    if(operation==='telegram-full-setup') {repairTelegram=false;feedback.textContent='';render();return;}
+    if(operation==='show-permissions') {navigate('permissions');return;}
+    if(operation==='telegram-full-setup') {repairTelegram=false;message();render(true);return;}
+    if(operation==='bot-reset') {botLink='';message();render(true);return;}
     busy(async()=>{
-      if(operation==='connect-ai' || operation==='router-select') {
-        const choice=operation==='router-select'?'openrouter':provider;
-        const data={provider:choice,model:read('model'),key:read('key')};clear('key');
-        if(!status.hermes_installed) {feedback.textContent='AI moduli yuklanmoqda. Bu bir necha daqiqa olishi mumkin.'; await call('ai-install');}
+      if(operation==='connect-ai') {
+        const data={provider,model:read('model'),key:read('key')};
+        if(!status.hermes_installed) {message('AI moduli yuklanmoqda. Bu bir necha daqiqa olishi mumkin.'); await call('ai-install');}
         await call('ai-connect',data);
-        return choice==='openai-codex'?'Rasmiy kirish sahifasi tayyorlanmoqda.':'AI javobi muvaffaqiyatli tekshirildi.';
+        clear('key');
+        return;
       }
       if(operation==='ai-test') return (await call('ai-test')).text;
       if(operation==='voice') {
@@ -223,16 +322,20 @@
         return 'Jonli ulanish tasdiqlandi.';
       }
       if(operation==='router') {
-        const data={model:read('model'),key:read('key')};clear('key');
-        await call(operation,data);return 'Ulanish tasdiqlandi.';
+        await call(operation,{model:read('model'),key:read('key')});
+        clear('key');
+        return;
       }
       if(operation==='bot') {
-        const key=read('key');clear('key');
-        const result=await call('bot',{key});botLink=result.link||'';render();return result.paired?'Bot ulangan.':'Telegram’da bog‘lashni yakunlang.';
+        const result=await call('bot',{key:read('key')});
+        botLink=result.link||'';
+        await refresh();
+        render(true);
+        return;
       }
       if(operation==='bot-pair') {
         const result=await call('bot-pair');
-        if(result.paired) {botLink='';await refresh();render();return 'Bot hisobingizga bog‘landi.';}
+        if(result.paired) {botLink='';await refresh();render(true);return;}
         return 'Hali Start bosilmagan. Telegram’ni ochib qayta tekshiring.';
       }
       if(operation==='bot-start' || operation==='bot-stop') {
@@ -250,7 +353,7 @@
         const data=Object.fromEntries(['api_id','api_hash','phone','code','password','username'].map(name=>[name,read(name)]));
         if(operation==='telegram-self') data.username='me';
         await call(operation==='telegram-self'?'telegram-owner':operation,data);clear('api_hash','code','password');
-        await refresh();render();return 'Telegram ma’lumoti tasdiqlandi.';
+        await refresh();render(true);return;
       }
       if(operation==='instagram' || operation==='google-gmail' || operation==='google-calendar') {
         const key=read('key');clear('key');
@@ -277,23 +380,40 @@
       } else {
         await call(operation);
       }
-    });
+    }, operation==='permission-settings' ? 'Tizim sozlamalari ochilmoqda…' : undefined);
   });
   panel.addEventListener('change', event=>{
-    if(event.target.name==='provider') {provider=event.target.value;render();return;}
-    if(event.target.name==='voice') {voice=event.target.value;render();return;}
+    if(event.target.name==='provider' || event.target.name==='voice') {
+      if(event.target.name==='provider') provider=event.target.value;
+      else voice=event.target.value;
+      message();
+      render();
+      panel.querySelector('[name=' + event.target.name + ']').focus();
+      return;
+    }
+    if(['start_bot','start_telegram'].includes(event.target.name)) {
+      startServices[event.target.name] = event.target.checked;
+      return;
+    }
     if(!event.target.dataset.permission) return;
     const checked=event.target.checked, name=event.target.dataset.permission;
+    if(pending) {event.target.checked=!!status.permissions[name];return;}
     event.target.disabled=true;
     busy(async()=>{await call(checked?'permission':'permission-off',{name});return checked?'Ruxsat tekshirildi.':'Ruxsat o‘chirildi.';})
       .finally(()=>{event.target.checked=!!status.permissions[name];event.target.disabled=false;});
   });
   dialog.addEventListener('cancel', event=>{if(pending)event.preventDefault();});
-  document.querySelector('#open-desktop-setup').addEventListener('click',open);
-  document.querySelector('#first-setup').addEventListener('click',()=>open(true));
-  addEventListener('setup-ai-account', () => open(false,false,true));
-  addEventListener('setup-telegram-account', () => open(false, true));
-  addEventListener('setup-telegram-bot', () => open(false, false, false, true));
+  dialog.addEventListener('close',()=>{
+    if(dialog.open) return;
+    panel.replaceChildren();
+    if(mode==='single') rpc('refresh',{environment:'local'}).then(poll).catch(e=>toast(e.message,true));
+  });
+  document.querySelector('#open-desktop-setup').addEventListener('click',()=>open('connections'));
+  document.querySelector('#first-setup').addEventListener('click',()=>open('wizard'));
+  addEventListener('setup-connections', () => open('connections'));
+  addEventListener('setup-ai-account', () => open('single','ai'));
+  addEventListener('setup-telegram-account', () => open('single','telegram'));
+  addEventListener('setup-telegram-bot', () => open('single','bot'));
   let started = false;
   async function start() {
     if(started) return;

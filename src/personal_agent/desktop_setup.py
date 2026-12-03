@@ -303,8 +303,11 @@ class DesktopSetup:
             permissions[data['name']] = False
             save_config({'desktop_permissions':permissions})
             return self.status()
-        if action == 'microphone-settings' and sys.platform == 'win32':
-            os.startfile('ms-settings:privacy-microphone')
+        if action in {'permission-settings', 'microphone-settings'}:
+            if sys.platform == 'win32':
+                os.startfile('ms-settings:privacy-microphone')
+            elif sys.platform == 'darwin':
+                await asyncio.to_thread(subprocess.run, ['/usr/bin/open', '-a', 'System Settings'], check=True)
             return {}
         if action == 'open-link':
             url = data['url']
