@@ -1,9 +1,55 @@
-.analyst-panel .portrait-field {
-  background: radial-gradient(ellipse at 50% 45%, #1a3154 0, #101d37 54%, #0b1428 100%);
-}
+.analyst-panel .portrait-field { background: #081425 url("studio-observatory.webp") center 48% / cover; }
 .analyst-panel .portrait-field::before {
-  background: radial-gradient(ellipse at 16% 38%, #32b9ec18, transparent 48%),
-              radial-gradient(ellipse at 88% 72%, #9d75f51b, transparent 54%);
+  z-index: 1;
+  background: linear-gradient(0deg, #080c15f0, transparent 27%),
+    linear-gradient(90deg, #080c1585, transparent 22% 78%, #080c1578);
+}
+.studio-robot {
+  position: absolute;
+  z-index: 0;
+  inset: 5% 5% -15%;
+  width: 90%;
+  height: 110%;
+  object-fit: contain;
+  object-position: center top;
+  filter: drop-shadow(0 6px 20px #040a1c);
+  transition: transform .38s ease-out;
+}
+.portrait-reactor {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 53% 49%, #214fb324, transparent 66%);
+  pointer-events: none;
+}
+.portrait-reactor::after {
+  content: "";
+  position: absolute;
+  width: min(64%, 340px);
+  aspect-ratio: 1;
+  inset: 50% auto auto 52%;
+  transform: translate(-50%, -50%) rotateX(21deg) rotateY(-20deg);
+  border: 1px solid #95e5ff46;
+  border-radius: 50%;
+  box-shadow: 0 0 24px #619fff35;
+  opacity: .35;
+}
+.hud-view:not(.floating) #assistant-stage:not([data-phase=live]) .portrait { visibility: hidden; }
+.hud-view:not(.floating) #assistant-stage[data-phase=live] .studio-robot,
+.floating .studio-robot { visibility: hidden; }
+.hud-view:not(.floating) #assistant-stage[data-phase=live] .portrait-field::before {
+  background: radial-gradient(ellipse at 52% 42%, #08152918, #071121d4 72%);
+}
+.hud-view:not(.floating) #assistant-stage[data-phase=live] .portrait-reactor::after {
+  opacity: .86;
+  animation: reactor-breathe 4.8s ease-in-out infinite alternate;
+}
+@media (hover: hover) {
+  .hud-view:not(.floating) #assistant-stage[data-phase=idle] .portrait-field:hover .studio-robot {
+    transform: translateY(-4px) scale(1.025);
+  }
+}
+@keyframes reactor-breathe {
+  to { transform: translate(-50%, -50%) rotateX(32deg) rotateY(32deg) scale(1.12); opacity: .4; }
 }
 .hud-view:not(.floating) .analyst-panel #jarvis-face,
 .floating .analyst-panel #jarvis-face {

@@ -80,7 +80,7 @@ Use the locally bundled Geist on desktop. Desktop page titles scale from 25 to 3
 
 ## Layout
 
-- **Desktop.** Agent places Jarvis and conversation side by side above integrations, cameras, skills and subagents. Dunyo places news above the atlas. Trend Radar compares source counts and opens the corresponding source group. The Xotira graph shows Hindsight's typed links beside the selected node details.
+- **Desktop.** Agent groups integrations, cameras, subagents, skills and plugins in a toolbar above the Jarvis and chat panels. The panels stack in a narrow window. Dunyo places news above the atlas. Trend Radar compares source counts and opens the corresponding source group. The Xotira graph shows Hindsight's typed links beside the selected node details.
 - **Android.** Use one scrolling column up to 640 px wide with an 18 px inset. Follow the portrait and connection state with three labeled destinations in order: Yangiliklar, Suhbat, Xotira. News opens first. Show pairing instructions when the phone needs a connection.
 - **Browser.** Keep navigation in a side rail on large screens. At 940 px and narrower it becomes an icon rail. At 700 px and narrower it moves above the workspace as a labeled three-column grid.
 
@@ -95,8 +95,8 @@ Desktop instruments and the news strip share rounded corners. Give Android’s p
 ## Components
 
 - **Daily news.** Place publication context beside the title. On Android, show the source and Tashkent-local publication time above each headline. Provide an explicit refresh action and text for an empty feed.
-- **Assistant portrait.** Use the blue geometric model with mesh lines along the brow and temples in the desktop analyst panel and floating view. The Android hero uses the bundled portrait. Keep microphone activity and conversation controls visible independently of the image.
-- **Navigation and actions.** Mark the current destination programmatically. Desktop primary actions use indigo, Android uses blue, and the browser uses cyan. Preserve visible keyboard focus and expose pending or disabled states during requests.
+- **Assistant portrait.** Use the observatory and ceramic robot on the desktop Agent page. During live conversation, the 3D face reflects speech and the waveform shows audio output. The floating view keeps the 3D face. Reduced motion keeps its pose static. The Android hero uses the bundled portrait.
+- **Navigation and actions.** Mark the current destination programmatically. Desktop primary actions use ice cyan, Android uses blue, and the browser uses cyan. Preserve visible keyboard focus and expose pending or disabled states during requests.
 - **Project chat and memory.** Place the project selector above the Android chat prompt. Memory search uses a labeled query field. Wrap long questions, file paths and answers inside their panels.
 - **Browser setup and planning.** Advance setup from confirmed account state. Pair calendar entries with the configured timezone and give inbox records a reason for selection. Respect reduced motion in the conversation canvas and control transitions.
 

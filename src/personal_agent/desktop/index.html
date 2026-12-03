@@ -21,7 +21,7 @@
     <aside class="sidebar">
       <a class="brand" href="#live" aria-label="A01 bosh sahifasi">
         <img class="brand-mark" src="brand-mark.png" alt="" width="38" height="38">
-        <span>A01<span class="brand-sub">Yordamchi</span></span>
+        <span>A01<span class="brand-sub">Shaxsiy yordamchi</span></span>
       </a>
       <nav id="navigation" aria-label="Asosiy menyu"></nav>
       <button id="ongoing-live" class="button danger" hidden>Suhbatni to‘xtatish</button>
@@ -48,6 +48,8 @@
             <section class="analyst-panel instrument" aria-label="AI tahlilchi">
               <header class="instrument-head"><span data-symbol="scan"></span><h2>Jarvis</h2></header>
               <div class="portrait-field">
+                <div class="portrait-reactor" aria-hidden="true"></div>
+                <img class="studio-robot" src="studio-robot.webp" alt="" decoding="async">
             <div class="portrait"><div class="dial" aria-hidden="true"></div>
               <canvas id="jarvis-face" role="img" aria-label="Yordamchining ovozga mos harakatlanuvchi yuzi"></canvas>
             </div>
@@ -65,9 +67,19 @@
             </section>
             </div>
             <section class="panel agent-conversation" aria-label="Jarvis bilan yozishma">
-              <header class="panel-head"><h2>Jarvis bilan chat</h2></header>
+              <header class="panel-head"><h2>Yozishma</h2></header>
           <form id="hud-chat-form" class="live-journal">
-            <div class="agent-chat-scroll"><p id="agent-chat-empty">Jarvisga xabar yozing.</p><ol id="agent-chat-history" aria-label="Yozishma tarixi" hidden></ol></div>
+            <div class="agent-chat-scroll">
+              <div id="agent-chat-empty">
+                <strong>Jarvisga nima topshirasiz?</strong>
+                <p>Savol yozing yoki namunadan boshlang.</p>
+                <div class="chat-prompts" aria-label="Xabar namunalari">
+                  <button type="button" class="button" data-prompt="Bugungi ishlarim uchun qisqa reja tuz.">Bugungi rejani tuzish</button>
+                  <button type="button" class="button" data-prompt="Xotiramdagi so‘nggi qaydlarni top va manbasini ko‘rsat.">Xotiradan qaydlarni topish</button>
+                </div>
+              </div>
+              <ol id="agent-chat-history" aria-label="Yozishma tarixi" hidden></ol>
+            </div>
             <label class="screenreader" for="hud-chat-text">Jarvisga yozish</label>
             <input id="hud-chat-text" maxlength="8000" required placeholder="Xabar yozing…">
             <button class="button" type="submit">Yuborish</button>
@@ -276,6 +288,7 @@
         </section>
         <section id="runtimes" class="runtimes" aria-label="Ishlash muhitlari"></section>
         <div id="environment-error" aria-live="polite"></div>
+        <div id="constellation-slot" hidden></div>
         <section id="page" aria-label="Boshqaruv mazmuni"><div class="loading-surface"><div></div><div></div><div></div></div></section>
         <footer class="page-footer"><span id="last-update">Haqiqiy holat olinmoqda…</span><span>Oynani yopish yordamchini to‘xtatmaydi.</span></footer>
       </div>

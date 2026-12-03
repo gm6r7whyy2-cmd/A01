@@ -5,6 +5,8 @@
   const vertices = jarvisMesh.vertices;
   const faces = jarvisMesh.triangles;
   const yaw = -.24, pitch = .015;
+  const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
+  const cosPitch = Math.cos(pitch), sinPitch = Math.sin(pitch);
   const topLip = [78,191,80,81,82,13,312,311,310,415,308];
   const bottomLip = [78,95,88,178,87,14,317,402,318,324,308];
   const lipRing = [...topLip, ...bottomLip.slice(1,-1).reverse()];
@@ -15,9 +17,9 @@
   let jaw = 0, spread = 0;
 
   function project([x,y,z]) {
-    const side = x * Math.cos(yaw) + z * Math.sin(yaw);
-    const depth = z * Math.cos(yaw) - x * Math.sin(yaw);
-    const vertical = y * Math.cos(pitch) - depth * Math.sin(pitch);
+    const side = x * cosYaw + z * sinYaw;
+    const depth = z * cosYaw - x * sinYaw;
+    const vertical = y * cosPitch - depth * sinPitch;
     const perspective = 64 / (64 - depth);
     return [centerX + side*scale*perspective, centerY - vertical*scale*perspective, depth];
   }
@@ -41,10 +43,11 @@
     return [x*(1 + stretch*(spread*.095 - jaw*.046)), y+shift, z + lip*stretch*jaw*.18];
   }
   function normal(a,b,c) {
-    const u=b.map((v,i)=>v-a[i]), v=c.map((val,i)=>val-a[i]);
-    const n=[u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
-    const length=Math.hypot(...n)||1;
-    return n.map(value=>value/length);
+    const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2];
+    const vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2];
+    const x=uy*vz-uz*vy, y=uz*vx-ux*vz, z=ux*vy-uy*vx;
+    const length=Math.hypot(x,y,z)||1;
+    return [x/length,y/length,z/length];
   }
   function faceColor(n) {
     const key = Math.max(0, -.53*n[0] + .57*n[1] + .63*n[2]);
@@ -81,7 +84,7 @@
     const sorted=faces.map(ids=>({ids, z:ids.reduce((s,i)=>s+view[i][2],0)})).sort((a,b)=>a.z-b.z);
     for (const {ids:[a,b,c]} of sorted) {
       const n=normal(posed[a],posed[b],posed[c]);
-      if (n[2]*Math.cos(yaw)-n[0]*Math.sin(yaw)<-.05) continue;
+      if (n[2]*cosYaw-n[0]*sinYaw<-.05) continue;
       path([view[a],view[b],view[c]]);
       ctx.fillStyle = faceColor(n);
       ctx.fill();
@@ -114,8 +117,13 @@
     const bounds=canvas.getBoundingClientRect();
     width=bounds.width;height=bounds.height;
     if(!width || !height) return;
-    const ratio=Math.min(2,window.devicePixelRatio || 1);
-    canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);
+    const ratio=Math.min(1.75,window.devicePixelRatio || 1);
+    const pixelWidth=Math.round(width*ratio), pixelHeight=Math.round(height*ratio);
+    if(canvas.width!==pixelWidth || canvas.height!==pixelHeight) {
+      canvas.width=pixelWidth;
+      canvas.height=pixelHeight;
+    }
+    ctx.setTransform(ratio,0,0,ratio,0,0);
     scale=Math.min(width/18,height/25);centerX=width*.515;centerY=height*.42;render();
   }
   new ResizeObserver(resize).observe(canvas);

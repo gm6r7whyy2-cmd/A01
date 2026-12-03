@@ -1,8 +1,20 @@
 (() => {
   const chat = document.querySelector('#hud-chat-form');
+  const composer = document.querySelector('#hud-chat-text');
+  const submit = chat.querySelector('button[type=submit]');
+  chat.querySelectorAll('[data-prompt]').forEach(button => {
+    button.addEventListener('click', () => {
+      if (composer.value.trim()) {
+        composer.focus();
+        return;
+      }
+      composer.value = button.dataset.prompt;
+      composer.focus();
+    });
+  });
   chat.addEventListener('submit', async event => {
     event.preventDefault();
-    const text = chat.querySelector('input').value.trim(), submit = chat.querySelector('button');
+    const text = composer.value.trim();
     if (!text || submit.disabled) return;
     const answer = chat.querySelector('[role=status]');
     submit.disabled = true;
@@ -28,7 +40,7 @@
       $('#agent-chat-empty').hidden = true;
       const scroll = history.parentElement;
       scroll.scrollTop = scroll.scrollHeight;
-      if (chat.querySelector('input').value.trim() === text) chat.querySelector('input').value = '';
+      if (composer.value.trim() === text) composer.value = '';
       answer.textContent = '';
     } catch (error) { answer.textContent = error.message; }
     finally { submit.disabled = false; }
@@ -48,7 +60,8 @@
   let active = false, busy = false, polling = false, lastEvents = '';
   let revision = 0;
   let shownMark = 0;
-  let streamActive = false, framePending = false, generation = 0;
+  let streamActive = false, framePending = false, generation = 0, mouthTimer = 0;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let lastVoice = -Infinity, restingLabel = labels.idle;
   const trace = document.querySelector('#voice-trace');
   const pen = trace.getContext('2d');
@@ -72,21 +85,34 @@
     if (status.textContent !== label) status.textContent = label;
   }
   drawTrace();
-  setInterval(async () => {
-    if (!streamActive || state.page !== 'agent' || document.hidden || framePending) return;
+  function scheduleMouth() {
+    if (mouthTimer || framePending || !streamActive || state.page !== 'agent' || document.hidden) return;
+    mouthTimer = setTimeout(readMouth, reducedMotion.matches ? 100 : 33);
+  }
+  async function readMouth() {
+    mouthTimer = 0;
+    if (!streamActive || state.page !== 'agent' || document.hidden) return;
     const epoch=generation;
     framePending=true;
     try {
       const [open, spread]=await rpc('live-mouth');
       if (epoch!==generation || !streamActive) return;
-      window.jarvisFace.setPose(open,spread);
+      if (!reducedMotion.matches) window.jarvisFace.setPose(open,spread);
       if (open > 0) lastVoice = performance.now();
       updateStatus();
       levels.copyWithin(0,1);levels[levels.length-1]=open;drawTrace();
     } catch { resetFace(); }
-    finally { framePending=false; }
-  }, 33);
-  document.addEventListener('visibilitychange',resetFace);
+    finally { framePending=false; scheduleMouth(); }
+  }
+  function refreshMouth() {
+    clearTimeout(mouthTimer);
+    mouthTimer = 0;
+    resetFace();
+    scheduleMouth();
+  }
+  document.addEventListener('visibilitychange', refreshMouth);
+  window.addEventListener('hashchange', refreshMouth);
+  reducedMotion.addEventListener('change', refreshMouth);
   const mark = document.querySelector('#live-mark');
   async function displayMark(id) {
     if (id === shownMark) return;
@@ -147,6 +173,7 @@
   function paint(result) {
     if (streamActive && result.phase !== 'live') resetFace();
     streamActive=result.phase==='live';
+    scheduleMouth();
     active = ['connecting','live','stopping'].includes(result.phase);
     displayMark(result.mark_id || 0);
     restingLabel = (labels[result.phase] || labels.idle) + (active ? (result.environment === 'server' ? ' · VPS' : ' · Shu kompyuter') : '');

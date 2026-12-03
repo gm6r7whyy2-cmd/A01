@@ -546,7 +546,7 @@ def main():
     ui = Path(__file__).parent / 'desktop/index.html'
     icon = ui.with_name('app.ico')
     window = webview.create_window('A01', url=str(ui), js_api=api,
-        width=1440, height=940, min_size=(245, 215), background_color='#080F20', text_select=True)
+        width=1440, height=940, min_size=(245, 215), background_color='#080C15', text_select=True)
     api._window = window
     window.events.shown += lambda: attach_window_identity(window, icon)
     alive = threading.Event()

@@ -39,6 +39,7 @@ if __name__ == 'package_probe':
             window.evaluate_js("document.querySelector('#setup-close').click(); true")
             window.evaluate_js("document.querySelector('a[href=\\\"#agent\\\"]').click(); true")
             assert window.evaluate_js("Boolean(window.jarvisFace && document.querySelector('#jarvis-face').width > 0)")
+            assert window.evaluate_js("document.querySelector('.studio-robot').naturalWidth > 0")
             window.evaluate_js("document.querySelector('#live-toggle').click(); true")
             for attempt in range(100):
                 if window.evaluate_js("document.querySelector('#live-error').textContent.includes('Gemini')"):

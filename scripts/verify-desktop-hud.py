@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import numpy as np
 from PIL import Image
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from personal_agent.desktop_live import Audio
 
@@ -134,13 +134,15 @@ def check(browser, name):
         return {'ok': True, 'result': {'phase': phase, 'events': [], 'muted': False,
                 'environment': 'local', 'mode': 'voice', 'speaking': voiced}}
 
-    page = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce')
+    page = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='no-preference')
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
     page.expose_function('invokeTest', invoke)
     page.add_init_script('window.pywebview={api:{invoke:(a,b)=>window.invokeTest(a,b)}}')
     page.goto(UI)
-    page.locator('#jarvis-face').wait_for()
+    page.locator('.studio-robot').wait_for()
+    assert page.locator('.studio-robot').evaluate('(image) => image.complete && image.naturalWidth > 0')
+    assert not page.locator('#jarvis-face').is_visible()
     page.wait_for_function("document.querySelector('#jarvis-face').getBoundingClientRect().width > 150")
     assert page.evaluate("""() => {
       const now = Date.parse('2026-12-01T19:00:05Z');
@@ -163,20 +165,33 @@ def check(browser, name):
     image = "() => document.querySelector('#jarvis-face').toDataURL()"
     idle = page.evaluate(image)
     assert len(base64.b64decode(idle.split(',')[1])) > 5000
-    face = page.locator('.portrait').bounding_box()
     stage = page.locator('#assistant-stage').bounding_box()
     chat = page.locator('.agent-conversation').bounding_box()
-    assert abs(face['x'] + face['width']/2 - stage['x'] - stage['width']/2) < 4
     assert chat['x'] > stage['x'] and chat['width'] < stage['width']
     assert not page.locator('#face-size, #face-center, #live-modes').count()
+    page.get_by_role('button', name='Bugungi rejani tuzish').click()
+    assert 'Bugungi ishlarim' in page.locator('#hud-chat-text').input_value()
+    assert page.locator('#hud-chat-text').evaluate('(input) => input === document.activeElement')
+    assert not page.locator('#agent-chat-history li').count()
+    page.locator('#hud-chat-text').fill('')
+    page.locator('#hud-chat-text').blur()
     page.screenshot(path=OUTPUT/f'agent-{name}.png')
+    page.set_viewport_size({'width': 720, 'height': 720})
+    assert page.evaluate("document.querySelector('.content-scroll').scrollWidth <= document.querySelector('.content-scroll').clientWidth")
+    page.screenshot(path=OUTPUT/f'agent-{name}-720.png')
+    page.set_viewport_size({'width': 520, 'height': 690})
+    page.locator('#content-scroll').evaluate('(element) => { element.scrollTop = 0; }')
+    assert page.locator('.agent-conversation').bounding_box()['y'] > page.locator('#assistant-stage').bounding_box()['y']
+    assert page.evaluate("document.querySelector('.content-scroll').scrollWidth <= document.querySelector('.content-scroll').clientWidth")
+    page.screenshot(path=OUTPUT/f'agent-{name}-520.png')
+    page.set_viewport_size({'width': 1440, 'height': 900})
     page.locator('#navigation [href="#live"]').click()
     page.locator('#hud-region').click()
     page.wait_for_function("document.querySelector('#atlas-zoom').textContent==='1200%'")
     page.locator('#hud-world').click()
     page.wait_for_function("document.querySelector('#atlas-zoom').textContent==='100%'")
     page.locator('#camera-shelf [data-camera=gate]').wait_for()
-    assert page.locator('#hud-markers [data-kind=camera]').count() == 2
+    expect(page.locator('#hud-markers [data-kind=camera]')).to_have_count(2)
     page.locator('#hud-markers [data-kind=camera] .map-card:not([hidden])').first.click()
     page.wait_for_function("document.querySelector('#camera-image').naturalWidth > 0")
     assert page.locator('#media-dialog').bounding_box()['width'] > 700
@@ -203,6 +218,8 @@ def check(browser, name):
     page.locator('#navigation [href="#agent"]').click()
     page.locator('#live-toggle').click()
     page.get_by_role('button', name='Gapni bo‘lish').wait_for()
+    assert not page.locator('.studio-robot').is_visible()
+    assert page.locator('#jarvis-face').is_visible()
     page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
     idle = page.evaluate(image)
     page.wait_for_timeout(180)
@@ -214,6 +231,12 @@ def check(browser, name):
     page.wait_for_function("rest => document.querySelector('#jarvis-face').toDataURL() === rest", arg=idle)
     assert interruptions == [True]
     page.wait_for_function("document.querySelector('#live-status').textContent.includes('tinglayapti')")
+    page.emulate_media(reduced_motion='reduce')
+    voiced = True
+    page.wait_for_function("document.querySelector('#live-status').textContent.includes('gapiryapti')")
+    assert page.evaluate(image) == idle, 'Reduced motion animated the portrait'
+    voiced = False
+    page.emulate_media(reduced_motion='no-preference')
     page.locator('#live-toggle').click()
     page.locator('#agent-connections').click()
     page.get_by_role('checkbox', name='Quloqchin ishlatyapman').check()
