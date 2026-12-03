@@ -27,7 +27,7 @@ def export(destination):
     env=dict(os.environ,GIT_AUTHOR_NAME='Komiljon Xamidjonov',GIT_AUTHOR_EMAIL='xamidjonovk@users.noreply.github.com',
              GIT_COMMITTER_NAME='Komiljon Xamidjonov',GIT_COMMITTER_EMAIL='xamidjonovk@users.noreply.github.com')
     subprocess.run(['git','-C',str(destination),'-c','commit.gpgsign=false','-c','core.hooksPath=/dev/null',
-                    'commit','-m','Prepare AgentOS for distribution'],check=True,env=env,capture_output=True)
+                    'commit','-m','Prepare A01 for distribution'],check=True,env=env,capture_output=True)
     return {'repository':str(destination),'files':audit['files_checked'],'old_history_included':False,'published':False}
 
 if __name__=='__main__':

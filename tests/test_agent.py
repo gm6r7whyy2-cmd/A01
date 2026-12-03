@@ -7,9 +7,9 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from contextlib import asynccontextmanager
 
-from hermes_personal_agent.agent_store import Store, now, parse_at
-from hermes_personal_agent.telegram_agent import TelegramAgent
-from hermes_personal_agent.voice_notes import speech_chunks
+from personal_agent.agent_store import Store, now, parse_at
+from personal_agent.telegram_agent import TelegramAgent
+from personal_agent.voice_notes import speech_chunks
 
 
 class StoreTests(unittest.TestCase):
@@ -74,7 +74,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
                                id=message_id, raw_text=message.raw_text, message=message)
 
     async def test_single_account_commands_ignore_echoes_contacts_and_forwards(self):
-        with patch("hermes_personal_agent.telegram_agent.run_task", new_callable=AsyncMock,
+        with patch("personal_agent.telegram_agent.run_task", new_callable=AsyncMock,
                    return_value={"text":"Javob"}) as task:
             event = self.event()
             event.raw_text = "/yordamchi Hisobot tuz"
@@ -142,7 +142,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         self.agent.send_voice = AsyncMock(side_effect=speech_error)
         message = SimpleNamespace(raw_text="", voice=True, audio=False, media=True, chat_id=111, id=25)
         worker = asyncio.create_task(self.agent.owner_worker())
-        with patch("hermes_personal_agent.telegram_agent.run_task", new_callable=AsyncMock,
+        with patch("personal_agent.telegram_agent.run_task", new_callable=AsyncMock,
                    return_value={"ok": True, "text": "Va alaykum assalom."}) as task:
             await self.agent.queue.put(message)
             await asyncio.wait_for(self.agent.queue.join(), 2)

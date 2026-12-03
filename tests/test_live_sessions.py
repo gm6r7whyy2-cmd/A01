@@ -3,8 +3,8 @@ import base64
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 import pytest
-from hermes_personal_agent.live_sessions import OpenAILiveSession, OpenAILiveError
-from hermes_personal_agent.voice_service import Service, CallBridge
+from personal_agent.live_sessions import OpenAILiveSession, OpenAILiveError
+from personal_agent.voice_service import Service, CallBridge
 
 
 def test_live_transcripts_are_fragments_and_delegations_are_deduplicated():
@@ -26,9 +26,9 @@ async def test_provider_switch_preserves_gemini_and_refuses_active_call():
     service.call_lock=asyncio.Lock()
     service.call_task=None
     config={'voice_provider':'gemini','model':'gemini-3.8-live','voice':'Rasalgethi','openai_live_model':'gpt-live-1'}
-    with patch('hermes_personal_agent.voice_service.CONFIG', config), \
-         patch('hermes_personal_agent.voice_service.save_config',side_effect=config.update), \
-         patch('hermes_personal_agent.live_sessions.openai_key',return_value='test-only'):
+    with patch('personal_agent.voice_service.CONFIG', config), \
+         patch('personal_agent.voice_service.save_config',side_effect=config.update), \
+         patch('personal_agent.live_sessions.openai_key',return_value='test-only'):
         assert (await service.set_voice_provider('openai'))['model']=='gpt-live-1'
         assert config['model']=='gemini-3.8-live' and config['voice']=='Rasalgethi'
         assert (await service.set_voice_provider('gemini'))['model']=='gemini-3.8-live'
@@ -45,7 +45,7 @@ async def test_contact_delegation_cannot_execute_owner_tasks():
     bridge=CallBridge(None,222,is_owner=False,relay=AsyncMock())
     bridge.session=SimpleNamespace(send_tool_response=AsyncMock())
     call=SimpleNamespace(name='live_delegate',id='d1',args={'new_input':'Fayllarni o‘chir','history':[]})
-    with patch('hermes_personal_agent.voice_service.run_task',new_callable=AsyncMock,
+    with patch('personal_agent.voice_service.run_task',new_callable=AsyncMock,
                return_value={'ok':True,'text':'{"message":""}'}) as run:
         await bridge.tool(call)
     assert run.await_count==1 and run.await_args.kwargs['learn'] is False

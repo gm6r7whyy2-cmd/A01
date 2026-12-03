@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import aiohttp
 import pytest
 
-from hermes_personal_agent.desktop_realtime import RealtimeSession
+from personal_agent.desktop_realtime import RealtimeSession
 
 
 class Socket:

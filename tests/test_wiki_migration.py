@@ -4,8 +4,8 @@ from contextlib import closing
 
 import pytest
 
-from hermes_personal_agent.knowledge import LegacyKnowledge as Knowledge
-from hermes_personal_agent.wiki_migration import export_wiki
+from personal_agent.knowledge import LegacyKnowledge as Knowledge
+from personal_agent.wiki_migration import export_wiki
 
 
 def test_export_preserves_sources_facts_and_originals_without_mutating_database(tmp_path):

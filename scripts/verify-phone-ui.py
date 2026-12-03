@@ -11,7 +11,7 @@ from playwright.async_api import async_playwright
 
 
 async def verify(engine, name, viewport):
-    from hermes_personal_agent.mobile_link import app_for
+    from personal_agent.mobile_link import app_for
 
     ticket = 'synthetic-test-ticket'
     runner = web.AppRunner(app_for('synthetic-test-session', {ticket: time.monotonic() + 60}))
@@ -49,7 +49,7 @@ async def verify(engine, name, viewport):
         assert await page.locator('body').evaluate('(body) => body.scrollWidth <= innerWidth')
         await page.wait_for_function('navigator.serviceWorker.controller !== null')
         keys = await page.evaluate("""async () => {
-          const cache = await caches.open('agentos-phone-v1');
+          const cache = await caches.open('a01-phone-v1');
           return (await cache.keys()).map(entry => new URL(entry.url).pathname);
         }""")
         assert '/pair' in keys and not any(key.startswith('/phone/') for key in keys)
@@ -58,7 +58,7 @@ async def verify(engine, name, viewport):
             await page.screenshot(path=Path(out), full_page=True)
         await context.set_offline(True)
         await page.reload()
-        await page.get_by_role('heading', name='AgentOS').wait_for()
+        await page.get_by_role('heading', name='A01').wait_for()
         await page.get_by_text('Kompyuterga ulanib bo‘lmadi', exact=False).wait_for()
         print(name + ': pairing, install UI, layout, reply, offline shell and private cache boundary OK')
     finally:
@@ -70,8 +70,8 @@ async def verify(engine, name, viewport):
 async def main():
     with tempfile.TemporaryDirectory() as directory:
         os.environ['HPA_HOME'] = directory
-        with patch('hermes_personal_agent.projects.all_projects', return_value=[]), patch(
-            'hermes_personal_agent.hermes_tasks.run_task',
+        with patch('personal_agent.projects.all_projects', return_value=[]), patch(
+            'personal_agent.hermes_tasks.run_task',
             new=AsyncMock(return_value={'ok': True, 'text': 'Bugungi uchta muhim ishni yozib oling.'}),
         ):
             async with async_playwright() as playwright:

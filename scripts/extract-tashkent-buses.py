@@ -9,7 +9,7 @@ parser.add_argument('extract', type=Path)
 parser.add_argument('date', help='Date of the Geofabrik extract')
 args = parser.parse_args()
 source = args.extract
-target = Path(__file__).resolve().parents[1] / 'src/hermes_personal_agent/desktop/tashkent-buses.js'
+target = Path(__file__).resolve().parents[1] / 'src/personal_agent/desktop/tashkent-buses.js'
 
 class Relations(osmium.SimpleHandler):
     def __init__(self):

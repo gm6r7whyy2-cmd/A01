@@ -59,7 +59,7 @@ def build():
         shutil.copytree(ROOT / "android/assets", assets)
         for image_asset in ("agent-portrait-data.js", "avatar.js"):
             shutil.copy2(
-                ROOT / "src/hermes_personal_agent/desktop" / image_asset, assets
+                ROOT / "src/personal_agent/desktop" / image_asset, assets
             )
         apk = tmp / "unsigned.apk"
         resources = tmp / "resources.zip"
@@ -143,14 +143,14 @@ def build():
                     "-validity",
                     "10000",
                     "-dname",
-                    "CN=AgentOS Test",
+                    "CN=A01 Test",
                     "-storepass",
                     "android",
                     "-keypass",
                     "android",
                 )
         signer = [j("java"), "-jar", tools / "lib/apksigner.jar"]
-        output = tmp / "AgentOS-Android.apk"
+        output = tmp / "A01-Android.apk"
         run(
             *signer,
             "sign",

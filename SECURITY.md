@@ -34,7 +34,7 @@ Avval provayderda kalitni bekor qilib, yangisini oling. Telegram sessiyasi chiqs
 
 ## Telefon ulanishi
 
-Telefon uchun faqat alohida pairing xizmati HTTPS orqali ochiladi. QR chiptasi besh daqiqada eskiradi va bir marta ishlatiladi. Uni ulashish AgentOS’ga kirish imkonini beradi. Eski telefonlardan kirishni bekor qilish uchun ish stolidagi **Telefonlarni uzish** tugmasidan foydalaning. PWA faqat statik fayllarni keshlaydi. Vaqtinchalik HTTPS relay’i uzatilayotgan trafikni boshqaradi. O‘zingiz boshqaradigan HTTPS manzili uchun [o‘rnatish qo‘llanmasi](docs/install.md#telefon-va-https) bor.
+Telefon uchun faqat alohida pairing xizmati HTTPS orqali ochiladi. QR chiptasi besh daqiqada eskiradi va bir marta ishlatiladi. Uni ulashish A01’ga kirish imkonini beradi. Eski telefonlardan kirishni bekor qilish uchun ish stolidagi **Telefonlarni uzish** tugmasidan foydalaning. PWA faqat statik fayllarni keshlaydi. Vaqtinchalik HTTPS relay’i uzatilayotgan trafikni boshqaradi. O‘zingiz boshqaradigan HTTPS manzili uchun [o‘rnatish qo‘llanmasi](docs/install.md#telefon-va-https) bor.
 
 ## Dars nusxasi
 

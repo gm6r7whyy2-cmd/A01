@@ -47,7 +47,7 @@ if __name__ == 'package_probe':
             else:
                 raise RuntimeError('Missing key was not shown during live startup')
             import ctypes
-            from hermes_personal_agent.windows_identity import APP_ID
+            from personal_agent.windows_identity import APP_ID
             process_app_id = ctypes.c_wchar_p()
             assert ctypes.windll.shell32.GetCurrentProcessExplicitAppUserModelID(ctypes.byref(process_app_id)) == 0
             try:
@@ -140,9 +140,9 @@ def main():
                     raise RuntimeError('Installer probe requires a user profile without an existing Yordamchi installation.')
             except FileNotFoundError:
                 pass
-            install = root/'Yordamchi'
+            install = root/'A01'
             try:
-                subprocess.run(f'"{ROOT / "dist/AgentOS-Setup.exe"}" /S /D={install}',check=True,timeout=60)
+                subprocess.run(f'"{ROOT / "dist/A01-Setup.exe"}" /S /D={install}',check=True,timeout=60)
                 with winreg.OpenKey(winreg.HKEY_CURRENT_USER, registry_path) as key:
                     assert str(install) in winreg.QueryValueEx(key, 'UninstallString')[0]
                 probe(root)
@@ -151,14 +151,14 @@ def main():
                 if uninstaller.exists():
                     subprocess.run(f'"{uninstaller}" /S _?={install}',check=True,timeout=60)
             return
-        with zipfile.ZipFile(ROOT/'dist/AgentOS-Windows.zip') as archive:
+        with zipfile.ZipFile(ROOT/'dist/A01-Windows.zip') as archive:
             archive.extractall(root)
         probe(root)
 
 
 def probe(root):
-    (root/'Yordamchi/src/package_probe.py').write_text(PROBE, encoding='utf-8')
-    native = root/'Yordamchi/src/hermes_personal_agent/desktop_app.py'
+    (root/'A01/src/package_probe.py').write_text(PROBE, encoding='utf-8')
+    native = root/'A01/src/personal_agent/desktop_app.py'
     source = native.read_text(encoding='utf-8')
     native.write_text(source.replace('    lock = FileLock(str(APP_HOME', '    import package_probe\n    lock = FileLock(str(APP_HOME'), encoding='utf-8')
     instance = root/'instance'
@@ -167,7 +167,7 @@ def probe(root):
     env = dict(os.environ, HPA_HOME=str(instance), HERMES_HOME=str(instance/'hermes'), GEMINI_API_KEY='',
                LOCALAPPDATA=str(root/'local'), WEBVIEW2_USER_DATA_FOLDER=str(root/'edge'),
                UV_CACHE_DIR=subprocess.check_output(['uv','cache','dir'],text=True).strip())
-    subprocess.run([str(root/'Yordamchi/Yordamchi.exe')],env=env,check=True,timeout=100)
+    subprocess.run([str(root/'A01/A01.exe')],env=env,check=True,timeout=100)
     result_path = instance/'result.json'
     for _ in range(450):
         if result_path.exists():

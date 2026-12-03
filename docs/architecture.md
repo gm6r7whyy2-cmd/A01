@@ -25,7 +25,7 @@ sequenceDiagram
 
 | Fayl | Mas’uliyat |
 |---|---|
-| `cli.py` | `hpa` buyruqlari va `web` kirish nuqtasi |
+| `cli.py` | `a01` buyruqlari va `web` kirish nuqtasi |
 | `web_app.py` | Mahalliy autentifikatsiyalangan HTTP API, upload va suhbat |
 | `web/` | O‘zbekcha responsiv interfeys, 3D matematik tasvir, Web Speech |
 | `personalization.py` | Profil maydonlarini tekshirish va barcha javoblarga kontekst berish |
@@ -55,7 +55,7 @@ Hozirgi LLM-Wiki JSON manifest va fayllarni o‘qiydi; SQL/vector server yo‘q.
 
 ## 0.5.0 — birlashtirilgan o‘rnatish
 
-`install.cmd` → `scripts/install.ps1` Python va calls/FFmpeg kutubxonalarini, keyin shaxsiy Hermes runtime’ni tayyorlaydi. `hpa web --setup` brauzerda o‘zbekcha ustani ochadi. Yangi instance Hermes dasturi/dependency va auth profilini bir `HERMES_HOME` ichida saqlaydi; bu launcher uchun zarur.
+`install.cmd` → `scripts/install.ps1` Python va calls/FFmpeg kutubxonalarini, keyin shaxsiy Hermes runtime’ni tayyorlaydi. `a01 web --setup` brauzerda o‘zbekcha ustani ochadi. Yangi instance Hermes dasturi/dependency va auth profilini bir `HERMES_HOME` ichida saqlaydi; bu launcher uchun zarur.
 
 `setup_wizard.py` CLI OAuth jarayonidan faqat rasmiy havola/kodni ajratadi, xom credential yoki provider logini qaytarmaydi. Telegram login sessiyasi vaqtinchalik runtime lock bilan himoyalangan; kod/2FA/owner qadamlari keyin uziladi. AI modelining haqiqiy javobi tekshirilmaguncha yakunlash ochilmaydi.
 

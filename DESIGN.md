@@ -1,5 +1,5 @@
 ---
-name: AgentOS
+name: A01
 description: Uzbek personal assistant with Agent and Dunyo workspaces and a mobile companion.
 colors:
   canvas: "#080e20"
@@ -64,11 +64,11 @@ components:
     padding: "{spacing.control}"
 ---
 
-# AgentOS
+# A01
 
 ## Overview
 
-AgentOS opens its desktop workspace on Agent, with Jarvis conversation, device connections and agent configuration. Dunyo opens on the blue-toned world atlas with today's news, public cameras and live TV. Android and iPhone can pair with the desktop browser companion using a QR code.
+A01 opens its desktop workspace on Agent, with Jarvis conversation, device connections and agent configuration. Dunyo opens on the blue-toned world atlas with today's news, public cameras and live TV. Android and iPhone can pair with the desktop browser companion using a QR code.
 
 ## Colors
 
@@ -99,3 +99,7 @@ Desktop instruments and the news strip share rounded corners. Give Android’s p
 - **Navigation and actions.** Mark the current destination programmatically. Desktop primary actions use indigo, Android uses blue, and the browser uses cyan. Preserve visible keyboard focus and expose pending or disabled states during requests.
 - **Project chat and memory.** Place the project selector above the Android chat prompt. Memory search uses a labeled query field. Wrap long questions, file paths and answers inside their panels.
 - **Browser setup and planning.** Advance setup from confirmed account state. Pair calendar entries with the configured timezone and give inbox records a reason for selection. Respect reduced motion in the conversation canvas and control transitions.
+
+
+## A01 ochiq sayti
+Marketing sahifasi ko‘mir rang, fil suyagi oqi va ohak-yashil aksentdan foydalanadi. ImageGen’da ishlangan optik halqa va A belgisi vizual markaz. Geist mahalliy yuklanadi. Katta ekranda halqa sichqoncha harakatiga yengil javob beradi. Telefon va harakati cheklangan rejimda kompozitsiya statik. Mahsulot namunalari klaviatura bilan almashtiriladi. Telefon bo‘limidagi rasm sun’iy ma’lumot bilan ishlayotgan PWA’dan olingan haqiqiy ekran.

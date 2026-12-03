@@ -10,7 +10,7 @@ flowchart TD
     A --> J["Moslashtirilgan javob yoki haqiqiy amal"]
 ```
 
-**Profil** qisqa va doimiy bo‘lsin. **Bilimlar** uzunroq hujjatlar va sanali qaydlar uchun. **Ko‘nikma** qayta ishlatiladigan ish tartibi uchun; u kod/vosita ishlatishi mumkin, shuning uchun faqat tushungan va ishonadigan ko‘nikmalaringizni ulang. Loyihaning `hpa install-skill` buyrug‘i joriy instance yo‘llari bilan shaxsiy agent ko‘nikmasini yaratadi.
+**Profil** qisqa va doimiy bo‘lsin. **Bilimlar** uzunroq hujjatlar va sanali qaydlar uchun. **Ko‘nikma** qayta ishlatiladigan ish tartibi uchun; u kod/vosita ishlatishi mumkin, shuning uchun faqat tushungan va ishonadigan ko‘nikmalaringizni ulang. Loyihaning `a01 install-skill` buyrug‘i joriy instance yo‘llari bilan shaxsiy agent ko‘nikmasini yaratadi.
 
 ## Ko‘chirib moslashtirish uchun profil
 
@@ -56,10 +56,10 @@ Yangi sana bilan tuzatilgan hujjat kiriting. Eski hujjat kerak bo‘lmasa **Qidi
 Tekshirilgan faktni terminaldan kiritish mumkin:
 
 ```bash
-hpa memory add-fact --entity "oqish" --attribute "vaqt" --value "19:00" --source MANBA_ID --evidence "19:00–19:30"
+a01 memory add-fact --entity "oqish" --attribute "vaqt" --value "19:00" --source MANBA_ID --evidence "19:00–19:30"
 ```
 
-`evidence` mavjud manbadagi aynan mos matn bo‘lishi kerak. To‘qilgan dalil rad etiladi. Ziddiyatli faktlar holatini ko‘rish: `hpa memory facts --query "oqish"`; egasi tasdiqlagandan keyin `hpa memory resolve FAKT_ID`.
+`evidence` mavjud manbadagi aynan mos matn bo‘lishi kerak. To‘qilgan dalil rad etiladi. Ziddiyatli faktlar holatini ko‘rish: `a01 memory facts --query "oqish"`; egasi tasdiqlagandan keyin `a01 memory resolve FAKT_ID`.
 
 ## Sifatni baholash
 

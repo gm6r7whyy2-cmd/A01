@@ -3,9 +3,9 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [project]
-name = "hermes-personal-agent"
-version = "0.11.0"
-description = "AgentOS personal AI workspace with Telegram, voice, and a phone companion"
+name = "a01"
+version = "0.12.0"
+description = "A01 personal AI workspace with Telegram, voice, and a phone companion"
 authors = [{name = "Komiljon Xamidjonov"}]
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
@@ -45,13 +45,14 @@ desktop = [
 ]
 
 [project.scripts]
-hpa = "hermes_personal_agent.cli:main"
+a01 = "personal_agent.cli:main"
+hpa = "personal_agent.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/hermes_personal_agent"]
+packages = ["src/personal_agent"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "android", "scripts", "tests", "docs", "README.md", "LICENSE", "SECURITY.md", "PRODUCT.md", "DESIGN.md", ".impeccable/design.json", "start-web.cmd", "pyproject.toml", "uv.lock", "Dockerfile", "compose.yaml", "compose.coolify.yaml", "docker-compose.prod.yml", "install.cmd", ".github", ".env.example", ".dockerignore", ".gitignore", ".gitattributes"]
+include = ["src", "android", "scripts", "tests", "docs", "site", "README.md", "LICENSE", "SECURITY.md", "PRODUCT.md", "DESIGN.md", ".impeccable/design.json", "start-web.cmd", "pyproject.toml", "uv.lock", "Dockerfile", "compose.yaml", "compose.coolify.yaml", "docker-compose.prod.yml", "install.cmd", ".github", ".env.example", ".dockerignore", ".gitignore", ".gitattributes"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

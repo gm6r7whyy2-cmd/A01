@@ -1,4 +1,4 @@
-name: AgentOS checks and releases
+name: A01 checks and releases
 on:
   push:
     branches: [main]
@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: agentos-${{ github.ref }}
+  group: a01-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   web-base:
@@ -32,7 +32,9 @@ jobs:
       - run: python scripts/verify-web-ui.py
       - run: python scripts/verify-onboarding-ui.py
       - if: runner.os == 'Linux'
-        run: python scripts/verify-phone-ui.py
+        run: |
+          python scripts/verify-phone-ui.py
+          python scripts/verify-landing.py
   tests:
     strategy:
       fail-fast: false
@@ -51,7 +53,7 @@ jobs:
         run: python -c "import imageio_ffmpeg,os,pathlib,shutil; p=pathlib.Path(os.environ['RUNNER_TEMP'])/'hpa-ffmpeg'; p.mkdir(exist_ok=True); shutil.copy2(imageio_ffmpeg.get_ffmpeg_exe(),p/('ffmpeg.exe' if os.name=='nt' else 'ffmpeg')); open(os.environ['GITHUB_PATH'],'a').write(str(p)+'\n')"
       - run: python -m pytest -q
       - run: python -m build
-      - run: python -c "from hermes_personal_agent.voice_service import live_config; print('voice imports OK')"
+      - run: python -c "from personal_agent.voice_service import live_config; print('voice imports OK')"
   desktop-package:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -74,28 +76,28 @@ jobs:
       - if: runner.os == 'macOS'
         run: |
           uv run --no-sync python scripts/build_desktop.py
-          ditto -x -k dist/AgentOS-macOS.zip "$RUNNER_TEMP/Yordamchi Package"
-          app="$RUNNER_TEMP/Yordamchi Package/AgentOS.app"
+          ditto -x -k dist/A01-macOS.zip "$RUNNER_TEMP/A01 Package"
+          app="$RUNNER_TEMP/A01 Package/A01.app"
           plutil -lint "$app/Contents/Info.plist"
-          test -x "$app/Contents/MacOS/AgentOS"
-          bash -n "$app/Contents/MacOS/AgentOS"
-          cd "$app/Contents/Resources/yordamchi"
+          test -x "$app/Contents/MacOS/A01"
+          bash -n "$app/Contents/MacOS/A01"
+          cd "$app/Contents/Resources/a01"
           export PYTHONPATH="$PWD/src" HPA_HOME="$RUNNER_TEMP/private instance" UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/package-runtime"
           uv sync --python 3.11 --frozen --no-install-project --extra calls --extra desktop
-          "$UV_PROJECT_ENVIRONMENT/bin/python" -c 'import webview,ntgcalls; from hermes_personal_agent.desktop_rpc import dispatch; assert dispatch("snapshot")["memory"]["sources"] == 0'
+          "$UV_PROJECT_ENVIRONMENT/bin/python" -c 'import webview,ntgcalls; from personal_agent.desktop_rpc import dispatch; assert dispatch("snapshot")["memory"]["sources"] == 0'
       - if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:
-          name: agentos-release-windows
+          name: a01-release-windows
           path: |
-            dist/AgentOS-Setup.exe
-            dist/AgentOS-Windows.zip
+            dist/A01-Setup.exe
+            dist/A01-Windows.zip
           if-no-files-found: error
       - if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:
-          name: agentos-release-macos
-          path: dist/AgentOS-macOS.zip
+          name: a01-release-macos
+          path: dist/A01-macOS.zip
           if-no-files-found: error
   android-package:
     runs-on: ubuntu-latest
@@ -112,8 +114,8 @@ jobs:
       - run: python3 scripts/build_android.py
       - uses: actions/upload-artifact@v4
         with:
-          name: AgentOS-Android-test
-          path: dist/AgentOS-Android.apk
+          name: A01-Android-test
+          path: dist/A01-Android.apk
   docker-build:
     runs-on: ubuntu-22.04
     steps:
@@ -139,7 +141,7 @@ jobs:
           python scripts/build_release.py
       - uses: actions/download-artifact@v4
         with:
-          pattern: agentos-release-*
+          pattern: a01-release-*
           path: dist
           merge-multiple: true
       - name: Publish verified release assets
@@ -147,6 +149,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          sha256sum AgentOS-Setup.exe AgentOS-Windows.zip AgentOS-macOS.zip AgentOS-source.zip > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "AgentOS $GITHUB_REF_NAME" --generate-notes \
-            AgentOS-Setup.exe AgentOS-Windows.zip AgentOS-macOS.zip AgentOS-source.zip SHA256SUMS.txt
+          sha256sum A01-Setup.exe A01-Windows.zip A01-macOS.zip A01-source.zip > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "A01 $GITHUB_REF_NAME" --generate-notes \
+            A01-Setup.exe A01-Windows.zip A01-macOS.zip A01-source.zip SHA256SUMS.txt

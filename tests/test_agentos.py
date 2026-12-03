@@ -4,8 +4,8 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from hermes_personal_agent import hermes_tasks, hindsight_memory, mobile_link, projects
-from hermes_personal_agent.knowledge import Knowledge
+from personal_agent import hermes_tasks, hindsight_memory, mobile_link, projects
+from personal_agent.knowledge import Knowledge
 
 
 def test_semantic_recall_excludes_forgotten_and_replaced_sources(tmp_path, monkeypatch):
@@ -52,7 +52,7 @@ async def test_project_uses_persisted_directory_and_context(monkeypatch, tmp_pat
     )
     assert item["id"] == updated["id"] and len(projects.all_projects()) == 1
     monkeypatch.setattr(hermes_tasks, "session_record", lambda _: None)
-    monkeypatch.setattr("hermes_personal_agent.onboarding.install_skill", lambda: None)
+    monkeypatch.setattr("personal_agent.onboarding.install_skill", lambda: None)
     vault = Mock()
     vault.context.return_value = ""
     vault.add_text.return_value = {"source_id": "test"}

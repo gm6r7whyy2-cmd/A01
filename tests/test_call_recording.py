@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 import numpy as np
 import pytest
-from hermes_personal_agent import voice_service as voice
+from personal_agent import voice_service as voice
 
 @pytest.mark.asyncio
 async def test_contact_recording_encoded_and_delivered(tmp_path, monkeypatch):

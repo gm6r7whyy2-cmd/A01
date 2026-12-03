@@ -9,11 +9,11 @@ import numpy as np
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from hermes_personal_agent.desktop_live import Audio
+from personal_agent.desktop_live import Audio
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / '.state/desktop-check'
-UI = (ROOT/'src/hermes_personal_agent/desktop/index.html').as_uri()
+UI = (ROOT/'src/personal_agent/desktop/index.html').as_uri()
 
 
 def check(browser, name):

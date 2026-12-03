@@ -4,7 +4,7 @@ import threading
 import time
 import pytest
 
-from hermes_personal_agent.native_playback import NativePlayback
+from personal_agent.native_playback import NativePlayback
 
 
 @pytest.mark.skipif(os.name != 'posix', reason='Linux FIFO transport')

@@ -2,7 +2,7 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 import pytest
-from hermes_personal_agent import hermes_tasks as tasks
+from personal_agent import hermes_tasks as tasks
 
 
 @pytest.mark.asyncio

@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
 
-from hermes_personal_agent import desktop_accounts, hud_evidence, inbox, setup_bot, workflows
-from hermes_personal_agent.knowledge import Knowledge
+from personal_agent import desktop_accounts, hud_evidence, inbox, setup_bot, workflows
+from personal_agent.knowledge import Knowledge
 
 
 @pytest.fixture

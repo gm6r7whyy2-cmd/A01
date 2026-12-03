@@ -3,8 +3,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 import pytest
 from telethon.tl.types import User, Channel
-from hermes_personal_agent import voice_control
-from hermes_personal_agent.voice_service import CallBridge, Service, live_config
+from personal_agent import voice_control
+from personal_agent.voice_service import CallBridge, Service, live_config
 
 
 def test_contact_prompt_does_not_expose_owner_tools():
@@ -109,7 +109,7 @@ async def test_incoming_call_uses_verified_peer_without_looking_it_up():
 @pytest.mark.asyncio
 async def test_cancelled_incoming_call_does_not_ring_back():
     from contextlib import asynccontextmanager
-    from hermes_personal_agent import voice_service
+    from personal_agent import voice_service
     @asynccontextmanager
     async def voice(*_):
         yield SimpleNamespace()

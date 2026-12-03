@@ -4,8 +4,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 import pytest
 from telethon.errors import SessionPasswordNeededError
-from hermes_personal_agent import setup_wizard as setup
-from hermes_personal_agent import dashboard
+from personal_agent import setup_wizard as setup
+from personal_agent import dashboard
 
 @pytest.fixture
 def wizard(tmp_path,monkeypatch):
@@ -145,7 +145,7 @@ async def test_completed_auth_persists_selected_route_and_requires_model_probe(w
         async def wait(self):return 0
     async def create(*args,**kwargs):launched.append(args);return Process()
     monkeypatch.setattr(setup.asyncio,'create_subprocess_exec',create)
-    from hermes_personal_agent import hermes_tasks
+    from personal_agent import hermes_tasks
     monkeypatch.setattr(hermes_tasks,'reset_session',lambda:None)
     await instance.start_auth('openai-codex','gpt-6.1-terra')
     await instance.auth_task
@@ -170,14 +170,14 @@ def test_message_rules_idempotency_and_seen_state(tmp_path,monkeypatch):
 
 def test_offline_schedule_does_not_overwrite_running_runtime(tmp_path,monkeypatch):
     from filelock import FileLock,Timeout
-    from hermes_personal_agent import desktop_rpc
+    from personal_agent import desktop_rpc
     monkeypatch.setattr(dashboard,'STATE',tmp_path)
     monkeypatch.setattr(desktop_rpc,'runtime',lambda:{'running':False})
     with FileLock(str(tmp_path/'runtime.lock')):
         with pytest.raises(Timeout):dashboard.change_job({'op':'cancel','id':'anything'})
 
 def test_local_job_time_is_interpreted_in_profile_zone(monkeypatch):
-    from hermes_personal_agent import desktop_rpc
+    from personal_agent import desktop_rpc
     monkeypatch.setattr(dashboard,'CONFIG',{'timezone':'Asia/Tashkent','live_voice_enabled':True})
     monkeypatch.setattr(desktop_rpc,'runtime',lambda:{'running':True})
     captured=[]
@@ -186,7 +186,7 @@ def test_local_job_time_is_interpreted_in_profile_zone(monkeypatch):
     assert captured[0]['at']=='2030-02-10T09:00:00+05:00'
 
 def test_inbox_backup_can_be_restored(tmp_path,monkeypatch):
-    from hermes_personal_agent import cli
+    from personal_agent import cli
     home=tmp_path/'home';state=home/'data';state.mkdir(parents=True)
     inbox=dashboard.MessageInbox(state/'message-inbox.sqlite3')
     inbox.add(1,2,'Example','Test reminder','2026-11-07T09:00:00+05:00','Test fixture')
@@ -200,7 +200,7 @@ def test_inbox_backup_can_be_restored(tmp_path,monkeypatch):
 
 @pytest.mark.asyncio
 async def test_anthropic_runner_never_inherits_api_billing_key(monkeypatch):
-    from hermes_personal_agent import hermes_tasks as tasks
+    from personal_agent import hermes_tasks as tasks
     captured={}
     class Process:
         returncode=0

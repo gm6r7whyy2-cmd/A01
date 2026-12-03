@@ -4,8 +4,8 @@ import time
 
 import pytest
 
-from hermes_personal_agent import telegram_bot_messages as archive
-from hermes_personal_agent import telegram_task_tools as telegram
+from personal_agent import telegram_bot_messages as archive
+from personal_agent import telegram_task_tools as telegram
 
 
 def grant(tmp_path, monkeypatch, agent='a'*32, preferred='bot'):
@@ -71,7 +71,7 @@ def test_ambiguous_recipient_requires_an_id():
 
 def test_hermes_subagent_gets_only_its_scoped_telegram_commands(tmp_path, monkeypatch):
     import re
-    from hermes_personal_agent import hermes_tasks
+    from personal_agent import hermes_tasks
 
     monkeypatch.setattr(telegram,'STATE',tmp_path)
     monkeypatch.setattr(hermes_tasks,'session_record',lambda *args: None)

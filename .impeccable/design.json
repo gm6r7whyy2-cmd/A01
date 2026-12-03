@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-02T16:10:47.235Z",
-  "title": "Design System: AgentOS",
+  "title": "Design System: A01",
   "extensions": {
     "breakpoints": [
       {
@@ -72,8 +72,8 @@
     }
   ],
   "narrative": {
-    "northStar": "AgentOS daily news HUD",
-    "overview": "AgentOS opens its desktop HUD and Android companion with today’s news. A realistic male assistant portrait identifies the conversational interface. The browser workspace shares the navy palette and retains its conversation canvas, setup wizard and planning tools.",
+    "northStar": "A01 daily news HUD",
+    "overview": "A01 opens its desktop HUD and Android companion with today’s news. A realistic male assistant portrait identifies the conversational interface. The browser workspace shares the navy palette and retains its conversation canvas, setup wizard and planning tools.",
     "keyCharacteristics": [
       "News above desktop instruments and first in Android navigation",
       "Bundled male portrait with separate text for assistant state",

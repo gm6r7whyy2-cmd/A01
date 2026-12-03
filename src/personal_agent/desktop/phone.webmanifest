@@ -1,0 +1,16 @@
+{
+  "id": "/pair",
+  "name": "A01",
+  "short_name": "A01",
+  "description": "Suhbat, xotira va yangiliklarni kompyuteringizdan oching.",
+  "lang": "uz",
+  "start_url": "/pair",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101411",
+  "theme_color": "#101411",
+  "icons": [
+    {"src": "/phone-icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/phone-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

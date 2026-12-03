@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from hermes_personal_agent import desktop_cameras, desktop_live
-from hermes_personal_agent.camera_onvif import resolve
+from personal_agent import desktop_cameras, desktop_live
+from personal_agent.camera_onvif import resolve
 
 
 def test_camera_profile_keeps_credentials_out_of_bridge(tmp_path):

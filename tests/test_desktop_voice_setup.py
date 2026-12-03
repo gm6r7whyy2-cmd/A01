@@ -5,7 +5,7 @@ import pytest
 from google import genai
 from google.genai.errors import ClientError
 
-from hermes_personal_agent import desktop_setup as setup
+from personal_agent import desktop_setup as setup
 
 
 @pytest.mark.asyncio

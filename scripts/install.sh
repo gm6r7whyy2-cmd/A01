@@ -14,7 +14,7 @@ fi
 export PATH="$HOME/.local/bin:$PATH"
 cd "$project_dir"
 uv sync --frozen --python 3.11 --no-dev --extra calls
-hermes_profile="$(.venv/bin/python -c 'from hermes_personal_agent.voice_common import HERMES_HOME; print(HERMES_HOME)')"
+hermes_profile="$(.venv/bin/python -c 'from personal_agent.voice_common import HERMES_HOME; print(HERMES_HOME)')"
 export HERMES_HOME="$hermes_profile"
 printf '%s\n' '2/3: Hermes shaxsiy nusxangiz uchun avtomatik ornatilmoqda.'
 if [[ ! -x "$hermes_profile/bin/hermes" ]] || ! .venv/bin/python scripts/check-hermes.py "$hermes_profile/bin/hermes"; then
@@ -27,6 +27,6 @@ export PATH="$hermes_profile/bin:$HOME/.local/bin:$PATH"
 # POSIX Hermes installers may place the launcher in ~/.local/bin.
 if [[ -x "$hermes_profile/bin/hermes" ]]; then export HERMES_BIN="$hermes_profile/bin/hermes"; else export HERMES_BIN="$(command -v hermes)"; fi
 .venv/bin/python scripts/check-hermes.py "$HERMES_BIN"
-.venv/bin/python -c 'import os; from hermes_personal_agent.voice_common import save_config; save_config({"hermes_bin":os.environ["HERMES_BIN"],"hermes_home":os.environ["HERMES_HOME"]})'
+.venv/bin/python -c 'import os; from personal_agent.voice_common import save_config; save_config({"hermes_bin":os.environ["HERMES_BIN"],"hermes_home":os.environ["HERMES_HOME"]})'
 printf '%s\n' '3/3: Ozbekcha sozlash ustasi tayyor.'
 if (( ! prepare_only )); then exec .venv/bin/hpa web --setup; fi

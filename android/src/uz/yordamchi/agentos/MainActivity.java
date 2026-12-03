@@ -41,7 +41,7 @@ public final class MainActivity extends Activity {
             }
         });
         voice = new PhoneVoice(this,view);
-        view.addJavascriptInterface(new Bridge(),"AgentOS");
+        view.addJavascriptInterface(new Bridge(),"A01");
         setContentView(view);
         view.loadUrl("file:///android_asset/home.html");
     }
@@ -128,7 +128,7 @@ public final class MainActivity extends Activity {
                     } else return;
                 } catch(Exception ex){
                     result=new JSONObject();
-                    String message="Ulanishni tekshiring. Telefon va kompyuter bir Wi-Fi tarmog‘ida, AgentOS esa ochiq bo‘lishi kerak.";
+                    String message="Ulanishni tekshiring. Telefon va kompyuter bir Wi-Fi tarmog‘ida, A01 esa ochiq bo‘lishi kerak.";
                     if("Ulanish bekor qilingan. Qayta juftlang.".equals(ex.getMessage())) {
                         message=ex.getMessage();
                         getPreferences(0).edit().clear().apply();
@@ -146,5 +146,5 @@ public final class MainActivity extends Activity {
         super.onActivityResult(requestCode,resultCode,result);
         if(requestCode==PhoneVoice.DICTATION && resultCode==RESULT_OK && result!=null)voice.transcription(result);
     }
-    @Override protected void onDestroy(){voice.close();worker.shutdownNow();view.removeJavascriptInterface("AgentOS");view.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){voice.close();worker.shutdownNow();view.removeJavascriptInterface("A01");view.destroy();super.onDestroy();}
 }

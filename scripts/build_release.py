@@ -18,14 +18,14 @@ def build(root=None):
                   'uv.lock','Dockerfile','compose.yaml','compose.coolify.yaml','docker-compose.prod.yml',
                   '.dockerignore','.gitignore','.gitattributes','.env.example','install.cmd','start-web.cmd',
                   '.impeccable/design.json'}
-    roots = {'src','android','scripts','tests','docs','.github'}
+    roots = {'src','android','scripts','tests','docs','.github','site'}
     files = []
     for path in candidates(root):
         relative = path.relative_to(root)
         if relative.as_posix() in root_files or relative.parts[0] in roots:
             files.append(path)
-    archive = output / 'AgentOS-source.zip'
-    prefix = f'AgentOS-{version}'
+    archive = output / 'A01-source.zip'
+    prefix = f'A01-{version}'
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as package:
         for file in sorted(files):package.write(file,prefix+'/'+file.relative_to(root).as_posix())
     digest=hashlib.sha256(archive.read_bytes()).hexdigest()

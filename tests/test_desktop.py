@@ -4,9 +4,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from hermes_personal_agent.desktop_app import DesktopApi
-from hermes_personal_agent import desktop_rpc
-from hermes_personal_agent.agent_store import Store
+from personal_agent.desktop_app import DesktopApi
+from personal_agent import desktop_rpc
+from personal_agent.agent_store import Store
 
 
 def test_snapshot_read_does_not_interrupt_running_jobs(tmp_path, monkeypatch):

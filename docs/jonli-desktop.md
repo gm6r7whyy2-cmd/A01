@@ -1,6 +1,6 @@
 # Codify uchun jonli desktop yordamchi
 
-## AgentOS 0.10
+## A01 0.10
 
 Dastur **Agent** sahifasida ochiladi. **Dunyo** sahifasida Toshkent vaqti bo‘yicha bugun e’lon qilingan yangiliklar ko‘rinadi. Mahalliy nashrlar birinchi chiqadi. Kun almashganda kechagi xabarlar chiqariladi.
 
@@ -10,7 +10,7 @@ Dastur **Agent** sahifasida ochiladi. **Dunyo** sahifasida Toshkent vaqti bo‘y
 
 **AI hisobi.** **Sozlamalar → AI hisobini almashtirish** orqali ChatGPT hisobiga kirish, Claude API yoki OpenRouter tanlanadi. Claude obunasi bilan loyiha ochish uchun **Claude Code’da ochish** tugmasini bosing. Bu rasmiy Claude Code dasturini ishga tushiradi. Dastur hali o‘rnatilmagan bo‘lsa, rasmiy o‘rnatish sahifasi ochiladi. Jonli ovoz provayderi uchun alohida ulanish kerak.
 
-**Android va iPhone.** AgentOS ishlayotgan kompyuterda **Agent → Ulanishlar → Android va iPhone → QR kod yaratish**ni bosing. Telefon kamerasi bilan bir martalik kodni skanerlab, ochilgan HTTPS sahifasida Jarvis, yangiliklar va xotiradan foydalaning. Sertifikat o‘rnatilmaydi. Vaqtincha HTTPS manzil localhost.run orqali ishlaydi. QR kod 5 daqiqa amal qiladi. **Sozlamalar → Android va iPhone → Telefonlarni uzish** orqali kirishni bekor qiling.
+**Android va iPhone.** A01 ishlayotgan kompyuterda **Agent → Ulanishlar → Android va iPhone → QR kod yaratish**ni bosing. Telefon kamerasi bilan bir martalik kodni skanerlab, ochilgan HTTPS sahifasida Jarvis, yangiliklar va xotiradan foydalaning. Sertifikat o‘rnatilmaydi. Vaqtincha HTTPS manzil localhost.run orqali ishlaydi. QR kod 5 daqiqa amal qiladi. **Sozlamalar → Android va iPhone → Telefonlarni uzish** orqali kirishni bekor qiling.
 
 **Hermes kengaytmalari.** Agent sahifasida **Connectorlar va MCP**, **Skillar** yoki **Pluginlar**ni oching. Katalogdagi skill va pluginlarni qidiring yoki GitHub havolasini kiriting. Higgsfield uchun brauzerda hisobga kiring, GitHub uchun repozitoriyga tegishli ruxsatlar berilgan Personal Access Token kiriting. O‘rnatilgan skill va connectorlar shu kompyuterdagi Hermes profiliga qo‘shiladi.
 
@@ -70,7 +70,7 @@ Xaritada NASA Blue Marble relyefi, 2016-yilgi Black Marble tungi chiroqlari va N
 
 ## Ishga tushirish
 
-Windows’da `AgentOS-Setup.exe`ni oching. O‘rnatish tugagach, **AgentOS’ni ochish** tugmasini bosing. Keyingi safar Start menyusidagi **AgentOS** orqali kirasiz. macOS’da arxivdagi `AgentOS.app`ni Applications papkasiga ko‘chiring. Paketlar imzolanmagan. Birinchi ishga tushirishda kerakli kutubxonalar avtomatik yuklanadi. Windows jurnali `%LOCALAPPDATA%\Yordamchi-Desktop\setup.log`, Mac jurnali `~/Library/Application Support/Yordamchi Desktop/launch.log` manzilida.
+Windows’da `A01-Setup.exe`ni oching. O‘rnatish tugagach, **A01’ni ochish** tugmasini bosing. Keyingi safar Start menyusidagi **A01** orqali kirasiz. macOS’da arxivdagi `A01.app`ni Applications papkasiga ko‘chiring. Paketlar imzolanmagan. Birinchi ishga tushirishda kerakli kutubxonalar avtomatik yuklanadi. Windows jurnali `%LOCALAPPDATA%\Yordamchi-Desktop\setup.log`, Mac jurnali `~/Library/Application Support/Yordamchi Desktop/launch.log` manzilida.
 
 Birinchi ochilishda **Ilovani sozlash** oynasi chiqadi. Mikrofon, ekran va boshqaruv uchun kerakli ruxsatlarni belgilang. Topshiriqlar uchun brauzerda ChatGPT hisobiga kiring yoki Claude Console kalitini kiriting. **AI javobini sinash** ishlaydigan modelni tasdiqlaydi. Keyingi qadamda OpenRouter kalitini qo‘shish va modelni almashtirish mumkin. Jonli ovoz uchun Gemini Live yoki OpenAI Realtime API kalitini alohida ulang.
 
@@ -96,7 +96,7 @@ Karnay ishlatilganda mikrofon Jarvisning javobi va undan keyingi qisqa vaqt davo
 
 ## VPS bilan ishlash
 
-Serverda shu versiyadagi agent va uning Gemini kaliti, desktopda serverga kira oladigan SSH alias kerak. Native server uchun mavjud `hpa` wrapper ishlaydi. Docker Compose bilan loyiha papkasida:
+Serverda shu versiyadagi agent va uning Gemini kaliti, desktopda serverga kira oladigan SSH alias kerak. Native server uchun mavjud `a01` wrapper ishlaydi. Docker Compose bilan loyiha papkasida:
 
 ```sh
 docker compose build
@@ -110,7 +110,7 @@ Avvaldan sozlangan doimiy volume ishlatilsa, qayta ustadan o‘tish shart emas. 
 Desktop nusxasi uchun manba reposida:
 
 ```sh
-uv run --frozen hpa desktop-config --ssh-alias mening-vps --remote-wrapper '~/yordamchi/scripts/desktop-container.sh'
+uv run --frozen a01 desktop-config --ssh-alias mening-vps --remote-wrapper '~/yordamchi/scripts/desktop-container.sh'
 ```
 
 `~/yordamchi` o‘rniga haqiqiy serverdagi loyiha yo‘lini yozing. Keyin paneldan **VPS server → Jonli yordamchi**ni tanlang. VPS bir seanslik Gemini tokenini SSH orqali beradi va bilim ombori, qaydlar, reja hamda fon vazifalariga javob beradi. Mikrofon va ulashilgan ekran desktopdan bevosita Gemini’ga uzatiladi. Kursor va klaviatura ilova ochilgan kompyuterda ishlaydi. Lokal desktop yopilganda VPS’dagi jadval va Telegram xizmati ishlashda davom etadi.
@@ -135,4 +135,4 @@ Yangi modullar ushbu repo uchun mustaqil yozildi. Yordamchi Windows UI Automatio
 
 ## Paket yig‘ish va tekshirish
 
-`python scripts/build_desktop.py` macOS app arxivini, Windows’da esa qo‘shimcha ravishda .NET launcher bilan Windows arxivini yig‘adi. Manba kodidan ishga tushirish uchun `uv run --python 3.11 --frozen --extra calls --extra desktop hpa desktop`. Backend testlari uchun `uv run --python 3.11 --frozen --extra calls --extra dev pytest -q`. Windows paketini izolyatsiyalangan profil bilan `python scripts/verify-desktop-package.py` tekshiradi; sinov oynasi oldinda turishi kerak.
+`python scripts/build_desktop.py` macOS app arxivini, Windows’da esa qo‘shimcha ravishda .NET launcher bilan Windows arxivini yig‘adi. Manba kodidan ishga tushirish uchun `uv run --python 3.11 --frozen --extra calls --extra desktop a01 desktop`. Backend testlari uchun `uv run --python 3.11 --frozen --extra calls --extra dev pytest -q`. Windows paketini izolyatsiyalangan profil bilan `python scripts/verify-desktop-package.py` tekshiradi; sinov oynasi oldinda turishi kerak.

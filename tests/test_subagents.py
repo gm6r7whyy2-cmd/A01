@@ -1,7 +1,7 @@
 from time import monotonic
 
-from hermes_personal_agent import agent_workbench, desktop_tasks, hermes_tasks
-from hermes_personal_agent import subagent_telegram, subagent_voice, voice_notes
+from personal_agent import agent_workbench, desktop_tasks, hermes_tasks
+from personal_agent import subagent_telegram, subagent_voice, voice_notes
 
 
 def test_subagent_folder_and_conversation_are_used_for_followup(tmp_path, monkeypatch):

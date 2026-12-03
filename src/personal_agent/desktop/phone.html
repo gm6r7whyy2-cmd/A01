@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101411">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/phone.webmanifest">
+  <link rel="apple-touch-icon" href="/phone-icon.png">
+  <link rel="icon" href="/phone-icon.png">
+  <link rel="stylesheet" href="/pair.css">
+  <script src="/pair.js" defer></script>
+  <title>A01</title>
+</head>
+<body>
+  <header class="topbar">
+    <img src="/phone-icon.png" alt="" width="48" height="48">
+    <div><h1>A01</h1><p id="status" role="status" data-state="loading">Kompyuter tekshirilmoqda…</p></div>
+    <button type="button" id="install" class="quiet">Bosh ekranga qo‘shish</button>
+  </header>
+  <p id="install-guide" class="guide" role="status" hidden></p>
+  <section id="pairing" class="pairing" aria-labelledby="pair-title" hidden>
+    <h2 id="pair-title">Telefonni ulang</h2>
+    <p>Kompyuterda <strong>Agent → Ulanishlar → Android va iPhone</strong> bo‘limidan yangi QR kod oching.</p>
+    <form id="pair-form">
+      <label for="pair-link">QR havolasi</label>
+      <input id="pair-link" name="link" type="url" autocomplete="off" spellcheck="false" required placeholder="https://…">
+      <button type="submit" class="primary">Ulash</button>
+    </form>
+  </section>
+  <main id="workspace" aria-labelledby="view-title" hidden>
+    <nav class="tabs" aria-label="A01 bo‘limlari">
+      <button type="button" data-tab="chat" aria-pressed="true">Suhbat</button>
+      <button type="button" data-tab="search" aria-pressed="false">Xotira</button>
+      <button type="button" data-tab="news" aria-pressed="false">Yangiliklar</button>
+    </nav>
+    <section class="surface">
+      <header class="view-head"><h2 id="view-title">Suhbat</h2><p id="view-description">Jarvisga savol yoki topshiriq yozing.</p></header>
+      <form id="work-form">
+        <div id="projects"><label for="project">Suhbat muhiti</label><select id="project" name="project"><option value="">Jarvis</option></select></div>
+        <label for="text" id="text-label">Xabaringiz</label>
+        <textarea id="text" name="text" required maxlength="8000" placeholder="Bugun nimalarga e’tibor beray?"></textarea>
+        <button type="submit" class="primary">Yuborish</button>
+      </form>
+      <div id="result" aria-live="polite" aria-relevant="additions text" hidden></div>
+    </section>
+  </main>
+  <noscript>A01 bilan ulanish uchun JavaScript’ni yoqing.</noscript>
+</body>
+</html>

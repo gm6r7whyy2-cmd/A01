@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock
 import aiohttp
 from aiohttp.test_utils import TestClient, TestServer
 import pytest
-from hermes_personal_agent import web_app, personalization
-from hermes_personal_agent.knowledge import Knowledge
+from personal_agent import web_app, personalization
+from personal_agent.knowledge import Knowledge
 
 @pytest.fixture
 async def panel(tmp_path, monkeypatch):
@@ -77,7 +77,7 @@ async def test_validation_limits(panel):
 
 def test_config_update_preserves_other_process_changes(tmp_path,monkeypatch):
     import json
-    from hermes_personal_agent import voice_common
+    from personal_agent import voice_common
     path=tmp_path/'config.json'
     path.write_text(json.dumps({'owner_name':'New owner','voice':'New voice'}))
     monkeypatch.setattr(voice_common,'CONFIG_PATH',path)
@@ -88,7 +88,7 @@ def test_config_update_preserves_other_process_changes(tmp_path,monkeypatch):
     assert actual['owner_style']=='Brief'
 
 def test_explicit_hermes_path_never_falls_back(monkeypatch,tmp_path):
-    from hermes_personal_agent import voice_common
+    from personal_agent import voice_common
     missing=tmp_path/'missing'
     monkeypatch.setenv('HERMES_BIN',str(missing))
     assert voice_common.find_hermes()==missing

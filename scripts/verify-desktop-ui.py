@@ -9,12 +9,12 @@ from types import SimpleNamespace
 
 from playwright.async_api import async_playwright
 
-from hermes_personal_agent.desktop_app import DesktopApi
+from personal_agent.desktop_app import DesktopApi
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / '.state/desktop-check'
 OUT.mkdir(parents=True, exist_ok=True)
-UI = (ROOT / 'src/hermes_personal_agent/desktop/index.html').as_uri()
+UI = (ROOT / 'src/personal_agent/desktop/index.html').as_uri()
 
 
 async def attach(browser, api, size):

@@ -6,7 +6,7 @@ from contextlib import closing
 
 import pytest
 
-from hermes_personal_agent import cli,private_transfer as transfer
+from personal_agent import cli,private_transfer as transfer
 
 
 def test_private_transfer_scopes_credentials_and_resets_host_paths(tmp_path,monkeypatch):

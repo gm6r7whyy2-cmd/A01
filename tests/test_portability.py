@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 from filelock import FileLock
 
-from hermes_personal_agent import desktop_config, private_transfer
-from hermes_personal_agent.desktop_app import DesktopApi
+from personal_agent import desktop_config, private_transfer
+from personal_agent.desktop_app import DesktopApi
 
 
 def test_desktop_uses_configured_remote(tmp_path, monkeypatch):

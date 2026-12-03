@@ -23,7 +23,7 @@ def main():
     with ReviewDirectory(prefix='hpa-onboarding-') as home:
         env=dict(os.environ,HPA_HOME=home,HERMES_HOME=home,HERMES_BIN=str(Path(home)/'missing'),PYTHONUTF8='1')
         with (Path(home)/'server.log').open('w',encoding='utf-8') as log:
-            process=subprocess.Popen([sys.executable,'-m','hermes_personal_agent.cli','web','--no-browser','--port','8799'],
+            process=subprocess.Popen([sys.executable,'-m','personal_agent.cli','web','--no-browser','--port','8799'],
                 env=env,stdout=log,stderr=log,creationflags=0x08000000 if os.name=='nt' else 0)
             try:
                 url=None

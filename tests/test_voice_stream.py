@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import numpy as np
 import pytest
-from hermes_personal_agent.voice_service import CallBridge, FRAME_BYTES, PLAYBACK_START_BYTES
+from personal_agent.voice_service import CallBridge, FRAME_BYTES, PLAYBACK_START_BYTES
 
 
 @pytest.mark.asyncio

@@ -18,7 +18,7 @@ class DesktopLauncher
         Application.EnableVisualStyles();
         using (var progress = new Form())
         {
-            progress.Text = "AgentOS ochilmoqda";
+            progress.Text = "A01 ochilmoqda";
             progress.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             progress.StartPosition = FormStartPosition.CenterScreen;
             progress.FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -39,8 +39,8 @@ class DesktopLauncher
                 catch (Exception error)
                 {
                     exitCode = 1;
-                    MessageBox.Show(progress, "AgentOS ochilmadi. Internet va disk joyini tekshirib, ilovani qayta oching.\n\n" +
-                        error.Message, "AgentOS", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(progress, "A01 ochilmadi. Internet va disk joyini tekshirib, ilovani qayta oching.\n\n" +
+                        error.Message, "A01", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
                 finally { progress.Close(); }
             };

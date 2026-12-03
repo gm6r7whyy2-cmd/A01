@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from hermes_personal_agent.knowledge import Knowledge
-from hermes_personal_agent.agent_store import Store, now
-from hermes_personal_agent import inbox
-from hermes_personal_agent.services import service_definition
+from personal_agent.knowledge import Knowledge
+from personal_agent.agent_store import Store, now
+from personal_agent import inbox
+from personal_agent.services import service_definition
 
 
 @pytest.fixture
@@ -116,7 +116,7 @@ def test_platform_service_files_are_parseable():
 
 
 def test_cli_backup_excludes_credentials(tmp_path,monkeypatch):
-    from hermes_personal_agent import cli
+    from personal_agent import cli
     home=tmp_path/'home';data=home/'data';data.mkdir(parents=True)
     (home/'.env').write_text('GEMINI_API_KEY=secret')
     (data/'telegram.json').write_text('secret')
@@ -137,7 +137,7 @@ def test_cli_backup_excludes_credentials(tmp_path,monkeypatch):
 
 
 def test_restore_rejects_unexpected_files_and_traversal(tmp_path,monkeypatch):
-    from hermes_personal_agent import cli
+    from personal_agent import cli
     home=tmp_path/'home';home.mkdir()
     monkeypatch.setattr(cli,'APP_HOME',home)
     monkeypatch.setattr(cli,'control',lambda:(_ for _ in ()).throw(OSError()))

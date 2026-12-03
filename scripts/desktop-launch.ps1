@@ -50,4 +50,4 @@ $sync = Start-Process @uvOptions
 if ($sync.ExitCode -ne 0) { throw 'Desktop kutubxonalarini yuklashda xato.' }
 $env:PYTHONPATH = Join-Path $project 'src'
 $python = Join-Path $env:UV_PROJECT_ENVIRONMENT 'Scripts\pythonw.exe'
-Start-Process -FilePath $python -ArgumentList '-m','hermes_personal_agent.cli','desktop' -WindowStyle Hidden
+Start-Process -FilePath $python -ArgumentList '-m','personal_agent.cli','desktop' -WindowStyle Hidden

@@ -64,7 +64,7 @@ Environment=HERMES_BIN=$HOME/.local/bin/hermes
 Environment=PATH=$repository_root/.venv/bin:$UV_INSTALL_DIR:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin
 EnvironmentFile=-$project_root/system-libs/environment
 WorkingDirectory=$HPA_HOME/workspace
-ExecStart=$repository_root/.venv/bin/python -m hermes_personal_agent.cli supervisor
+ExecStart=$repository_root/.venv/bin/python -m personal_agent.cli supervisor
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=45

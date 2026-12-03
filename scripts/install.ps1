@@ -14,7 +14,7 @@ try {
     uv sync --frozen --python 3.11 --no-dev --extra calls
     if ($LASTEXITCODE -ne 0) { throw "Kutubxonalar o'rnatilmadi. Internet va disk joyini tekshiring." }
     $agentPython = Join-Path $agentProject '.venv\Scripts\python.exe'
-    $hermesProfile = (& $agentPython -c 'from hermes_personal_agent.voice_common import HERMES_HOME; print(HERMES_HOME)').Trim()
+    $hermesProfile = (& $agentPython -c 'from personal_agent.voice_common import HERMES_HOME; print(HERMES_HOME)').Trim()
     if ($LASTEXITCODE -ne 0 -or -not $hermesProfile) { throw "Shaxsiy papkani tayyorlab bo'lmadi." }
     $hermesCommand = Join-Path $hermesProfile 'bin\hermes.exe'
     $env:HERMES_HOME = $hermesProfile
@@ -37,7 +37,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Hermes muhiti tayyor bo'lmadi. Internetni tekshiring va install.cmd ni qayta oching." }
     $env:HERMES_BIN = $hermesCommand
     $env:PATH = (Join-Path $hermesProfile 'bin') + [IO.Path]::PathSeparator + $env:PATH
-    & $agentPython -c "import os; from hermes_personal_agent.voice_common import save_config; save_config({'hermes_bin':os.environ['HERMES_BIN'],'hermes_home':os.environ['HERMES_HOME']})"
+    & $agentPython -c "import os; from personal_agent.voice_common import save_config; save_config({'hermes_bin':os.environ['HERMES_BIN'],'hermes_home':os.environ['HERMES_HOME']})"
     if ($LASTEXITCODE -ne 0) { throw "Hermes manzilini saqlab bo'lmadi." }
     if (-not $PrepareOnly) {
         Write-Host "3/3: O'zbekcha sozlash ustasi brauzerda ochiladi. Keyingi qadamlarni o'sha yerda bajaring."

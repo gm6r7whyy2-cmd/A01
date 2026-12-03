@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timezone
 from email.utils import format_datetime
 
-from hermes_personal_agent import trend_radar as radar
+from personal_agent import trend_radar as radar
 
 
 def test_search_feed_marks_country_and_keeps_source_metric():

@@ -2,8 +2,8 @@ import json
 import zipfile
 from pathlib import Path
 
-from hermes_personal_agent.knowledge import Knowledge, LegacyKnowledge
-from hermes_personal_agent import cli, desktop_rpc
+from personal_agent.knowledge import Knowledge, LegacyKnowledge
+from personal_agent import cli, desktop_rpc
 
 
 def test_legacy_migration_is_readable_and_does_not_modify_old_database(tmp_path):
@@ -39,7 +39,7 @@ def test_backup_and_restore_preserve_file_vault(tmp_path, monkeypatch):
     monkeypatch.setattr(cli,'APP_HOME',other)
     monkeypatch.setattr(cli,'control',lambda: (_ for _ in ()).throw(OSError()))
     # connect() is tied to the module's STATE; restoration must not modify the source instance.
-    import hermes_personal_agent.database as db
+    import personal_agent.database as db
     target=other/'data'; target.mkdir()
     monkeypatch.setattr(db,'STATE',target)
     cli.restore(archive)
@@ -64,7 +64,7 @@ def test_desktop_exposes_wiki_pages(tmp_path, monkeypatch):
     kb=Knowledge(data_root=tmp_path)
     source=kb.add_text('Note','Alice lives in Paris.')['source_id']
     kb.add_fact('Alice','city','Paris',source,'Alice lives in Paris.')
-    import hermes_personal_agent.knowledge as module
+    import personal_agent.knowledge as module
     monkeypatch.setattr(module,'Knowledge',lambda: kb)
     pages=desktop_rpc.dispatch('memory-wiki-pages')['pages']
     page=next(p for p in pages if p['name']!='index.md')
@@ -84,7 +84,7 @@ def test_concurrent_writers_preserve_all_sources(tmp_path):
 
 async def test_memory_worker_puts_hermes_extracted_fact_in_wiki(tmp_path, monkeypatch):
     import asyncio
-    from hermes_personal_agent import hermes_tasks, inbox
+    from personal_agent import hermes_tasks, inbox
     kb=Knowledge(data_root=tmp_path)
     source=kb.add_text('Note','Alice works at Acme.')['source_id']
     monkeypatch.setattr(hermes_tasks,'knowledge',lambda: kb)

@@ -7,8 +7,8 @@ from unittest.mock import Mock
 from google.genai import types
 import pytest
 
-from hermes_personal_agent import desktop_controls as controls
-from hermes_personal_agent import desktop_live as live
+from personal_agent import desktop_controls as controls
+from personal_agent import desktop_live as live
 
 
 def test_lips_follow_dac_time_not_microphone_or_network(monkeypatch):
@@ -196,7 +196,7 @@ def test_browser_and_named_windows_apps_are_launched_without_shell_arguments(mon
 
 @pytest.mark.asyncio
 async def test_named_controls_keep_the_selected_window_between_read_and_press(monkeypatch):
-    from hermes_personal_agent import desktop_accessibility
+    from personal_agent import desktop_accessibility
     agent = live.DesktopLive(Mock())
     agent.mode = 'control'
     agent.windows = {'42-123':'Browser fixture'}
@@ -304,7 +304,7 @@ def test_invalid_session_never_opens_devices():
 
 def test_windowless_and_legacy_windows_output(monkeypatch):
     import io
-    from hermes_personal_agent.desktop_app import configure_desktop_streams
+    from personal_agent.desktop_app import configure_desktop_streams
     buffer = io.BytesIO()
     redirected = io.TextIOWrapper(buffer, encoding='cp1252')
     with monkeypatch.context() as context:

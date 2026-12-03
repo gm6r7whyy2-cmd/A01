@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><meta
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self' file:; img-src 'self' file: data:"
-  /><title>AgentOS</title>
+  /><title>A01</title>
   <style>
     * {
       box-sizing: border-box;
@@ -189,7 +189,7 @@
     function request(action, payload) {
       if (busy) return;
       setBusy(true);
-      AgentOS.submit(action, typeof payload === 'string' ? payload : JSON.stringify(payload || {}));
+      A01.submit(action, typeof payload === 'string' ? payload : JSON.stringify(payload || {}));
     }
     function show(name) {
       page = name;
@@ -211,7 +211,7 @@
       const r = JSON.parse(raw);
       if (r.error) {
         el('state').textContent = r.error;
-        if (!AgentOS.paired()) {
+        if (!A01.paired()) {
           connected = false;
           el('pair').hidden = false;
         }
@@ -286,8 +286,8 @@
       el('read-answer').textContent = 'Javobni tinglash';
       if (event === 'error') el('voice-note').textContent = value;
     }
-    el('dictate').onclick = () => AgentOS.dictate();
-    el('read-answer').onclick = () => AgentOS.readAloud(el('answer').textContent);
+    el('dictate').onclick = () => A01.dictate();
+    el('read-answer').onclick = () => A01.readAloud(el('answer').textContent);
     el('connection').onclick = () => {
       el('pair').hidden = !el('pair').hidden;
     };
@@ -310,7 +310,7 @@
     };
     document.querySelectorAll('[data-page]').forEach((b) => (b.onclick = () => show(b.dataset.page)));
     show('news');
-    if (AgentOS.paired()) request('status');
+    if (A01.paired()) request('status');
     else {
       el('state').textContent = 'Kompyuterga ulaning';
       el('pair').hidden = false;

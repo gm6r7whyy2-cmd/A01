@@ -6,8 +6,8 @@ import tempfile
 from datetime import datetime,timezone
 from pathlib import Path
 
-from hermes_personal_agent.cli import backup
-from hermes_personal_agent.voice_common import APP_HOME
+from personal_agent.cli import backup
+from personal_agent.voice_common import APP_HOME
 
 directory=Path(os.environ.get('HPA_BACKUP_DIR') or APP_HOME/'backups').expanduser().resolve()
 directory.mkdir(parents=True,exist_ok=True,mode=0o700)

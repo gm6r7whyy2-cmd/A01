@@ -15,7 +15,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='hpa-web-review-') as private:
         env=dict(os.environ,HPA_HOME=private,HERMES_HOME=private,HERMES_BIN=str(Path(private)/'missing-hermes'),PYTHONUTF8='1')
         with (Path(private)/'server.log').open('w',encoding='utf-8') as log:
-            process=subprocess.Popen([sys.executable,'-m','hermes_personal_agent.cli','web','--no-browser','--port','8799'],
+            process=subprocess.Popen([sys.executable,'-m','personal_agent.cli','web','--no-browser','--port','8799'],
                 env=env,stdout=log,stderr=log,creationflags=0x08000000 if os.name=='nt' else 0)
             try:
                 url=None

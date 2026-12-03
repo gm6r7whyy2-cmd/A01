@@ -9,7 +9,7 @@ from filelock import FileLock
 from telethon import TelegramClient
 from telethon.errors import SessionPasswordNeededError
 
-from hermes_personal_agent.voice_common import CONFIG, STATE, credentials
+from personal_agent.voice_common import CONFIG, STATE, credentials
 
 
 async def main():

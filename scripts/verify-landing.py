@@ -1,0 +1,64 @@
+"""Verify the published A01 landing at desktop and phone sizes."""
+import os
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import sync_playwright
+
+
+class SiteHandler(SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+
+def verify(browser, url, width, height, device):
+    page = browser.new_page(viewport={'width': width, 'height': height}, reduced_motion='reduce')
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(url, wait_until='networkidle')
+    assert 'A01' in page.title()
+    assert page.locator('h1').count() == 1
+    assert page.locator('.art img').evaluate('(img) => img.complete && !!img.naturalWidth')
+    assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
+    assert page.locator('link[rel="icon"]').get_attribute('href') == './assets/mark.png'
+
+    out = os.getenv('A01_SITE_SCREENSHOTS')
+    if out:
+        directory = Path(out)
+        directory.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=directory / f'{device}.png', full_page=True)
+
+    page.get_by_role('tab', name='Xotira').click()
+    assert page.get_by_role('tabpanel').get_by_role('heading', name='Javobni manbasi bilan oling.').is_visible()
+    page.keyboard.press('ArrowRight')
+    assert page.get_by_role('tab', name='Telegram').get_attribute('aria-selected') == 'true'
+    page.keyboard.press('End')
+    assert page.get_by_role('tabpanel').get_by_role('heading', name='Yangilikni manbasigacha kuzating.').is_visible()
+    page.get_by_text('Ma’lumotlarim qayerda saqlanadi?').click()
+    assert page.get_by_text('Profil, sessiyalar va bilimlar kompyuteringizdagi', exact=False).is_visible()
+    assert page.get_by_role('link', name='Windows x64 · O‘rnatuvchi').get_attribute('href').endswith('A01-Setup.exe')
+    assert not errors, errors
+    page.close()
+
+
+def main():
+    directory = Path(__file__).resolve().parents[1] / 'site'
+    handler = partial(SiteHandler, directory=directory)
+    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as pw:
+                with pw.chromium.launch() as browser:
+                    url = f'http://127.0.0.1:{server.server_port}/'
+                    verify(browser, url, 1440, 900, 'desktop')
+                    verify(browser, url, 390, 844, 'mobile')
+        finally:
+            server.shutdown()
+    print('A01 landing: desktop, mobile, keyboard, FAQ, assets and reduced motion passed')
+
+
+if __name__ == '__main__':
+    main()

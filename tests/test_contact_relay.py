@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 import pytest
-from hermes_personal_agent.telegram_agent import TelegramAgent
+from personal_agent.telegram_agent import TelegramAgent
 
 
 @pytest.mark.asyncio
@@ -15,7 +15,7 @@ async def test_only_explicit_relay_is_forwarded(decision, expected):
     text = 'Egaga uchrashuv ertaga ekanini ayting'
     event = SimpleNamespace(raw_text=text, message=SimpleNamespace(voice=False, audio=False),
         chat_id=222, sender_id=222, id=3, is_private=True)
-    with patch('hermes_personal_agent.telegram_agent.run_task', new_callable=AsyncMock,
+    with patch('personal_agent.telegram_agent.run_task', new_callable=AsyncMock,
                return_value={'ok': True, 'text': decision}) as classify:
         await agent.relay_incoming(event)
     assert agent.notify.await_count == int(expected)

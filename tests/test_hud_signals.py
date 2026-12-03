@@ -1,6 +1,6 @@
 import pytest
 
-from hermes_personal_agent import desktop_tasks, hermes_tasks, hud_signals, media_knowledge, setup_bot, wiki_store
+from personal_agent import desktop_tasks, hermes_tasks, hud_signals, media_knowledge, setup_bot, wiki_store
 
 
 @pytest.fixture
@@ -96,7 +96,7 @@ async def test_media_description_and_original_are_in_the_same_vault(local, monke
 
 
 def test_reply_requires_single_cited_story_in_same_sentence():
-    from hermes_personal_agent.hud_stories import References
+    from personal_agent.hud_stories import References
     parser = References('https://kun.uz/b')
     parser.feed('<p><a href="/a">Bayonotga</a> javoban senator nutq so‘zladi.</p>'
                 '<p><a href="/c">Bayonot.</a> Keyin javob berdi.</p>'
@@ -106,7 +106,7 @@ def test_reply_requires_single_cited_story_in_same_sentence():
 
 
 def test_display_translation_retains_original_and_uzbek_sources(monkeypatch):
-    from hermes_personal_agent import hud_translation
+    from personal_agent import hud_translation
     monkeypatch.setattr(hud_translation, 'translate', lambda text, lang: 'Tarjima ' + text)
     service = hud_translation.UzbekDisplay()
     try:
@@ -131,7 +131,7 @@ def test_map_rejects_legacy_entertainment_and_keeps_political_items(local):
 
 
 def test_city_camera_requires_decoded_public_frame(monkeypatch):
-    from hermes_personal_agent import observations
+    from personal_agent import observations
     monkeypatch.setattr(observations,'capture_stream',lambda item,url: None)
     with pytest.raises(ValueError):
         observations.tashkent_camera(observations.CITY_CAMERAS[0])
@@ -139,7 +139,7 @@ def test_city_camera_requires_decoded_public_frame(monkeypatch):
 
 def test_tashkent_gtfs_matches_scheduled_destination_and_rejects_stale_positions():
     pb = pytest.importorskip('google.transit.gtfs_realtime_pb2')
-    from hermes_personal_agent.tashkent_gps import read_vehicles
+    from personal_agent.tashkent_gps import read_vehicles
 
     feed = pb.FeedMessage()
     feed.header.gtfs_realtime_version = '2.0'
@@ -167,8 +167,8 @@ def test_tashkent_gtfs_matches_scheduled_destination_and_rejects_stale_positions
 def test_tashkent_midnight_expires_previous_day_even_offline(local, monkeypatch):
     import json
     from datetime import datetime, timedelta, timezone
-    from hermes_personal_agent import hud_evidence, trend_radar
-    from hermes_personal_agent.database import connect
+    from personal_agent import hud_evidence, trend_radar
+    from personal_agent.database import connect
 
     midnight = datetime(2026, 12, 1, 19, tzinfo=timezone.utc)
     before = midnight - timedelta(seconds=1)

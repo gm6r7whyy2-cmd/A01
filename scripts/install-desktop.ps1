@@ -9,11 +9,11 @@ try {
     uv sync --frozen --inexact --extra calls --extra desktop --extra semantic
     if ($LASTEXITCODE -ne 0) { throw 'Desktop kutubxonasi ornatilmadi.' }
 } finally { Pop-Location }
-if (-not $InstanceHome) { $InstanceHome = (& $pythonPath -c 'from hermes_personal_agent.voice_common import APP_HOME; print(APP_HOME)').Trim() }
+if (-not $InstanceHome) { $InstanceHome = (& $pythonPath -c 'from personal_agent.voice_common import APP_HOME; print(APP_HOME)').Trim() }
 $resolvedHome = [IO.Path]::GetFullPath($InstanceHome)
 if (-not (Test-Path -LiteralPath (Join-Path $resolvedHome 'config.json'))) { throw 'Tanlangan nusxaning config.json fayli topilmadi.' }
 function Quote-Vbs([string]$value) { return '"' + $value.Replace('"','""') + '"' }
-$command = '"' + $pythonwPath + '" -m hermes_personal_agent.cli desktop'
+$command = '"' + $pythonwPath + '" -m personal_agent.cli desktop'
 $launcher = Join-Path $resolvedHome 'desktop.vbs'
 $script = 'Set shell = CreateObject("WScript.Shell")' + "`r`n"
 $script += 'shell.Environment("PROCESS")("PYTHONUTF8") = "1"' + "`r`n"
@@ -30,7 +30,7 @@ $shortcut.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
 $shortcut.Arguments = '"' + $launcher + '"'
 $shortcut.WorkingDirectory = $repositoryRoot
 $shortcut.Description = 'Yordamchi: local va VPS boshqaruvi, vazifalar, kalendar va xotira'
-$shortcut.IconLocation = (Join-Path $repositoryRoot 'src\hermes_personal_agent\desktop\app.ico') + ',0'
+$shortcut.IconLocation = (Join-Path $repositoryRoot 'src\personal_agent\desktop\app.ico') + ',0'
 $shortcut.Save()
 # Only the two shortcuts explicitly replaced by the owner are removed.
 foreach ($name in @('Yordamchini ishga tushirish.lnk', 'Yordamchini toxtatish.lnk')) {
