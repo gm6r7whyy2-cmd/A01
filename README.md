@@ -1,6 +1,7 @@
 <div align="center">
   <img src="src/hermes_personal_agent/desktop/phone-icon-512.png" width="112" height="112" alt="AgentOS logotipi">
   <h1>AgentOS</h1>
+  <p><a href="https://github.com/xamidjonovk/AgentOS/actions/workflows/ci.yml"><img src="https://github.com/xamidjonovk/AgentOS/actions/workflows/ci.yml/badge.svg" alt="Platforma sinovlari"></a></p>
   <p><strong>Kompyuteringizda ishlaydigan shaxsiy AI yordamchi.</strong></p>
   <p>Suhbat, ovoz, Telegram, xotira va telefoningizdagi boshqaruv — o‘zbek tilida.</p>
   <p><a href="#ornatish">O‘rnatish</a> · <a href="#telefonni-ulash">Telefonni ulash</a> · <a href="docs/architecture.md">Arxitektura</a> · <a href="https://github.com/xamidjonovk/AgentOS/releases">Relizlar</a></p>
