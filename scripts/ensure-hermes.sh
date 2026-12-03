@@ -2,6 +2,7 @@
 set -euo pipefail
 : "${HERMES_HOME:?Hermes instance path is missing}"
 ref=bf0203a794a07aac3ff764972ab9087baa4e4f4e
+installer_hash=99cb3691d55019c6973a7acb775a915648666cc24e483ca827a1cdbb3531a674
 mkdir -p "$HERMES_HOME"
 staging="$(mktemp -d "$HERMES_HOME/.a01-bootstrap.XXXXXXXX")"
 trap 'rm -rf -- "$staging"' EXIT
@@ -27,6 +28,7 @@ download() {
 
 mark start installer
 download "https://raw.githubusercontent.com/NousResearch/hermes-agent/$ref/scripts/install.sh" "$setup_file"
+printf '%s  %s\n' "$installer_hash" "$setup_file" | /usr/bin/shasum -a 256 -c -
 mark done installer
 
 mark start prerequisites
