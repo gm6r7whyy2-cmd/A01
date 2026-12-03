@@ -67,10 +67,13 @@ async def test_incoming_contact_call_uses_restricted_contact_bridge():
     service = Service.__new__(Service)
     service.owner_id = 111
     service.call_task = None
+    invitation = SimpleNamespace(outgoing=False,wait_data=asyncio.get_running_loop().create_future())
+    service.calls = SimpleNamespace(_p2p_configs={222:invitation})
     service.agent = SimpleNamespace(store=SimpleNamespace(data={'paused': False}))
     service.start_call = AsyncMock(return_value={'ok': True})
     assert (await service.accept_incoming(222))['ok']
     assert service.start_call.await_args.kwargs['target'] == 222
+    assert service.start_call.await_args.kwargs['incoming'] is invitation
     assert 'kiruvchi' in service.start_call.await_args.kwargs['reason']
 
 
@@ -85,3 +88,35 @@ async def test_incoming_call_cannot_replace_active_call():
     finally:
         service.call_task.cancel()
         await asyncio.gather(service.call_task, return_exceptions=True)
+
+
+@pytest.mark.asyncio
+async def test_incoming_call_uses_verified_peer_without_looking_it_up():
+    invitation = SimpleNamespace(outgoing=False,wait_data=asyncio.get_running_loop().create_future())
+    service = Service.__new__(Service)
+    service.owner_id = 111
+    service.call_task = service.bridge = service.agent = None
+    service.call_lock = asyncio.Lock()
+    service.client = SimpleNamespace(get_entity=AsyncMock())
+    service.calls = SimpleNamespace(_p2p_configs={111:invitation})
+    with patch.object(CallBridge,'run',new_callable=AsyncMock):
+        assert (await service.accept_incoming(111))['ok']
+        await service.call_task
+    assert service.bridge.incoming is invitation and service.bridge.is_owner
+    service.client.get_entity.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_incoming_call_does_not_ring_back():
+    from contextlib import asynccontextmanager
+    from hermes_personal_agent import voice_service
+    @asynccontextmanager
+    async def voice(*_):
+        yield SimpleNamespace()
+    calls = SimpleNamespace(_p2p_configs={},play=AsyncMock(),leave_call=AsyncMock())
+    bridge = CallBridge(calls,111,incoming=object())
+    with patch.object(voice_service,'connect_voice',voice):
+        await bridge.run()
+    assert not bridge.ever_connected
+    calls.play.assert_not_awaited()
+    calls.leave_call.assert_not_awaited()

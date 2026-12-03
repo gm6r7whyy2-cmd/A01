@@ -24,10 +24,10 @@ def export(destination):
     # No original author email, private remote, hooks, reflog or commit objects are copied.
     subprocess.run(['git','-C',str(destination),'add','.'],check=True,capture_output=True)
     import os
-    env=dict(os.environ,GIT_AUTHOR_NAME='Project Contributors',GIT_AUTHOR_EMAIL='contributors@example.invalid',
-             GIT_COMMITTER_NAME='Project Contributors',GIT_COMMITTER_EMAIL='contributors@example.invalid')
+    env=dict(os.environ,GIT_AUTHOR_NAME='Komiljon Xamidjonov',GIT_AUTHOR_EMAIL='xamidjonovk@users.noreply.github.com',
+             GIT_COMMITTER_NAME='Komiljon Xamidjonov',GIT_COMMITTER_EMAIL='xamidjonovk@users.noreply.github.com')
     subprocess.run(['git','-C',str(destination),'-c','commit.gpgsign=false','-c','core.hooksPath=/dev/null',
-                    'commit','-m','Prepare portable personal assistant for learners'],check=True,env=env,capture_output=True)
+                    'commit','-m','Prepare AgentOS for distribution'],check=True,env=env,capture_output=True)
     return {'repository':str(destination),'files':audit['files_checked'],'old_history_included':False,'published':False}
 
 if __name__=='__main__':

@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from filelock import FileLock, Timeout
 from telethon import TelegramClient
 from telethon.errors import SessionPasswordNeededError, FloodWaitError
-from .voice_common import APP_HOME, STATE, CONFIG, HERMES_HOME, find_hermes, save_config
+from .voice_common import APP_HOME, STATE, CONFIG, HERMES_HOME, TelegramSetupError, find_hermes, save_config, telegram_api_credentials
 
 PROVIDERS = {'openai-codex', 'anthropic'}
 AUTH_HOSTS = {'auth.openai.com', 'claude.ai', 'console.anthropic.com', 'platform.claude.com'}
@@ -53,9 +53,12 @@ class SetupWizard:
         self.lock = asyncio.Lock()
 
     def status(self):
+        from .services import telegram_startup_issue
+        telegram_issue = telegram_startup_issue(STATE)
         return {'hermes_installed':find_hermes().is_file(), 'auth':dict(self.auth),
                 'telegram_phase': self.telegram_phase,
-                'telegram_connected':bool(not self.client and CONFIG.get('owner_id') and CONFIG.get('agent_id') and (STATE/'telegram.json').exists()),
+                'telegram_connected':bool(not self.client and CONFIG.get('owner_id') and CONFIG.get('agent_id') and not telegram_issue),
+                'telegram_repair_available':bool(CONFIG.get('owner_id') and CONFIG.get('agent_id') and (STATE/'telegram.session').is_file()),
                 'voice_mode':CONFIG.get('setup_voice_mode', 'browser'),
                 'gemini_key_present':bool(os.environ.get('GEMINI_API_KEY')),
                 'completed':bool(CONFIG.get('setup_completed')), 'provider':CONFIG.get('hermes_provider','openai-codex'),
@@ -167,6 +170,42 @@ class SetupWizard:
         self.pending_credentials=None;self.telegram_phase='idle'
         if self.telegram_lock:self.telegram_lock.release();self.telegram_lock=None
 
+    async def repair_telegram(self, data):
+        """Restore local API settings only for the existing verified Telegram identities."""
+        async with self.lock:
+            await self.disconnect_telegram()
+            await self.ensure_stopped()
+            if not self.status()['telegram_repair_available']:
+                raise TelegramSetupError('telegram_session')
+            settings = telegram_api_credentials(data.get('api_id'), data.get('api_hash'))
+            from .services import clear_telegram_startup_issue
+            try:
+                with FileLock(str(STATE/'runtime.lock'), timeout=0):
+                    client = self.client_factory(str(STATE/'telegram'), settings['api_id'], settings['api_hash'],
+                        device_model='Yordamchi Setup', flood_sleep_threshold=0)
+                    try:
+                        async with asyncio.timeout(25):
+                            await client.connect()
+                            if not await client.is_user_authorized():
+                                raise TelegramSetupError('telegram_session')
+                            me = await client.get_me()
+                            owner = me if me and me.id == CONFIG['owner_id'] else await client.get_entity(CONFIG.get('owner_username') or CONFIG['owner_id'])
+                            if (not me or me.bot or owner.bot
+                                    or me.id != CONFIG['agent_id'] or owner.id != CONFIG['owner_id']):
+                                raise TelegramSetupError('telegram_identity')
+                        private_json(STATE/'telegram.json', settings)
+                        clear_telegram_startup_issue(STATE)
+                    finally:
+                        with contextlib.suppress(Exception):
+                            await client.disconnect()
+            except Timeout:
+                raise ValueError('Telegram xizmati ishlayapti. U to‘xtagach qayta urinib ko‘ring.') from None
+            except TelegramSetupError:
+                raise
+            except Exception:
+                raise ValueError('Telegram sessiyasi tekshirilmadi. API ma’lumotlari va internetni tekshiring.') from None
+            return {'phase':'connected'}
+
     async def telegram_code(self, data):
         async with self.lock:
             await self.disconnect_telegram();await self.ensure_stopped()
@@ -218,16 +257,19 @@ class SetupWizard:
 
     async def telegram_owner(self, username):
         async with self.lock:
-            if not isinstance(username,str) or not re.fullmatch(r'@?[A-Za-z][A-Za-z0-9_]{3,31}',username):raise ValueError('Asosiy Telegram username’ini kiriting')
+            if not isinstance(username,str) or username != 'me' and not re.fullmatch(r'@?[A-Za-z][A-Za-z0-9_]{3,31}',username):raise ValueError('Asosiy Telegram username’ini kiriting')
             if not self.client or time.monotonic()>self.expires:
                 await self.disconnect_telegram();raise ValueError('Avval Telegram loginini bajaring')
             try:
-                me=await self.client.get_me();owner=await self.client.get_entity(username.lstrip('@'))
-                if me.bot or getattr(owner,'bot',False) or not getattr(owner,'first_name',None) or me.id==owner.id:
-                    raise ValueError('Asosiy va yordamchi akkauntlar ikki alohida inson akkaunti bo‘lsin')
+                me = await self.client.get_me()
+                owner = me if username == 'me' else await self.client.get_entity(username.lstrip('@'))
+                if me.bot or getattr(owner,'bot',False) or (owner.id != me.id and not getattr(owner,'first_name',None)):
+                    raise ValueError('Egasi sifatida inson akkauntini tanlang.')
                 private_json(STATE/'telegram.json',self.pending_credentials)
                 save_config({'agent_id':me.id,'agent_username':me.username or '',
                              'owner_id':owner.id,'owner_username':owner.username or username.lstrip('@')})
+                from .services import clear_telegram_startup_issue
+                clear_telegram_startup_issue(STATE)
             except ValueError:raise
             except Exception:raise ValueError('Asosiy akkaunt topilmadi. Username va kontaktni tekshiring') from None
             await self.disconnect_telegram()

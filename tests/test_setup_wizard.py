@@ -33,9 +33,43 @@ async def test_telegram_two_factor_and_owner_verification_without_secret_respons
     assert (await instance.telegram_verify({'code':'12345'}))['phase']=='password'
     client.sign_in.side_effect=None
     assert (await instance.telegram_verify({'password':'test-password'}))['phase']=='owner'
+    (state/'telegram.session').touch()
     assert (await instance.telegram_owner('@owner_example'))['phase']=='connected'
     assert instance.status()['telegram_connected']
     assert instance.client is None and instance.telegram_lock is None
+    client.disconnect.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_repair_reuses_verified_session_without_requesting_code(wizard):
+    instance, client, state = wizard
+    (state/'telegram.session').write_bytes(b'fixture')
+    (state/'telegram-startup-error').write_text('telegram_credentials')
+    setup.CONFIG.update(agent_id=123, owner_id=456, owner_username='owner_example')
+    client.is_user_authorized.return_value = True
+    assert instance.status()['telegram_repair_available']
+    assert not instance.status()['telegram_connected']
+
+    result = await instance.repair_telegram({'api_id':'12345','api_hash':'a'*32})
+
+    assert result == {'phase':'connected'}
+    assert instance.status()['telegram_connected']
+    assert json.loads((state/'telegram.json').read_text()) == {'api_id':12345, 'api_hash':'a'*32}
+    assert (state/'telegram.session').read_bytes() == b'fixture'
+    assert not (state/'telegram-startup-error').exists()
+    client.send_code_request.assert_not_awaited()
+    client.disconnect.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_repair_rejects_mismatched_session_id(wizard):
+    instance, client, state = wizard
+    (state/'telegram.session').touch()
+    setup.CONFIG.update(agent_id=999, owner_id=456)
+    client.is_user_authorized.return_value = True
+    with pytest.raises(setup.TelegramSetupError, match='mos kelmadi'):
+        await instance.repair_telegram({'api_id':'12345','api_hash':'a'*32})
+    assert not (state/'telegram.json').exists()
     client.disconnect.assert_awaited_once()
 
 @pytest.mark.asyncio
@@ -50,15 +84,15 @@ async def test_existing_other_phone_never_overwrites_credentials(wizard):
     assert instance.client is None
 
 @pytest.mark.asyncio
-async def test_rejects_invalid_api_and_same_owner(wizard):
+async def test_rejects_invalid_api_and_bot_owner(wizard):
     instance,client,_=wizard
     with pytest.raises(ValueError):await instance.telegram_code({'api_id':'bad','api_hash':'bad','phone':'bad'})
     client.connect.assert_not_awaited()
     await instance.telegram_code({'api_id':'123','api_hash':'a'*32,'phone':'+15550001111'})
-    client.get_entity.return_value.id=123
-    with pytest.raises(ValueError,match='alohida'):await instance.telegram_owner('owner_example')
+    client.get_entity.return_value.bot=True
+    with pytest.raises(ValueError,match='inson'):await instance.telegram_owner('owner_example')
     assert instance.client is client
-    client.get_entity.return_value.id=456
+    client.get_entity.return_value.bot=False
     assert (await instance.telegram_owner('owner_corrected'))['phase']=='connected'
     assert instance.client is None
 
@@ -180,3 +214,13 @@ async def test_anthropic_runner_never_inherits_api_billing_key(monkeypatch):
     assert result['ok']
     assert captured['args'][captured['args'].index('--provider')+1]=='anthropic'
     assert 'ANTHROPIC_API_KEY' not in captured['env'] and 'ANTHROPIC_TOKEN' not in captured['env']
+
+
+@pytest.mark.asyncio
+async def test_single_account_without_username(wizard):
+    instance,client,_=wizard
+    client.get_me.return_value.username=None
+    await instance.telegram_code({'api_id':'123','api_hash':'a'*32,'phone':'+15550001111'})
+    assert (await instance.telegram_owner('me'))['phase']=='connected'
+    assert setup.CONFIG['owner_id'] == setup.CONFIG['agent_id'] == 123
+    client.get_entity.assert_not_awaited()

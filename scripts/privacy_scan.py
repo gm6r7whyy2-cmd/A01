@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 
 SKIP = {'.git', '.venv', '.validation', '.private-local', '.deployment', '.transfer',
-        '.state', '__pycache__', 'dist', '.pytest_cache', '.impeccable'}
+        '.state', '__pycache__', 'dist', '.pytest_cache', '.ruff_cache'}
 RULES = {
     'provider-key': r'\b(?:AIza[\w-]{30,}|sk-(?:proj-)?[\w-]{24,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})',
     'telegram-token': r'\b\d{8,12}:[A-Za-z0-9_-]{30,}',
@@ -19,7 +19,7 @@ RULES = {
     'phone': r'(?<!\w)\+998[\s-]*\d{2}[\s-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}\b',
     'credential-assignment': r'''(?i)["']?(?:api_hash|access_token|refresh_token|password)["']?\s*[:=]\s*["'][A-Za-z0-9_./+\-=]{20,}["']''',
 }
-SENSITIVE_NAMES = {'telegram.json', 'auth.json', 'control-token', 'config.json', 'voice_config.json', '.env'}
+SENSITIVE_NAMES = {'telegram.json', 'auth.json', 'control-token', 'config.json', 'voice_config.json', 'phone-link.json', 'telegram-remote.json', '.env'}
 
 def git(root, *args):
     return subprocess.check_output(['git', '-C', str(root), *args], stderr=subprocess.DEVNULL)
@@ -54,6 +54,33 @@ def inspect(data, location, known=()):
         if value.casefold() in text.casefold(): findings.append({'path': location, 'kind': 'known-private-value'})
     return findings
 
+def private_file(path):
+    return (path.name in SENSITIVE_NAMES or '.session' in path.name
+            or path.suffix.casefold() in {'.key', '.pem', '.p12', '.pfx', '.db', '.sqlite', '.sqlite3', '.log'}
+            or (path.name.startswith('.env.') and path.name != '.env.example'))
+
+
+def candidates(root):
+    if (root / '.git').exists():
+        raw = git(root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard')
+        names = (root / name for name in raw.decode('utf-8').split('\0') if name)
+        return sorted({path for path in names if path.is_file() or path.is_symlink()})
+    paths = []
+    for directory, dirs, names in os.walk(root, followlinks=False):
+        dirs[:] = [name for name in dirs if name not in SKIP and not name.endswith('.egg-info')]
+        paths.extend(Path(directory) / name for name in names)
+    return sorted(paths)
+
+
+def inspect_path(path, root, known=()):
+    relative = path.relative_to(root)
+    if path.is_symlink() or any(parent.is_symlink() for parent in path.parents if root in parent.parents):
+        return [{'path':str(relative),'kind':'symlink'}]
+    if private_file(path):
+        return [{'path':str(relative),'kind':'private-file'}]
+    return inspect(path.read_bytes(), str(relative), known)
+
+
 def scan(root, history=False, known=()):
     root=Path(root).resolve(); findings=[]; count=0
     if history:
@@ -61,20 +88,12 @@ def scan(root, history=False, known=()):
             oid, _, path=line.partition(' ')
             if not path or git(root, 'cat-file', '-t', oid).strip() != b'blob': continue
             count+=1; findings+=inspect(git(root, 'cat-file', 'blob', oid), oid[:12]+':'+path, known)
-            if Path(path).name in SENSITIVE_NAMES or '.session' in Path(path).name:
+            if private_file(Path(path)):
                 findings.append({'path': oid[:12]+':'+path, 'kind':'private-file'})
     else:
-        design=root/'.impeccable/design.json'
-        if design.is_file():
-            count+=1;findings+=inspect(design.read_bytes(),'.impeccable/design.json',known)
-        for directory,dirs,names in os.walk(root,followlinks=False):
-            dirs[:]=[name for name in dirs if name not in SKIP and not name.endswith('.egg-info')]
-            for name in names:
-                file=Path(directory)/name;relative=file.relative_to(root)
-                if file.is_symlink(): findings.append({'path':str(relative),'kind':'symlink'}); continue
-                if file.name in SENSITIVE_NAMES or '.session' in file.name:
-                    findings.append({'path':str(relative),'kind':'private-file'})
-                count+=1; findings+=inspect(file.read_bytes(), str(relative), known)
+        for file in candidates(root):
+            count += 1
+            findings += inspect_path(file, root, known)
     return {'files_checked':count,'findings':findings,'ok':not findings}
 
 if __name__=='__main__':

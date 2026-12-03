@@ -24,7 +24,7 @@ class NativePlayback:
     @property
     def command(self):
         # Only an internally generated private path is passed to the shell.
-        return 'cat -- ' + shlex.quote(self.path)
+        return 'cat ' + shlex.quote(self.path)
 
     def start(self):
         self.thread.start()

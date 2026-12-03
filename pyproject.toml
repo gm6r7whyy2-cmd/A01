@@ -4,8 +4,9 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hermes-personal-agent"
-version = "0.5.1"
-description = "A personal Telegram voice agent with Hermes and local evidence-based memory"
+version = "0.11.0"
+description = "AgentOS personal AI workspace with Telegram, voice, and a phone companion"
+authors = [{name = "Komiljon Xamidjonov"}]
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 dependencies = [
@@ -25,7 +26,22 @@ dev = [
     "playwright>=1.55,<2",
 ]
 desktop = [
+    "imageio-ffmpeg>=0.6,<1",
     "pywebview>=6.2.1,<7",
+    "sounddevice>=0.5,<1",
+    "pynput>=1.8,<2",
+    "uiautomation>=2.0.28,<3; sys_platform == 'win32'",
+    "pillow>=11,<13",
+    "paramiko>=3.5,<5",
+    "cryptography>=43",
+    "qrcode>=8,<9",
+    "ruamel.yaml>=0.18,<0.20",
+    "ctranslate2>=4.8.3,<5",
+    "sentencepiece==0.2.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "sentencepiece>=0.2.1,<1; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "py3langid>=0.3,<1",
+    "huggingface-hub>=0.30,<2",
+    "gtfs-realtime-bindings>=1.0,<2",
 ]
 
 [project.scripts]
@@ -35,7 +51,7 @@ hpa = "hermes_personal_agent.cli:main"
 packages = ["src/hermes_personal_agent"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "scripts", "tests", "docs", "README.md", "LICENSE", "SECURITY.md", "PRODUCT.md", "DESIGN.md", ".impeccable/design.json", "start-web.cmd", "pyproject.toml", "uv.lock", "Dockerfile", "compose.yaml", "compose.coolify.yaml", "docker-compose.prod.yml", "install.cmd", ".github", ".env.example", ".dockerignore", ".gitignore", ".gitattributes"]
+include = ["src", "android", "scripts", "tests", "docs", "README.md", "LICENSE", "SECURITY.md", "PRODUCT.md", "DESIGN.md", ".impeccable/design.json", "start-web.cmd", "pyproject.toml", "uv.lock", "Dockerfile", "compose.yaml", "compose.coolify.yaml", "docker-compose.prod.yml", "install.cmd", ".github", ".env.example", ".dockerignore", ".gitignore", ".gitattributes"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

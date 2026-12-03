@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="uz">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self' file:; img-src 'self' file: data:"
+  /><title>AgentOS</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #080e20;
+      color: #e9f2ff;
+      font:
+        16px system-ui,
+        sans-serif;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px;
+      border-bottom: 1px solid #283457;
+    }
+    header strong {
+      font-size: 22px;
+      letter-spacing: -1px;
+    }
+    header b {
+      color: #91dbff;
+    }
+    main {
+      padding: 18px;
+      max-width: 640px;
+      margin: auto;
+    }
+    h1 {
+      font-size: 30px;
+      font-weight: 600;
+      margin: 12px 0;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    p,
+    small {
+      color: #adbedb;
+      line-height: 1.55;
+    }
+    button,
+    textarea,
+    select {
+      font: inherit;
+      color: inherit;
+      border-radius: 12px;
+      border: 1px solid #384867;
+      background: #141f38;
+      padding: 12px;
+    }
+    button {
+      min-height: 46px;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    button.primary {
+      background: #3059bc;
+      border-color: #648cf2;
+    }
+    textarea,
+    select {
+      width: 100%;
+      margin: 0.4rem 0 1rem;
+    }
+    textarea {
+      min-height: 96px;
+    }
+    nav {
+      display: flex;
+      gap: 7px;
+      margin: 14px 0;
+    }
+    nav button {
+      flex: 1;
+    }
+    nav button[aria-current='true'] {
+      border-color: #739aff;
+      background: #212e57;
+    }
+    .hero {
+      position: relative;
+      min-height: 175px;
+      overflow: hidden;
+      border: 1px solid #384c76;
+      border-radius: 22px;
+      background: linear-gradient(110deg, #192956, #0b122a);
+    }
+    .hero canvas {
+      position: absolute;
+      right: -3%;
+      top: 0;
+      height: 100%;
+      width: 52%;
+      object-fit: cover;
+      mask-image: linear-gradient(90deg, transparent, #000 30%);
+    }
+    .hero div {
+      position: relative;
+      width: 59%;
+      padding: 14px;
+    }
+    .card {
+      border: 1px solid #293952;
+      border-radius: 16px;
+      background: #101a30;
+      margin: 12px 0;
+      padding: 16px;
+    }
+    pre {
+      white-space: pre-wrap;
+      font: inherit;
+      line-height: 1.55;
+    }
+    label {
+      display: block;
+    }
+    article + article {
+      border-top: 1px solid #26334e;
+      margin-top: 12px;
+      padding-top: 12px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+  <header>
+    <strong>Agent<b>OS</b></strong
+    ><button id="connection">Ulanish</button>
+  </header>
+  <main>
+    <section class="hero">
+      <canvas id="jarvis-face" role="img" aria-label="Ovozli yordamchi"></canvas>
+      <div>
+        <h1>Jonli HUD</h1>
+        <p id="state">Kompyuterga ulanmoqda…</p>
+      </div>
+    </section>
+    <nav>
+      <button data-page="news">Yangiliklar</button><button data-page="chat">Suhbat</button
+      ><button data-page="search">Xotira</button>
+    </nav>
+    <section id="pair" class="card" hidden>
+      <h2>Kompyuter bilan juftlash</h2>
+      <p>
+        Kompyuterda Sozlamalar → Android ulanishini oching. Bitta Wi-Fi tarmog‘ida juftlash kodini bu
+        yerga kiriting.
+      </p>
+      <textarea id="code" placeholder="Juftlash kodi" aria-label="Juftlash kodi"></textarea
+      ><button id="connect" class="primary">Ulash</button> <button id="unlink">Uzish</button>
+    </section>
+    <section id="feed" class="card">
+      <h2>Bugungi yangiliklar</h2>
+      <div id="articles"></div>
+      <button id="reload">Yangilash</button>
+    </section>
+    <section id="ask" class="card" hidden>
+      <label id="projectLabel">Loyiha<select id="project"></select></label
+      ><label id="promptLabel" for="prompt">Savol</label><textarea id="prompt"></textarea
+      ><button class="primary" id="submit">Yuborish</button>
+      <button id="dictate">Ovoz bilan yozish</button>
+      <pre id="answer" aria-live="polite"></pre>
+      <button id="read-answer" hidden>Javobni tinglash</button>
+      <p role="status" id="voice-note"></p>
+    </section>
+  </main>
+  <script src="agent-portrait-data.js"></script>
+  <script src="avatar.js"></script>
+  <script>
+    const el = (id) => document.getElementById(id);
+    let page = 'news',
+      busy = false,
+      connected = false;
+    function setBusy(value) {
+      busy = value;
+      for (const id of ['connect', 'submit', 'reload', 'unlink']) el(id).disabled = value;
+    }
+    function request(action, payload) {
+      if (busy) return;
+      setBusy(true);
+      AgentOS.submit(action, typeof payload === 'string' ? payload : JSON.stringify(payload || {}));
+    }
+    function show(name) {
+      page = name;
+      el('feed').hidden = name !== 'news';
+      el('ask').hidden = name === 'news';
+      el('projectLabel').hidden = name !== 'chat';
+      el('promptLabel').textContent =
+        name === 'search' ? 'Bilimlar omboridan qidirish' : 'Agentga savol';
+      el('answer').textContent = '';
+      el('read-answer').hidden = true;
+      el('voice-note').textContent = '';
+      document
+        .querySelectorAll('[data-page]')
+        .forEach((b) => b.setAttribute('aria-current', b.dataset.page === name));
+      if (name === 'news' && connected) request('news');
+    }
+    function receive(action, raw) {
+      setBusy(false);
+      const r = JSON.parse(raw);
+      if (r.error) {
+        el('state').textContent = r.error;
+        if (!AgentOS.paired()) {
+          connected = false;
+          el('pair').hidden = false;
+        }
+        return;
+      }
+      if (action === 'unlink') {
+        connected = false;
+        el('articles').replaceChildren();
+        el('answer').textContent = '';
+        el('project').replaceChildren();
+        el('state').textContent = 'Ulanish uzildi';
+        el('pair').hidden = false;
+        return;
+      }
+      if (action === 'pair' || action === 'status') {
+        connected = true;
+        el('pair').hidden = true;
+        el('code').value = '';
+        el('state').textContent = 'Shaxsiy profilingiz ulangan';
+        el('project').replaceChildren(new Option('Umumiy suhbat', ''));
+        for (const p of r.projects || []) el('project').add(new Option(p.name, p.id));
+        show(page);
+        return;
+      }
+      if (action === 'news') {
+        el('articles').replaceChildren();
+        for (const a of r.articles || []) {
+          const row = document.createElement('article'),
+            source = document.createElement('small'),
+            title = document.createElement('p');
+          source.textContent =
+            a.source +
+            ' · ' +
+            new Date(a.at).toLocaleTimeString('uz', {
+              timeZone: 'Asia/Tashkent',
+              hour: '2-digit',
+              minute: '2-digit',
+            });
+          title.textContent = a.title;
+          row.append(source, title);
+          el('articles').append(row);
+        }
+        if (!el('articles').children.length)
+          el('articles').textContent = 'Bugungi xabarlar hozircha kelmadi.';
+        return;
+      }
+      if (page !== action) return;
+      el('answer').textContent = r.text || '';
+      el('read-answer').hidden = !r.text;
+    }
+    let voiceTimer;
+    function onPhoneVoice(event, value) {
+      if (event === 'text') {
+        el('prompt').value = value;
+        el('voice-note').textContent = 'Matn tayyor. Yuborishdan oldin tekshirishingiz mumkin.';
+        return;
+      }
+      if (event === 'start') {
+        el('read-answer').textContent = 'Ovozni to‘xtatish';
+        return;
+      }
+      clearTimeout(voiceTimer);
+      if (event === 'word') {
+        window.jarvisFace?.setPose(0.65, 0.4);
+        voiceTimer = setTimeout(
+          () => window.jarvisFace?.setPose(0, 0),
+          Math.min(330, 60 + Number(value) * 35),
+        );
+        return;
+      }
+      window.jarvisFace?.setPose(0, 0);
+      el('read-answer').textContent = 'Javobni tinglash';
+      if (event === 'error') el('voice-note').textContent = value;
+    }
+    el('dictate').onclick = () => AgentOS.dictate();
+    el('read-answer').onclick = () => AgentOS.readAloud(el('answer').textContent);
+    el('connection').onclick = () => {
+      el('pair').hidden = !el('pair').hidden;
+    };
+    el('connect').onclick = () => request('pair', el('code').value);
+    el('unlink').onclick = () => request('unlink');
+    el('reload').onclick = () => {
+      if (connected) request('news');
+      else {
+        el('pair').hidden = false;
+        el('code').focus();
+      }
+    };
+    el('submit').onclick = () => {
+      if (!connected) {
+        el('pair').hidden = false;
+        return;
+      }
+      if (el('prompt').value.trim())
+        request(page, { text: el('prompt').value, project: page === 'chat' ? el('project').value : '' });
+    };
+    document.querySelectorAll('[data-page]').forEach((b) => (b.onclick = () => show(b.dataset.page)));
+    show('news');
+    if (AgentOS.paired()) request('status');
+    else {
+      el('state').textContent = 'Kompyuterga ulaning';
+      el('pair').hidden = false;
+    }
+    let day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' });
+    setInterval(() => {
+      const next = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' });
+      if (next !== day) {
+        el('articles').replaceChildren();
+        day = next;
+      }
+      if (connected && !document.hidden && page === 'news' && !busy) request('news');
+    }, 60000);
+  </script>
+</html>

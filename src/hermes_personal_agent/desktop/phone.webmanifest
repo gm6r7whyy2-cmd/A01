@@ -1,0 +1,16 @@
+{
+  "id": "/pair",
+  "name": "AgentOS",
+  "short_name": "AgentOS",
+  "description": "Suhbat, xotira va yangiliklarni kompyuteringizdan oching.",
+  "lang": "uz",
+  "start_url": "/pair",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080e20",
+  "theme_color": "#080e20",
+  "icons": [
+    {"src": "/phone-icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/phone-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

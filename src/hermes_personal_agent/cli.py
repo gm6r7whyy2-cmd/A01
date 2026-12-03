@@ -22,6 +22,9 @@ def memory(argv):
     s.add_parser('stats');s.add_parser('warmup');s.add_parser('attention');s.add_parser('retry-learning')
     for name in ['search','context']:
         a=s.add_parser(name);a.add_argument('query');a.add_argument('--limit',type=int,default=8)
+    for operation in ('watch-folder','unwatch-folder'):
+        s.add_parser(operation).add_argument('path')
+    s.add_parser('folders')
     a=s.add_parser('ingest');a.add_argument('path')
     a=s.add_parser('ingest-text');a.add_argument('--title',required=True);a.add_argument('--file',required=True);a.add_argument('--uri',required=True)
     a=s.add_parser('source');a.add_argument('id');a.add_argument('--offset',type=int,default=0);a.add_argument('--limit',type=int,default=6000)
@@ -34,6 +37,9 @@ def memory(argv):
     s.add_parser('wiki-pages')
     a=s.add_parser('wiki-page');a.add_argument('name')
     a=p.parse_args(argv)
+    if a.op in ('watch-folder','unwatch-folder','folders'):
+        from .inbox import edit_folder, folders
+        return {'folders':folders() if a.op=='folders' else edit_folder(a.path,a.op=='unwatch-folder')}
     if a.op=='stats':return k.stats()
     if a.op=='wiki-pages':return {'pages':k.wiki_pages()}
     if a.op=='wiki-page':return k.wiki_page(a.name)
@@ -129,7 +135,7 @@ def restore(path):
                 raise ValueError('Invalid backup path')
             target=(APP_HOME/name).resolve()
             if APP_HOME not in target.parents:raise ValueError('Invalid backup path')
-            allowed=(name in {'manifest.json','config.json','data/knowledge.sqlite3','data/scheduler.sqlite3','data/sessions.sqlite3','data/message-inbox.sqlite3'} or
+            allowed=(name in {'manifest.json','config.json','data/knowledge.sqlite3','data/scheduler.sqlite3','data/sessions.sqlite3','data/message-inbox.sqlite3','data/hud.sqlite3','data/desktop-tasks.sqlite3','data/telegram-workflows.sqlite3'} or
                      name.startswith('inbox/') or any(name.startswith('data/'+folder+'/') for folder in ['sources','wiki','downloads','vault']))
             if not allowed:raise ValueError('Unexpected file in knowledge backup')
         for name in names:
@@ -164,9 +170,34 @@ def main(argv=None):
         elif argv and argv[0]=='desktop':
             from .desktop_app import main as desktop_app
             desktop_app();return
+        elif argv == ['telegram-bot']:
+            from .setup_bot import main as telegram_bot
+            telegram_bot();return
+        elif argv and argv[0]=='telegram-task':
+            from .telegram_task_tools import command
+            result=command(argv[1:])
         elif argv and argv[0]=='telegram':
             from .voice_control import main as telegram
             result=telegram(argv[1:])
+        elif argv and argv[0]=='hud':
+            from .hud_evidence import cameras, camera_answer, read_news
+            parser = argparse.ArgumentParser(prog='hpa hud')
+            actions = parser.add_subparsers(dest='action',required=True)
+            actions.add_parser('news').add_argument('query',nargs='?',default='')
+            actions.add_parser('cameras')
+            camera = actions.add_parser('camera')
+            camera.add_argument('name')
+            camera.add_argument('question')
+            options = parser.parse_args(argv[1:])
+            if options.action=='news':
+                result=read_news(options.query)
+            elif options.action=='camera':
+                result=camera_answer(options.name,options.question)
+            else:
+                result=list(cameras())
+        elif argv and argv[0]=='rules':
+            from .workflows import command
+            result = command(argv[1:])
         elif argv and argv[0]=='memory':result=memory(argv[1:])
         else:
             p=argparse.ArgumentParser(prog='hpa',description='Your portable personal Telegram agent')

@@ -7,21 +7,25 @@ from pathlib import Path
 
 
 def build(root=None):
-    root=Path(root or Path(__file__).resolve().parents[1])
-    from privacy_scan import scan
+    root=Path(root or Path(__file__).resolve().parents[1]).resolve()
+    from privacy_scan import candidates, scan
     audit=scan(root)
     if not audit['ok']:
         raise ValueError('Privacy scan failed. Run scripts/privacy_scan.py for file locations.')
     version=tomllib.loads((root/'pyproject.toml').read_text())['project']['version']
     output=root/'dist';output.mkdir(exist_ok=True)
-    files=[]
-    for name in ['README.md','LICENSE','SECURITY.md','PRODUCT.md','DESIGN.md','pyproject.toml','uv.lock','Dockerfile','compose.yaml','compose.coolify.yaml','docker-compose.prod.yml','.dockerignore','.gitignore','.gitattributes','.env.example','install.cmd','start-web.cmd']:
-        files.append(root/name)
-    if (root/'.impeccable/design.json').is_file():files.append(root/'.impeccable/design.json')
-    for directory in ['src','scripts','tests','docs','.github']:
-        files.extend(p for p in (root/directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts and p.suffix not in {'.pyc','.pyo'})
-    archive=output/f'hermes-personal-agent-{version}.zip'
-    prefix=f'hermes-personal-agent-{version}'
+    root_files = {'README.md','LICENSE','SECURITY.md','PRODUCT.md','DESIGN.md','pyproject.toml',
+                  'uv.lock','Dockerfile','compose.yaml','compose.coolify.yaml','docker-compose.prod.yml',
+                  '.dockerignore','.gitignore','.gitattributes','.env.example','install.cmd','start-web.cmd',
+                  '.impeccable/design.json'}
+    roots = {'src','android','scripts','tests','docs','.github'}
+    files = []
+    for path in candidates(root):
+        relative = path.relative_to(root)
+        if relative.as_posix() in root_files or relative.parts[0] in roots:
+            files.append(path)
+    archive = output / 'AgentOS-source.zip'
+    prefix = f'AgentOS-{version}'
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as package:
         for file in sorted(files):package.write(file,prefix+'/'+file.relative_to(root).as_posix())
     digest=hashlib.sha256(archive.read_bytes()).hexdigest()

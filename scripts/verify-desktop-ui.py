@@ -24,6 +24,9 @@ async def attach(browser, api, size):
     await page.expose_function('desktopBridge', invoke)
     await page.add_init_script('window.pywebview={api:{invoke:(a,b)=>window.desktopBridge(a,b)}}')
     await page.goto(UI)
+    await page.wait_for_function("document.body.dataset.setupReady==='true'")
+    if await page.locator('#desktop-setup').is_visible():
+        await page.locator('#setup-close').click()
     await page.wait_for_function('state.environments.local?.data != null', timeout=40000)
     return page
 
@@ -46,6 +49,10 @@ async def main():
             api._rpc = sandbox_rpc
             page = await attach(browser, api, {'width':1440,'height':940})
             page.on('pageerror', lambda error: errors.append(str(error)))
+            await page.get_by_role('link', name='Agent', exact=True).click()
+            assert await page.locator('.agent-conversation').is_visible()
+            assert not await page.locator('#live-modes, #face-size').count()
+            await page.screenshot(path=OUT/'live-studio.png')
             await page.get_by_role('link', name='Xotira', exact=True).click()
             await page.locator('#memory-title').fill('UI tekshiruvi')
             await page.locator('#memory-text').fill('Uchrashuvlar seshanba kuni bo‘ladi.')
@@ -69,7 +76,19 @@ async def main():
             await page.get_by_role('button', name='Fayl tanlash', exact=True).click()
             await page.get_by_role('button', name='Qo‘shish', exact=True).click()
             await page.get_by_role('row').filter(has_text='input-notes.txt').wait_for(timeout=20000)
-            await page.get_by_role('link', name='Sozlamalar', exact=True).click()
+            folder = home.parent / (home.name + '-project')
+            with tempfile.TemporaryDirectory(dir=home.parent,prefix=folder.name) as project_dir:
+                await page.locator('#navigation a[href="#projects"]').click()
+                await page.locator('[data-os=new]').click()
+                await page.locator('#project-config [name=path]').fill(project_dir)
+                await page.locator('#project-config [name=context]').fill('Shaxsiy loyiha')
+                await page.locator('#project-config [name=instructions]').fill('Manbalarni ko‘rsat')
+                await page.get_by_role('button',name='Loyihani saqlash').click()
+                await page.locator('#project-work').wait_for(timeout=20000)
+                await page.get_by_role('link', name='Sozlamalar', exact=True).click()
+                await page.get_by_role('button',name='AI hisobini almashtirish').click()
+                await page.locator('#desktop-setup[open] select[name=provider]').wait_for()
+                await page.locator('#setup-close').click()
             await page.locator('#settings-max').fill('25')
             await page.get_by_role('button', name='O‘zgarishlarni saqlash', exact=True).click()
             await page.wait_for_function('state.environments.local.data.settings.max_call_minutes===25', timeout=20000)
@@ -81,8 +100,10 @@ async def main():
                 assert await page.locator('h1').count() == 1
                 assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             await page.close()
+            api._uzbek_display.pool.shutdown(wait=False, cancel_futures=True)
         actual = DesktopApi()
         page = await attach(browser, actual, {'width':1440,'height':940})
+        await page.goto(UI+'#overview')
         page.on('pageerror', lambda error: errors.append(str(error)))
         await page.wait_for_function('state.environments.server != null', timeout=45000)
         local_control=page.locator('.runtime').first.locator('.runtime-controls button')
@@ -91,14 +112,19 @@ async def main():
         assert await local_control.evaluate('(button)=>button===document.activeElement'), 'Polling lost keyboard focus'
         await page.screenshot(path=str(OUT / 'overview-1440.png'))
         for route in ('tasks','calendar','memory','calls','settings','logs'):
-            await page.get_by_role('link', name=({'tasks':'Vazifalar','calendar':'Kalendar','memory':'Xotira','calls':'Qo‘ng‘iroqlar','settings':'Sozlamalar','logs':'Faoliyat jurnali'})[route], exact=True).click()
+            if route in ('calendar','calls','logs'):
+                await page.locator('#navigation a[href="#settings"]').click()
+            await page.get_by_role('link', name=({'tasks':'Vazifalar','calendar':'Kalendar','memory':'Xotira','calls':'Telegram qo‘ng‘iroqlari','settings':'Sozlamalar','logs':'Faoliyat jurnali'})[route], exact=True).click()
             await page.wait_for_timeout(250)
             await page.screenshot(path=str(OUT / (route+'-1440.png')))
-        await page.get_by_role('link', name='Boshqaruv stoli', exact=True).click()
+            if route == 'calls' and await page.locator('#desktop-setup').is_visible():
+                await page.locator('#setup-close').click()
+        await page.goto(UI+'#overview')
         await page.set_viewport_size({'width':960,'height':750})
         await page.screenshot(path=str(OUT / 'overview-960.png'))
         assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         await browser.close()
+        actual._uzbek_display.pool.shutdown(wait=False, cancel_futures=True)
     if errors:
         raise AssertionError(errors)
     print(json.dumps({'ui_checks':'passed','screenshots':str(OUT)}))

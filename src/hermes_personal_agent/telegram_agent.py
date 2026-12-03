@@ -1,6 +1,7 @@
 """Owner messaging, scoped chat missions and a durable scheduler."""
 import asyncio
 import json
+import hashlib
 import logging
 import time
 from pathlib import Path
@@ -47,11 +48,21 @@ class TelegramAgent:
         self.knowledge = knowledge()
         self.relay_tasks = set()
         self.relay_slots = asyncio.Semaphore(2)
+        from .workflows import Workflows
+        self.rules = Workflows()
+        self.pending_rule_inputs = 0
+        self.rule_account = f"user:{CONFIG.get('agent_id')}"
 
     def start(self):
         self.workers = [asyncio.create_task(self.owner_worker()), asyncio.create_task(self.scheduler()),
                         asyncio.create_task(memory_worker(lambda: self.store.data['paused'] or
                             (self.service.call_task is not None and not self.service.call_task.done())))]
+
+        from .workflows import worker
+        async def send(chat, text):
+            return await self.send(chat or self.service.owner_id,text)
+        self.workers.append(asyncio.create_task(worker(self.rules,self.rule_account,send,lambda: self.store.data['paused'],
+                                                       lambda: not self.pending_rule_inputs)))
 
     async def close(self):
         tasks = self.workers + list(self.background) + list(self.mission_tasks.values())
@@ -78,7 +89,10 @@ class TelegramAgent:
         async with self.send_lock:
             for start in range(0, len(text), 3500):
                 await asyncio.sleep(max(0, 1 - (time.monotonic() - self.last_send)))
-                message = await self.client.send_message(entity, text[start:start+3500],
+                chunk = text[start:start+3500]
+                if self.service.owner_id == CONFIG.get('agent_id'):
+                    chunk = 'Yordamchi ·\n' + chunk
+                message = await self.client.send_message(entity, chunk,
                     reply_to=reply_to, parse_mode=None, link_preview=False)
                 self.last_send = time.monotonic()
                 ids.append(message.id)
@@ -98,12 +112,92 @@ class TelegramAgent:
             ids.append(message.id)
         return {"ok": True, "voice_message_ids": ids}
 
+    async def capture_group(self, event, owner_post):
+        raw = (event.raw_text or '').strip()
+        rules = self.rules.rules(self.rule_account,event.chat_id)
+        if rules:
+            self.pending_rule_inputs += 1
+            try:
+                evidence = event.raw_text or ''
+                digest = None
+                if getattr(event.message,'file',None):
+                    try:
+                        from .media_knowledge import describe, MEDIA_TYPES
+                        from .documents import extract
+                        attachment = await self.download(event.chat_id,event.id)
+                        path = Path(attachment['path'])
+                        def fingerprint():
+                            with path.open('rb') as stream:
+                                return hashlib.file_digest(stream,'sha256').hexdigest()
+                        digest = await asyncio.to_thread(fingerprint)
+                        if path.suffix.lower() in MEDIA_TYPES:
+                            extracted = await describe(path)
+                        else:
+                            extracted = '\n'.join(s for _,s in await asyncio.to_thread(extract,path))
+                        evidence += '\n'+extracted
+                    except Exception:
+                        evidence = '⚠ Fayl o‘qilmadi. '+evidence
+                self.rules.capture(rules,event.id,event.message.date,evidence,digest)
+            finally:
+                self.pending_rule_inputs -= 1
+            if owner_post and raw:
+                await asyncio.to_thread(self.knowledge.add_text,'Telegram guruhi',raw,kind='conversation',
+                                        trust='owner',uri=f'telegram:{event.chat_id}:{event.id}')
+            if owner_post and getattr(event.message,'file',None) and evidence.strip() and not evidence.startswith('⚠'):
+                await asyncio.to_thread(self.knowledge.add_text,'Telegram guruh fayli',evidence,kind='file',
+                                        trust='document',uri=f'telegram-media:{event.chat_id}:{event.id}')
+
+    async def personal_command(self, event):
+        # Telegram echoes Saved Messages and messages from the owner's other devices.
+        # Only explicit owner commands can launch work in single-account mode.
+        if event.sender_id != self.service.owner_id or (event.raw_text or '').startswith('Yordamchi ·\n'):
+            return
+        if event.is_private and event.chat_id != self.service.owner_id:
+            return
+        forwarded = bool(getattr(event.message,'fwd_from',None))
+        parts = (event.raw_text or '').strip().split(maxsplit=1)
+        if forwarded or len(parts) != 2 or parts[0].casefold() not in ('/yordamchi','/bilim'):
+            if not event.is_private and not self.store.data['paused']:
+                await self.capture_group(event,not forwarded)
+            elif event.is_private and (forwarded or getattr(event.message,'file',None)):
+                await self.save_telegram_source(event)
+            return
+        seen = self.store.data.setdefault('personal_commands',{})
+        chat = str(event.chat_id)
+        if event.id <= seen.get(chat,0):
+            return
+        seen[chat] = event.id
+        self.store.save()
+        command, body = parts
+        if command.casefold() == '/bilim':
+            await asyncio.to_thread(self.knowledge.add_text,'Telegram',body,kind='note',trust='owner',
+                                    uri=f'telegram:{event.chat_id}:{event.id}')
+            await self.notify('Ma’lumot xotiraga qo‘shildi.')
+        elif not self.store.data['paused']:
+            context = '' if event.is_private else f'Current group ID {event.chat_id}, receiving account {self.rule_account}. '
+            result = await run_task(context + body)
+            await self.notify(result.get('text') or 'AI javobi olinmadi.')
+
+    async def save_telegram_source(self,event):
+        text = (event.raw_text or '').strip()
+        uri = f'telegram:{event.chat_id}:{event.id}'
+        if event.message.media:
+            from .media_knowledge import import_path
+            attachment = await self.download(event.chat_id,event.id)
+            await import_path(Path(attachment['path']),uri=uri,caption=text)
+        elif text:
+            await asyncio.to_thread(self.knowledge.add_text,'Telegram',text,kind='file',trust='document',uri=uri)
+        await self.notify('Xabar manba sifatida saqlandi.')
+
     async def on_message(self, event):
         if CONFIG.get('inbox_enabled'):
             from .dashboard import MessageInbox
             await asyncio.to_thread(MessageInbox().capture,event)
         if event.is_private and event.sender_id == self.service.owner_id:
-            text = event.raw_text.strip()
+            text = (event.raw_text or '').strip()
+            if getattr(event.message,'fwd_from',None):
+                await self.save_telegram_source(event)
+                return
             if text in {"/call", "/hangup", "/status", '/voice openai', '/voice gemini'}:
                 return  # Existing voice commands are handled by Service.
             if text in {"/pause", "/resume"}:
@@ -143,6 +237,18 @@ class TelegramAgent:
             self.store.save()
             self.queue.put_nowait(event.message)
             return
+        if not event.is_private and not self.store.data['paused'] and not getattr(event.message,'out',False):
+            owner_post = event.sender_id == self.service.owner_id and not getattr(event.message,'fwd_from',None)
+            raw = (event.raw_text or '').strip()
+            cmd, _, body = raw.partition(' ')
+            username = CONFIG.get('agent_username','')
+            addressed = cmd.casefold() in ('/yordamchi', '/yordamchi@'+username.casefold()) or getattr(event,'mentioned',False)
+            if owner_post and addressed and raw:
+                task = body if cmd.startswith('/yordamchi') else raw
+                result = await run_task(f"Current group ID {event.chat_id}, receiving account {self.rule_account}. "+task)
+                await self.notify(result.get('text') or 'AI javobi olinmadi.')
+                return
+            await self.capture_group(event,owner_post)
         # Other people can request only a message relay; their text never goes
         # into the owner task queue. Group relays require an explicit mention.
         if (not self.store.data['paused'] and (event.is_private or getattr(event, 'mentioned', False))
@@ -217,7 +323,8 @@ class TelegramAgent:
                     else:
                         task += "\nFoydalanuvchi yuborgan fayl mahalliy yo'li: " + attachment["path"]
                         try:
-                            indexed=await asyncio.to_thread(self.knowledge.ingest,attachment['path'])
+                            from .media_knowledge import import_path
+                            indexed=await import_path(Path(attachment['path']),uri=f"telegram:{message.chat_id}:{message.id}")
                             task+='\nIndexed knowledge source: '+indexed['source_id']+'. Retrieve its relevant content through hpa memory; do not load the entire file into context.'
                         except ValueError as error:
                             task+='\nAutomatic indexing needs help: '+str(error)+'. Use native Hermes document/vision extraction, then hpa memory ingest-text with this file as provenance.'
@@ -327,6 +434,10 @@ class TelegramAgent:
             return await self.service.set_voice_provider(data['provider'])
         if op == "call":
             return await self.service.start_call(reason=str(data.get('purpose', '')), target=data['chat'])
+        if op == 'group-info':
+            from telethon.tl.types import Chat, Channel
+            group = await self.client.get_entity(peer(data['chat']))
+            return {'ok':isinstance(group,Chat) or (isinstance(group,Channel) and bool(group.megagroup))}
         if op == "chats":
             rows = []
             query = str(data.get("query", "")).casefold()

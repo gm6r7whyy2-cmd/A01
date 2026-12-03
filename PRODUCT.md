@@ -1,4 +1,4 @@
-# Shaxsiy yordamchi
+# AgentOS
 
 <!-- impeccable:product-schema 1 -->
 

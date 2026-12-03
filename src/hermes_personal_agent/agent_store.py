@@ -34,7 +34,7 @@ class Store:
         # Do not replay an ambiguous external action after a crash.
         for job in self.data["jobs"]:
             if job["status"] == "running":
-                job["status"] = "interrupted"
+                self._finish(job,"interrupted","Previous run ended before completion")
         self.save()
 
     def save(self):
@@ -69,14 +69,17 @@ class Store:
         return job
 
     def finish(self, job, status, error=""):
+        self._finish(job,status,error)
+        self.save()
+
+    def _finish(self, job, status, error=""):
         job.update(status=status, finished_at=now().isoformat(), error=error)
-        if job["repeat"] != "once" and status in {"done", "missed"}:
+        if job["repeat"] != "once" and status in {"done", "missed", "failed", "interrupted"}:
             step = timedelta(days=1 if job["repeat"] == "daily" else 7)
             when = parse_at(job["at"])
             while when <= now():
                 when += step
             job.update(at=when.isoformat(), status="scheduled", last_status=status)
-        self.save()
 
     def watch(self, chat_id, goal, hours=24):
         if not goal.strip() or not 0 < hours <= 720:

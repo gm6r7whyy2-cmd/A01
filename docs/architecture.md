@@ -35,11 +35,15 @@ sequenceDiagram
 | `documents.py` | Hujjat formatlaridan matn/sahifa ajratish |
 | `telegram_agent.py` | Egasi buyruqlari, topshiriqlar va xabar yo‘naltirish |
 | `voice_service.py` | Telegram jonli audio va Gemini oqimi |
+| `mobile_link.py`, `phone_tunnel.py` | Telefonning alohida HTTP xizmati, bir martalik QR ulanish va HTTPS transporti |
+| `desktop/phone*` | Telefon interfeysi, manifest va PWA qobig‘ining keshi |
 | `agent_store.py`, `services.py` | Diskdagi jadval, process va fon xizmatlari |
 | `scripts/privacy_scan.py` | Ishchi fayl / Git tarixi bo‘yicha maxfiylik tekshiruvi |
 | `scripts/export_public.py` | Eski tarixsiz tarqatish uchun alohida repo |
 
 ## Chegaralar
+
+Telefonning `/pair` sahifasi va statik fayllar ochiq yuklanadi. QR chiptasi URL fragmentida bo‘ladi va serverda bir martalik bearer tokeniga almashtiriladi. Xotira, suhbat va yangilik API’si tokenni tekshiradi. Service worker faqat ro‘yxatdagi statik GET resurslarini keshlaydi. So‘rov matni, AI javobi va bearer token service worker keshiga tushmaydi.
 
 Web panel Telegram xizmatidan mustaqil; hisoblar sozlanmaganda ham profil va bilimlarni boshqaradi. Web’dan bir vaqtda bitta AI topshirig‘i qabul qilinadi. Parallel ikkinchi so‘rov 409 oladi. Telegram xizmati alohida process; profil/learning o‘zgarishidan keyin qayta boshlanadi.
 

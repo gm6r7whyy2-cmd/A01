@@ -1,0 +1,220 @@
+(() => {
+  const chat = document.querySelector('#hud-chat-form');
+  chat.addEventListener('submit', async event => {
+    event.preventDefault();
+    const text = chat.querySelector('input').value.trim(), submit = chat.querySelector('button');
+    if (!text || submit.disabled) return;
+    const answer = chat.querySelector('[role=status]');
+    submit.disabled = true;
+    answer.textContent = 'Jarvis javob tayyorlamoqda…';
+    try {
+      const result = await rpc('hud-chat',{text});
+      if (result.error || !result.text) {
+        answer.textContent = result.error || 'Javob olinmadi.';
+        return;
+      }
+      const history = chat.querySelector('#agent-chat-history');
+      for (const [author, value] of [['Siz',text],['Jarvis',result.text]]) {
+        const row = document.createElement('li');
+        const title = document.createElement('strong');
+        const body = document.createElement('p');
+        title.textContent = author;
+        body.textContent = value;
+        row.append(title,body);
+        history.append(row);
+      }
+      while (history.childElementCount > 24) history.firstElementChild.remove();
+      history.hidden = false;
+      $('#agent-chat-empty').hidden = true;
+      const scroll = history.parentElement;
+      scroll.scrollTop = scroll.scrollHeight;
+      if (chat.querySelector('input').value.trim() === text) chat.querySelector('input').value = '';
+      answer.textContent = '';
+    } catch (error) { answer.textContent = error.message; }
+    finally { submit.disabled = false; }
+  });
+  const status = document.querySelector('#live-status');
+  const toggle = document.querySelector('#live-toggle');
+  const stop = document.querySelector('#ongoing-live');
+  const error = document.querySelector('#live-error');
+  const events = document.querySelector('#live-events');
+  const labels = {idle:'Suhbatga tayyor', connecting:'Ulanmoqda…', live:'Jarvis tinglayapti',
+    stopping:'Yakunlanmoqda…', error:'Ulanish yakunlandi'};
+  const kinds = {user:'Siz', assistant:'Yordamchi', action:'Amal', error:'Xato'};
+  const actions = {point:'Kursor bilan ko‘rsatildi', click:'Bosildi', double_click:'Ikki marta bosildi',
+    right_click:'Kontekst menyusi ochish buyrug‘i', scroll:'Sahifa aylantirildi', drag:'Sudrash buyrug‘i',
+    type:'Matn kiritildi', shortcut:'Tugmalar bosildi', open_app:'Dastur ochish buyrug‘i Windows yoki Mac’ga yuborildi',
+    open_url:'Sayt brauzerga yuborildi', search_web:'Qidiruv brauzerga yuborildi'};
+  let active = false, busy = false, polling = false, lastEvents = '';
+  let revision = 0;
+  let shownMark = 0;
+  let streamActive = false, framePending = false, generation = 0;
+  let lastVoice = -Infinity, restingLabel = labels.idle;
+  const trace = document.querySelector('#voice-trace');
+  const pen = trace.getContext('2d');
+  const levels = new Float32Array(57);
+  function drawTrace() {
+    pen.clearRect(0,0,trace.width,trace.height);
+    pen.beginPath();
+    levels.forEach((v,i) => { const x=i*4, amp=v*12;
+      if (!i) pen.moveTo(x,14);
+      pen.lineTo(x+1,14-amp); pen.lineTo(x+2,14+amp); pen.lineTo(x+3,14);
+    });
+    pen.strokeStyle='#82d9ff'; pen.lineWidth=1.35; pen.stroke();
+  }
+  function resetFace() {
+    generation++; lastVoice = -Infinity;
+    window.jarvisFace.setPose(0,0); levels.fill(0); drawTrace(); updateStatus();
+  }
+  function updateStatus() {
+    // Keep the caption steady across short gaps between syllables.
+    const label = streamActive && performance.now() - lastVoice < 220 ? 'Jarvis gapiryapti' : restingLabel;
+    if (status.textContent !== label) status.textContent = label;
+  }
+  drawTrace();
+  setInterval(async () => {
+    if (!streamActive || state.page !== 'agent' || document.hidden || framePending) return;
+    const epoch=generation;
+    framePending=true;
+    try {
+      const [open, spread]=await rpc('live-mouth');
+      if (epoch!==generation || !streamActive) return;
+      window.jarvisFace.setPose(open,spread);
+      if (open > 0) lastVoice = performance.now();
+      updateStatus();
+      levels.copyWithin(0,1);levels[levels.length-1]=open;drawTrace();
+    } catch { resetFace(); }
+    finally { framePending=false; }
+  }, 33);
+  document.addEventListener('visibilitychange',resetFace);
+  const mark = document.querySelector('#live-mark');
+  async function displayMark(id) {
+    if (id === shownMark) return;
+    shownMark = id;
+    mark.hidden = true;
+    const image = mark.querySelector('img');
+    image.removeAttribute('src');
+    if (!id) return;
+    try {
+      const annotation = await rpc('live-mark');
+      if (id !== shownMark || annotation.id !== id) return;
+      image.src = annotation.image;
+      const pin = mark.querySelector('i');
+      pin.style.left = annotation.x / 10 + '%';
+      pin.style.top = annotation.y / 10 + '%';
+      mark.querySelector('figcaption').textContent = annotation.label;
+      mark.hidden = false;
+    } catch (e) { toast(e.message, true); }
+  }
+
+  const mic = document.querySelector('#live-mute');
+  const cutIn = document.querySelector('#live-cut-in');
+  const headphones = document.querySelector('#live-headphones');
+  const floating = document.querySelector('#live-float');
+  mic.addEventListener('click', async () => {
+    try { paint(await rpc('live-mute', {muted:mic.getAttribute('aria-pressed') !== 'true'})); }
+    catch (e) { toast(e.message, true); }
+  });
+  cutIn.addEventListener('click', async () => {
+    try {
+      revision++;
+      paint(await rpc('live-cut-in'));
+      resetFace();
+    } catch (e) { toast(e.message, true); }
+  });
+  floating.addEventListener('click', async () => {
+    const enabled = !document.body.classList.contains('floating');
+    try {
+      await rpc('live-float', {enabled});
+      document.body.classList.toggle('floating', enabled);
+      floating.textContent = enabled ? 'To‘liq oyna' : 'Oynalar ustida';
+    } catch (e) { toast(e.message, true); }
+  });
+  document.querySelector('#save-live-key').addEventListener('click', async event => {
+    const button = event.currentTarget, input = document.querySelector('#live-key'), message = document.querySelector('#key-state');
+    button.disabled = true;
+    message.textContent = 'Tekshirilmoqda…';
+    try {
+      await rpc('live-key', {key:input.value, environment:'local'});
+      message.textContent = 'Kalit saqlandi.';
+    } catch (e) {
+      message.textContent = e.message;
+    } finally {
+      input.value = '';
+      button.disabled = false;
+    }
+  });
+  function paint(result) {
+    if (streamActive && result.phase !== 'live') resetFace();
+    streamActive=result.phase==='live';
+    active = ['connecting','live','stopping'].includes(result.phase);
+    displayMark(result.mark_id || 0);
+    restingLabel = (labels[result.phase] || labels.idle) + (active ? (result.environment === 'server' ? ' · VPS' : ' · Shu kompyuter') : '');
+    document.querySelector('#assistant-stage').dataset.phase = result.phase;
+    if (streamActive && result.muted) restingLabel = 'Mikrofon o‘chiq';
+    else if (streamActive && result.echo_blocked) restingLabel = 'Mikrofon vaqtincha pauzada';
+    updateStatus();
+    document.querySelector('#live-input').hidden = !streamActive;
+    document.querySelector('#live-mic-level').value = Math.min(100, Math.sqrt(result.input_peak || 0) * 150);
+    document.querySelector('#live-mic-hint').hidden = !result.input_quiet;
+    headphones.disabled = active || busy;
+    stop.hidden = !active;
+    mic.hidden = result.phase !== 'live';
+    cutIn.hidden = result.phase !== 'live';
+    mic.setAttribute('aria-pressed', String(result.muted === true));
+    mic.textContent = result.muted ? 'Mikrofonni yoqish' : 'Mikrofonni o‘chirish';
+    toggle.disabled = busy || result.phase === 'stopping';
+    toggle.textContent = active ? 'Suhbatni yakunlash' : 'Suhbatni boshlash';
+    error.hidden = !result.error;
+    error.textContent = result.error || '';
+    const transcript = result.events || [];
+    const snapshot = JSON.stringify(transcript);
+    if (snapshot !== lastEvents) {
+      const bottom = events.scrollTop + events.clientHeight >= events.scrollHeight - 16;
+      lastEvents = snapshot;
+      events.replaceChildren(...transcript.map(event => {
+        const row = document.createElement('li'), who = document.createElement('strong'), line = document.createElement('span');
+        who.textContent = kinds[event.kind] || event.kind;
+        line.textContent = event.kind === 'action' ? actions[event.text] || event.text : event.text;
+        row.append(who, line);
+        return row;
+      }));
+      if (bottom) events.scrollTop = events.scrollHeight;
+    }
+    document.querySelector('#live-empty').hidden = transcript.length > 0;
+  }
+  async function change(end) {
+    if (busy) return;
+    busy = true;
+    if (end) { streamActive=false;resetFace(); }
+    revision++;
+    toggle.disabled = stop.disabled = true;
+    try {
+      const result = await rpc(end ? 'live-stop' : 'live-start', {
+        mode:null, headphones:headphones.checked
+      });
+      busy = false;
+      paint(result);
+    } catch (e) {
+      error.hidden = false;
+      error.textContent = e.message;
+    } finally {
+      busy = false;
+      toggle.disabled = stop.disabled = false;
+    }
+  }
+  toggle.addEventListener('click', () => change(active));
+  stop.addEventListener('click', () => change(true));
+  setInterval(async () => {
+    if (!window.pywebview?.api || busy || polling || (!active && state.page !== 'agent')) return;
+    const version = revision;
+    polling = true;
+    try {
+      const result = await rpc('live-status');
+      if (version === revision) paint(result);
+    } catch (e) {
+      error.textContent = e.message;
+      error.hidden = false;
+    } finally { polling = false; }
+  }, 550);
+})();

@@ -32,6 +32,10 @@ Skan kalit/token/telefon/private-key andozalari va berilgan mahalliy credentiall
 
 Avval provayderda kalitni bekor qilib, yangisini oling. Telegram sessiyasi chiqsa Telegram Devices bo‘limidan uni tugating. Keyin tarix, tarqalgan nusxa va artefaktlarni tekshiring. Faqat oxirgi fayldan o‘chirish yetmaydi.
 
+## Telefon ulanishi
+
+Telefon uchun faqat alohida pairing xizmati HTTPS orqali ochiladi. QR chiptasi besh daqiqada eskiradi va bir marta ishlatiladi. Uni ulashish AgentOS’ga kirish imkonini beradi. Eski telefonlardan kirishni bekor qilish uchun ish stolidagi **Telefonlarni uzish** tugmasidan foydalaning. PWA faqat statik fayllarni keshlaydi. Vaqtinchalik HTTPS relay’i uzatilayotgan trafikni boshqaradi. O‘zingiz boshqaradigan HTTPS manzili uchun [o‘rnatish qo‘llanmasi](docs/install.md#telefon-va-https) bor.
+
 ## Dars nusxasi
 
 Eski private loyiha tarixida shaxsiy identifikatorlar bo‘lishi mumkin. Dars uchun `scripts/export_public.py` yaratgan yangi tarixli nusxadan foydalaning. README, fayllar, rasmlar va yangi tarixni tarqatishdan oldin tekshiring. Private repo ham credential saqlash joyi emas.

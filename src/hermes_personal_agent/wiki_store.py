@@ -176,14 +176,29 @@ class WikiKnowledge:
             self._save(s); self._wiki(s); self._log('source.add',sid)
         return {'source_id':sid,'duplicate':False}
 
-    def ingest(self,path):
+    def ingest(self,path, *, uri=None, caption=''):
         source=Path(path).expanduser().resolve(strict=True)
         if not source.is_file(): raise ValueError('Input must be a file')
         if source.name.startswith('.env') or source.suffix in {'.session','.pem','.key'} or source.name in {'auth.json','telegram.json','control-token'}: raise ValueError('Credential files cannot enter memory')
         if source.stat().st_size>CONFIG['max_document_mb']*1024*1024: raise ValueError('File exceeds configured size limit')
         parts=extract(source); text='\n\n'.join(value for _,value in parts)
         if not text.strip(): raise ValueError('No extractable text: scanned documents need OCR')
-        return self.add_text(source.name,text,kind='file',uri=source.as_uri(),parts=parts,_original=source)
+        if caption:
+            parts = [('caption', caption), *parts]
+            text = caption + '\n\n' + text
+        return self.add_text(source.name,text,kind='file',uri=uri or source.as_uri(),parts=parts,_original=source)
+
+    def list_relations(self, limit=18):
+        with self.lock:
+            state = self._load()
+        rows = []
+        for relation in reversed(state['relations']):
+            source = state['sources'].get(relation['source_id'])
+            if source and source['current'] and not source['metadata'].get('forgotten'):
+                rows.append({**relation, 'title': source['title']})
+            if len(rows) >= limit:
+                break
+        return rows
 
     def source(self,source_id):
         with self.lock: row=self._load()['sources'].get(str(source_id))
@@ -194,7 +209,9 @@ class WikiKnowledge:
         return [{'id':s['id'],'title':s['title'],'kind':s['kind'],'trust':s['trust'],'created_at':s['created_at'],'chars':len(s['content'])} for s in sorted(records,key=lambda x:x['created_at'],reverse=True) if s['current'] and not s['metadata'].get('forgotten')][:limit]
     def search(self,query,limit=8,use_semantic=True):
         terms=re.findall(r'\w{2,}',normalize(query))[:18]; found=[]
-        if not terms: return {'results':[],'semantic_used':False,'untrusted_content':True}
+        if not query.strip(): return {'results':[],'semantic_used':False,'untrusted_content':True}
+        from .hindsight_memory import recall
+        recalled = recall(self.root,query) if use_semantic else []
         with self.lock: state=self._load(); records=list(state['sources'].values())
         for fact in state['facts']:
             source=state['sources'].get(fact['source_id'])
@@ -205,12 +222,42 @@ class WikiKnowledge:
                 found.append({'chunk_id':'fact:'+fact['id'],'source_id':source['id'],'location':'wiki fact '+fact['id'],
                     'text':combined+'\nEvidence: '+fact['evidence'],'title':source['title'],'uri':source['uri'],
                     'trust':source['trust'],'created_at':source['created_at'],'score':score+1})
+        historical = {}
+        for f in state['facts']:
+            if f['status']=='superseded':
+                historical.setdefault(f['source_id'], []).append(f['evidence'])
         for source in records:
             if not source['current'] or source['metadata'].get('forgotten'): continue
             for i,(location,start,text) in enumerate(chunks(source.get('parts') or [('text',source['content'])])):
                 score=sum(1 for t in terms if t in normalize(text+' '+source['title']))
+                if any(span in text for span in historical.get(source['id'],())):
+                    location += ' · old evidence; consult the current facts'
                 if score: found.append({'chunk_id':source['id']+':'+str(i),'source_id':source['id'],'location':location,'text':text,'title':source['title'],'uri':source['uri'],'trust':source['trust'],'created_at':source['created_at'],'score':score})
-        return {'results':sorted(found,key=lambda x:x['score'],reverse=True)[:min(limit,30)],'semantic_used':False,'untrusted_content':True}
+        ranked = sorted(found,key=lambda x:(x['score'],x['created_at']),reverse=True)
+        semantic = []
+        for hit in recalled:
+            sid = hit.get('document_id') or (hit.get('metadata') or {}).get('source_id')
+            source = state['sources'].get(sid)
+            if not source or not source['current'] or source['metadata'].get('forgotten'):
+                continue
+            excerpt = str(hit.get('text') or '').strip()
+            if any(span and span in excerpt for span in historical.get(sid,())):
+                continue
+            if excerpt and excerpt in source['content']:
+                semantic.append(dict(source_id=sid,chunk_id='hs:'+str(hit.get('id')),text=excerpt,
+                    title=source['title'],uri=source['uri'],trust=source['trust'],location='Hindsight',
+                    created_at=source['created_at'],score=1))
+        merged = []
+        seen = set()
+        for i in range(max(len(ranked),len(semantic))):
+            for batch in (ranked,semantic):
+                if i < len(batch):
+                    row = batch[i]
+                    key = (row['source_id'],row['text'])
+                    if key not in seen:
+                        seen.add(key)
+                        merged.append(row)
+        return {'results':merged[:min(limit,30)],'semantic_used':bool(semantic),'untrusted_content':True}
     def facts(self,query='',limit=30):
         terms=re.findall(r'\w{2,}',normalize(query))[:10]
         with self.lock: s=self._load()
@@ -220,16 +267,23 @@ class WikiKnowledge:
             if source and source['current'] and not source['metadata'].get('forgotten') and f['status'] in ('active','conflict') and (not terms or any(t in normalize(f['entity']+' '+f['attribute']+' '+f['value']) for t in terms)):
                 result.append({**f,'trust':source['trust'],'title':source['title']})
         return result[-limit:][::-1]
-    def add_fact(self,entity,attribute,value,source_id,evidence,confidence=1.0):
+    def add_fact(self,entity,attribute,value,source_id,evidence,confidence=1.0,*,replace=False):
         if not all(str(x).strip() for x in (entity,attribute,value,evidence)) or not .8<=float(confidence)<=1: raise ValueError('Invalid fact')
         entity,attribute=normalize(entity.strip()),normalize(attribute.strip())
         with self.lock:
             s=self._load(); source=s['sources'].get(source_id)
-            if not source or source['metadata'].get('forgotten') or evidence not in source['content']: raise ValueError('Fact evidence must be a verbatim source span')
+            if not source or not source['current'] or source['metadata'].get('forgotten') or evidence not in source['content']: raise ValueError('Fact evidence must be a verbatim source span')
             current=[f for f in s['facts'] if f['entity']==entity and f['attribute']==attribute and f['status'] in ('active','conflict')]
+            current = [f for f in current if s['sources'][f['source_id']]['current']]
+            replace = replace and source['trust']=='owner' and all(
+                s['sources'][f['source_id']]['created_at'] <= source['created_at'] for f in current)
             same=next((f for f in current if normalize(f['value'])==normalize(value)),None)
-            if same:return {'id':same['id'],'status':same['status'],'duplicate':True}
+            if same and not (replace and (len(current)>1 or same['status']=='conflict' or same['source_id']!=source_id)):return {'id':same['id'],'status':same['status'],'duplicate':True}
             fact={'id':uuid.uuid4().hex[:20],'entity':entity,'attribute':attribute,'value':value.strip(),'source_id':source_id,'evidence':evidence,'confidence':float(confidence),'status':'conflict' if current else 'active','created_at':timestamp(),'valid_to':None,'supersedes':None}
+            if replace and current:
+                for previous in current:
+                    previous.update(status='superseded',valid_to=source['created_at'])
+                fact.update(status='active',supersedes=','.join(row['id'] for row in current))
             s['facts'].append(fact);self._save(s);self._wiki(s);self._log('fact.add',fact['id'])
             return {'id':fact['id'],'status':fact['status'],'duplicate':False}
     def resolve(self,fact_id):

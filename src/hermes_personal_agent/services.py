@@ -9,13 +9,32 @@ import time
 from pathlib import Path
 
 from filelock import FileLock, Timeout
-from .voice_common import APP_HOME, STATE, control
+from .voice_common import APP_HOME, STATE, TELEGRAM_SETUP_MESSAGES, control, require_telegram_setup
+
+
+def telegram_startup_issue(state_dir=None):
+    from .voice_common import TelegramSetupError
+    state_dir = STATE if state_dir is None else state_dir
+    try:
+        require_telegram_setup(state_dir)
+    except TelegramSetupError as error:
+        return {'code':error.code, 'message':str(error)}
+    try:
+        code = (state_dir/'telegram-startup-error').read_text(encoding='ascii').strip()
+    except (OSError, UnicodeError):
+        return None
+    if code in TELEGRAM_SETUP_MESSAGES:
+        return {'code':code, 'message':TELEGRAM_SETUP_MESSAGES[code]}
+
+
+def clear_telegram_startup_issue(state_dir=None):
+    state_dir = STATE if state_dir is None else state_dir
+    (state_dir/'telegram-startup-error').unlink(missing_ok=True)
 
 
 def start():
-    from importlib.util import find_spec
-    if find_spec('ntgcalls') is None:
-        raise ValueError('Telegram calls require: uv sync --extra calls. The web panel works without this extra.')
+    require_telegram_setup()
+    clear_telegram_startup_issue()
     marker=STATE/'supervisor-stop'
     if marker.exists():marker.unlink()
     python=Path(sys.executable)
@@ -50,6 +69,8 @@ def supervise():
                         for process in root.children(recursive=True):process.terminate()
                         child.terminate();child.wait(timeout=10);child=None
                     if child is None or child.poll() is not None:
+                        if telegram_startup_issue():
+                            return
                         failures+=1
                         if failures>5:raise RuntimeError('Service failed five consecutive starts; run hpa doctor')
                         with (STATE/'process.log').open('a',encoding='utf-8') as log:
@@ -87,6 +108,7 @@ def service_definition(system=None):
         vb=lambda value:'"'+value.replace('"','""')+'"'
         return 'Set shell = CreateObject("WScript.Shell")\n'+\
             'shell.Environment("PROCESS")("HPA_HOME") = '+vb(home)+'\n'+\
+            'shell.Environment("PROCESS")("PYTHONPATH") = '+vb(str(Path(__file__).resolve().parents[1]))+'\n'+\
             'shell.Run '+vb(command)+', 0, False\n'
     raise ValueError('Supported systems: Linux, macOS, Windows')
 

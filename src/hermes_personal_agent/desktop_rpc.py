@@ -39,6 +39,11 @@ def runtime():
         except Timeout:
             locked = True
         state = {'ready': False, 'running': locked, 'phase': 'starting' if locked else 'stopped', 'call': 'idle'}
+    if not state.get('ready'):
+        from .services import telegram_startup_issue
+        issue = telegram_startup_issue(STATE)
+        if issue:
+            state['setup_issue'] = issue
     schedule = scheduler_snapshot()
     state['running_jobs'] = sum(job.get('status') == 'running' for job in schedule.get('jobs', []))
     state['owner_seen_id'] = schedule.get('owner_seen_id', 0)
@@ -78,6 +83,72 @@ def update_settings(data):
 
 def dispatch(action, args=None):
     args = args or {}
+    if action.startswith('agent-catalog-'):
+        from . import agent_catalog
+        handler = {'agent-catalog-search':agent_catalog.search, 'agent-catalog-install':agent_catalog.install,
+                   'agent-catalog-auth':agent_catalog.reauthenticate,'agent-catalog-toggle':agent_catalog.set_plugin}
+        if action == 'agent-catalog-installed':
+            return agent_catalog.installed_plugins()
+        if action in handler:
+            return handler[action](args)
+    if action == 'subagent-roster':
+        from .agent_workbench import roster
+        return roster(args.get('id'))
+    if action in ('agent-workbench', 'agent-save', 'agent-mcp', 'agent-skill', 'agent-delegate'):
+        from . import agent_workbench
+        if action == 'agent-workbench':
+            return agent_workbench.workbench()
+        if action == 'agent-delegate':
+            return agent_workbench.delegate(args, voice=args.get('voice') is True)
+        handler = {'agent-save':agent_workbench.save_agent, 'agent-mcp':agent_workbench.add_plugin,
+                   'agent-skill':agent_workbench.add_skill}[action]
+        return handler(args)
+    if action == 'memory-constellation':
+        from .hindsight_memory import graph
+        return graph(STATE, args)
+    if action == 'hud-street':
+        from .hud_street import street_view
+        try:
+            return street_view()
+        except OSError:
+            raise ValueError('Ko‘cha xaritasini yuklab bo‘lmadi. Internetni tekshiring.') from None
+    if action in ('hud-status', 'hud-location', 'hud-topics'):
+        from .hud_signals import Signals
+        signals = Signals()
+        if action == 'hud-location':
+            if args.get('read') is True:
+                return {'location': signals.get('location')}
+            return {'location': signals.place(args)}
+        if action == 'hud-topics':
+            return {'topics': signals.topics(args.get('topics', ''))}
+        return signals.snapshot(args.get('refresh') is True, args.get('graph') is True)
+    if action == 'desktop-job':
+        from .dashboard import change_job
+        if args.get('op') == 'cancel' and str(args.get('id', '')).startswith('desktop-'):
+            from .desktop_tasks import DesktopTasks
+            return {'ok': True, 'job': DesktopTasks().cancel(args['id'])}
+        if (args.get('standalone_local') and args.get('now') and args.get('kind') == 'task'
+                and args.get('repeat') == 'once' and not runtime().get('running')):
+            from .desktop_tasks import DesktopTasks
+            return {'ok': True, 'job': DesktopTasks().submit(args['text'])}
+        return change_job(args)
+    if action == 'desktop-job-execute':
+        from .desktop_tasks import DesktopTasks
+        DesktopTasks().execute(args['id'])
+        return {'ok': True}
+    if action == 'live-ticket':
+        from .desktop_live import server_ticket
+        return server_ticket()
+    if action in ('live-reminder', 'live-work', 'live-work-now'):
+        from .dashboard import change_job
+        if action == 'live-work-now':
+            from datetime import timedelta, timezone
+            at = (datetime.now(timezone.utc) + timedelta(seconds=8)).isoformat()
+            return dispatch('desktop-job', {'op': 'schedule', 'kind': 'task', 'at': at,
+                                             'text': args['text'], 'repeat': 'once', 'now': True,
+                                             'standalone_local': args.get('standalone_local')})
+        return change_job({'op': 'schedule', 'kind': 'task' if action == 'live-work' else 'message', 'local_at': args['local_at'],
+                           'text': args['text'], 'repeat': args.get('repeat', 'once')})
     if action == 'runtime':
         return runtime()
     if action == 'prepare-activation':
@@ -107,7 +178,15 @@ def dispatch(action, args=None):
                 stream.seek(start)
                 tail = stream.read().decode('utf-8', errors='replace').splitlines()
                 lines = (tail[1:] if start else tail)[-80:]
-        return {'runtime': runtime(), 'jobs': schedule['jobs'], 'missions': schedule['missions'],
+        from .desktop_tasks import DesktopTasks
+        local_tasks = DesktopTasks().rows() if (STATE/'desktop-tasks.sqlite3').is_file() else []
+        from .inbox import folders
+        from .workflows import Workflows
+        workflows = Workflows() if (STATE/'telegram-workflows.sqlite3').exists() else None
+        from .projects import all_projects
+        from .hindsight_memory import status as hindsight_status
+        return {'projects':all_projects(),'hindsight':hindsight_status(STATE),'rules':workflows.rules() if workflows else [],'rule_runs':workflows.recent(8) if workflows else [],
+                'folders':folders(),'runtime': runtime(), 'jobs': [*schedule['jobs'], *local_tasks], 'missions': schedule['missions'],
                 'paused': schedule.get('paused', False), 'memory': kb.stats(), 'sources': sources,
                 'settings': {key: CONFIG.get(key) for key in SETTING_KEYS},
                 'owner': CONFIG['owner_username'], 'agent': CONFIG['agent_username'],
@@ -130,6 +209,50 @@ def dispatch(action, args=None):
             from .voice_common import save_config
             save_config(settings)
         return {'ok': True}
+    if action == 'memory-tick':
+        import asyncio
+        from .hermes_tasks import memory_tick
+        asyncio.run(memory_tick())
+        return {'ok':True}
+    if action == 'hud-observations':
+        from .observations import observations
+        return observations()
+    if action == 'hud-refresh-news':
+        from .hud_signals import Signals
+        return Signals().refresh_if_due()
+    if action == 'hud-news':
+        from .hud_evidence import read_news
+        return read_news(str(args.get('query','')))
+    if action == 'workflow-groups':
+        from .workflows import command
+        result = command(['groups'])
+        if result.get('user'):
+            try:
+                result['user_groups'] = [r for r in controller('agent',{'op':'chats','limit':1000},timeout=20)['chats'] if r['group']]
+            except OSError:
+                result['user_groups'] = []
+        return result
+    if action == 'workflow-stop':
+        from .workflows import Workflows
+        return {'ok':Workflows().stop(args['id'])}
+    if action == 'workflow-add':
+        from .workflows import create_linked_rule
+        return create_linked_rule(args)
+    if action in ('project-save','project-work','project-list'):
+        from .projects import all_projects, save_project, work
+        if action == 'project-list':
+            return {'projects':all_projects()}
+        if action == 'project-save':
+            return save_project(args)
+        import asyncio
+        return asyncio.run(work(args['id'],args['text']))
+    if action == 'hud-chat':
+        import asyncio
+        from .hermes_tasks import run_task
+        return asyncio.run(run_task(str(args['text'])[:8000],session_key='desktop-chat'))
+    if action in ('memory-folder-add','memory-folder-remove'):
+        from .inbox import edit_folder
+        return {'folders':edit_folder(args['path'],action=='memory-folder-remove')}
     if action == 'memory-search':
         from .knowledge import Knowledge
         return Knowledge().search(str(args.get('query', '')), 30, use_semantic=False)
@@ -157,22 +280,20 @@ def dispatch(action, args=None):
         return {'ok': True, **Knowledge().add_text(title, text, kind='note', trust='owner',
                                                 uri='desktop:' + uuid.uuid4().hex)}
     if action == 'memory-upload':
-        from .knowledge import Knowledge
-        suffix = Path(str(args.get('name', 'document.txt'))).suffix.lower()
-        original = Path(str(args.get('name', '')).replace('\\', '/')).name
-        if suffix in ('.session', '.key', '.pem') or original.startswith('.env') or original in ('auth.json', 'telegram.json', 'control-token'):
-            raise ValueError('Maxfiy faylni xotiraga qo‘shib bo‘lmaydi')
+        import asyncio
+        import hashlib
+        from .media_knowledge import check_name, import_path
+        original = check_name(str(args.get('name', '')))
         content = base64.b64decode(args['data'], validate=True)
         if len(content) > CONFIG['max_document_mb'] * 1024 * 1024:
             raise ValueError('Fayl hajmi limitdan oshdi')
-        if not original or original in ('.', '..'):
-            raise ValueError('Noto‘g‘ri fayl nomi')
         directory = STATE / 'desktop-imports' / uuid.uuid4().hex
         directory.mkdir(parents=True)
         path = directory / original
         path.write_bytes(content)
         try:
-            return {'ok': True, **Knowledge().ingest(path)}
+            identity = 'desktop-file:' + hashlib.sha256(content).hexdigest() + ':' + original
+            return {'ok': True, **asyncio.run(import_path(path, uri=identity))}
         finally:
             path.unlink(missing_ok=True)
             directory.rmdir()

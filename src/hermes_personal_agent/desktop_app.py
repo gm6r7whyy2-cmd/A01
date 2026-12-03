@@ -18,18 +18,42 @@ from .voice_common import APP_HOME
 class DesktopApi:
     def __init__(self, local_home=None, remote_alias=None):
         self._home = Path(local_home or APP_HOME).resolve()
+        self._phone = None
+        self._subagent_telegram = None
+        self._subagent_voice = None
         from .desktop_config import load, validate
         config=load(self._home)
         config=validate(remote_alias or config['ssh_alias'],config['remote_wrapper'])
         self._remote = config['ssh_alias']
         self._remote_wrapper = config['remote_wrapper']
+        self._server_enabled = bool(remote_alias or (self._home / 'desktop.json').is_file())
         self._window = None
+        from .hud_translation import UzbekDisplay
+        self._uzbek_display = UzbekDisplay()
         self._cache = {}
+        if not self._server_enabled:
+            self._cache['server'] = {'data': None, 'configured': False,
+                                     'error': 'VPS ulanishi sozlanmagan.'}
         self._refreshing = set()
         self._lock = threading.RLock()
         self._operation_lock = threading.Lock()
+        self._observation_process = None
+        self._closing = False
         self._operation = None
         self._files = {}
+        self._setup = None
+        self._trend_radar = None
+        from .desktop_cameras import DesktopCameras
+        from .desktop_live import DesktopLive
+        self._cameras = DesktopCameras(self._home)
+        self._live = DesktopLive(self._rpc, cameras=self._cameras)
+
+    def _telegram_for_subagents(self):
+        from .subagent_telegram import SubagentTelegram
+        with self._lock:
+            if self._subagent_telegram is None:
+                self._subagent_telegram = SubagentTelegram()
+            return self._subagent_telegram
 
     def _run(self, command, *, input=None, timeout=35, local=False):
         env = dict(os.environ, HPA_HOME=str(self._home), PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
@@ -43,22 +67,83 @@ class DesktopApi:
     def _rpc(self, environment, action, args=None, timeout=35):
         if environment not in ('local', 'server'):
             raise ValueError('Noto‘g‘ri muhit')
-        request = json.dumps({'action': action, 'args': args or {}}, ensure_ascii=False)
+        args = args or {}
+        if environment == 'local' and action in ('desktop-job', 'live-work-now'):
+            args = {**args, 'standalone_local': True}
+        request = json.dumps({'action': action, 'args': args}, ensure_ascii=False)
         if environment == 'local':
             command = [sys.executable, '-m', 'hermes_personal_agent.cli', 'desktop-rpc']
         else:
+            if not self._server_enabled:
+                raise ValueError('VPS ulanishi sozlanmagan.')
             command = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=7', self._remote,
                        self._remote_wrapper + ' desktop-rpc']
-        output = self._run(command, input=request, timeout=timeout)
+        try:
+            output = self._run(command, input=request, timeout=timeout)
+        except RuntimeError as error:
+            if environment == 'server' and 'no such file or directory' in str(error).lower():
+                raise RuntimeError('VPS’dagi yordamchi fayli topilmadi. Server ulanish sozlamasini tekshiring.') from None
+            raise
         try:
             result = json.loads(output)
         except ValueError:
             raise RuntimeError('Xizmatdan noto‘g‘ri javob keldi. Ulanishni yangilang.') from None
         if isinstance(result, dict) and result.get('ok') is False:
             raise RuntimeError(result.get('error') or result.get('detail') or 'Amal bajarilmadi')
+        if action in ('desktop-job', 'live-work-now', 'agent-delegate') and isinstance(result, dict):
+            job = result.get('job') or {}
+            if job.get('standalone') and job.get('status') == 'scheduled':
+                def execute():
+                    try:
+                        self._rpc(environment, 'desktop-job-execute', {'id': job['id']}, timeout=None)
+                    finally:
+                        self._refresh(environment)
+                threading.Thread(target=execute, daemon=True).start()
         return result
 
+    def _load_observations(self):
+        # Native WebView shutdown must not wait for external camera feeds.
+        env = dict(os.environ, HPA_HOME=str(self._home), PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
+        with self._lock:
+            if self._closing or self._observation_process is not None:
+                raise RuntimeError('Xarita yangilanishi band.')
+            process = subprocess.Popen([sys.executable, '-m', 'hermes_personal_agent.cli', 'desktop-rpc'],
+                env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                creationflags=0x08000000 if os.name=='nt' else 0)
+            self._observation_process = process
+        try:
+            output, _ = process.communicate(b'{"action":"hud-observations","args":{}}',timeout=90)
+            if process.returncode:
+                raise RuntimeError('Xarita ma’lumotlari olinmadi.')
+            return json.loads(output)
+        except subprocess.TimeoutExpired:
+            self._stop_observations()
+            raise RuntimeError('Xarita manbalari vaqtida javob bermadi.') from None
+        finally:
+            with self._lock:
+                self._observation_process = None
+
+    def _stop_observations(self):
+        import psutil
+        with self._lock:
+            process = self._observation_process
+            if process is None or process.poll() is not None:
+                return
+            try:
+                children = psutil.Process(process.pid).children(recursive=True)
+            except psutil.NoSuchProcess:
+                return
+            process.kill()
+            for child in children:
+                try:
+                    child.kill()
+                except psutil.NoSuchProcess:
+                    pass
+            process.wait(timeout=5)
+
     def _refresh(self, environment):
+        if environment == 'server' and not self._server_enabled:
+            return
         with self._lock:
             if environment in self._refreshing:
                 return
@@ -92,6 +177,8 @@ class DesktopApi:
             state = self._rpc(environment, 'runtime', timeout=15)
             if (ready and state.get('ready')) or (not ready and not state.get('running')):
                 return state
+            if ready and state.get('setup_issue'):
+                raise RuntimeError(state['setup_issue']['message'])
             time.sleep(1.2)
         raise RuntimeError('Xizmat kutilgan vaqtda tayyor bo‘lmadi. Jurnalni tekshiring.')
 
@@ -109,14 +196,21 @@ class DesktopApi:
             if start:
                 self._phase('checking', 'Faol qo‘ng‘iroq va vazifalar tekshirilmoqda…', target=target)
                 target_state = self._check_idle(target)
-                other_state = self._check_idle(other)
+                if target_state.get('setup_issue') and not target_state.get('ready'):
+                    if target == 'local':
+                        self._phase('done', target_state['setup_issue']['message'], target=target, telegram_repair=True)
+                        return
+                    raise RuntimeError(target_state['setup_issue']['message'])
+                check_other = target == 'server' or self._server_enabled
+                other_state = self._check_idle(other) if check_other else {}
                 for identity in ('owner_id', 'agent_id'):
                     if target_state.get(identity) and other_state.get(identity) and target_state[identity] != other_state[identity]:
                         raise RuntimeError('Muhitlar turli Telegram akkauntlariga bog‘langan. Sozlamalarni tekshiring.')
                 if other_state.get('running'):
                     self._phase('stopping_other', 'Ikkinchi muhit to‘xtatilmoqda…', target=target)
                 # Also disarm the other host's login/reboot startup.
-                self._stop(other)
+                if check_other:
+                    self._stop(other)
                 if target_state.get('ready'):
                     self._phase('done', 'Yordamchi allaqachon ishlayapti.', target=target)
                     return
@@ -151,6 +245,140 @@ class DesktopApi:
     def invoke(self, action, args=None):
         args = args or {}
         try:
+            if action == 'trend-radar':
+                from .trend_radar import TrendRadar
+                with self._lock:
+                    if self._trend_radar is None:
+                        self._trend_radar = TrendRadar()
+                return {'ok': True, 'result': self._trend_radar.snapshot(
+                    args.get('scope', 'both'), force=args.get('refresh') is True)}
+            if action == 'trend-open-source':
+                from .desktop_controls import open_url
+                from .trend_radar import allowed_link
+                url = args.get('url', '')
+                if not allowed_link(url):
+                    raise ValueError('Trend manbasi manzilini tekshiring.')
+                return {'ok': True, 'result': open_url(url)}
+            if action.startswith('camera-'):
+                if action == 'camera-list':
+                    result = self._cameras.list()
+                elif action == 'camera-save':
+                    result = self._cameras.save(args)
+                elif action == 'camera-remove':
+                    result = self._cameras.remove(args.get('id'))
+                elif action == 'camera-select':
+                    result = self._cameras.select(args.get('id'))
+                elif action == 'camera-frames':
+                    result = self._cameras.frames(args.get('known', {}))
+                elif action == 'camera-ask':
+                    result = self._cameras.ask(args.get('question', ''), identity=args.get('id', ''))
+                else:
+                    raise ValueError('Noma’lum kamera amali.')
+                return {'ok': True, 'result': result}
+            if action.startswith('setup-'):
+                with self._lock:
+                    if self._setup is None:
+                        from .desktop_setup import DesktopSetup
+                        self._setup = DesktopSetup(lambda: self._window)
+                result = self._setup.invoke(action[6:], args)
+                if action == 'setup-finish' and args.get('start_telegram') is True:
+                    return self.invoke('runtime-start', {'environment':'local'})
+                return {'ok':True,'result':result}
+            if action == 'live-key':
+                from google import genai
+                from .setup_wizard import save_secret
+                from .voice_common import CONFIG
+                key = str(args.get('key', '')).strip()
+                if not 10 <= len(key) <= 500:
+                    raise ValueError('Gemini API kalitini tekshiring.')
+                try:
+                    with genai.Client(api_key=key, http_options={'timeout': 15000}) as client:
+                        client.models.get(model=CONFIG['model'])
+                except Exception:
+                    raise ValueError('Gemini kaliti yoki ovoz modeliga kirish tekshirilmadi.') from None
+                save_secret('GEMINI_API_KEY', key)
+                return {'ok': True}
+            if action == 'live-status':
+                return {'ok': True, 'result': self._live.status()}
+            if action == 'hud-memory-uz':
+                rows = []
+                for text in args.get('values', [])[:24]:
+                    value, status = self._uzbek_display.field(str(text)[:2400], '')
+                    rows.append({'text':value, 'status':status})
+                return {'ok':True, 'result':rows}
+            if action == 'hud-caption-uz':
+                text=str(args.get('text',''))[:1400]
+                value,status=self._uzbek_display.field(text,str(args.get('language',''))[:3])
+                return {'ok':True,'result':{'text':value,'status':status}}
+            if action == 'hud-tashkent-buses':
+                from .tashkent_gps import live_buses
+                return {'ok':True,'result':live_buses()}
+            if action == 'hud-buses':
+                from .observations import boston_buses
+                return {'ok':True,'result':boston_buses()}
+            if action == 'hud-airspace':
+                from .observations import REGIONS, flights
+                region=str(args.get('region',''))
+                if region not in REGIONS:
+                    raise ValueError('Hududni tanlang.')
+                return {'ok':True,'result':flights(region)}
+            if action == 'hud-tashkent-map':
+                from .hud_street import viewport
+                return {'ok':True,'result':viewport(41.31,69.28,11,512)}
+            if action == 'hud-ground-map':
+                from .hud_street import viewport
+                return {'ok':True,'result':viewport(float(args['lat']),float(args['lon']),10,512)}
+            if action == 'hud-observations':
+                return {'ok': True, 'result': self._load_observations()}
+            if action == 'hud-open-source':
+                from urllib.parse import urlsplit
+                from .desktop_controls import open_url
+                url = str(args.get('url', ''))
+                parsed = urlsplit(url)
+                if parsed.scheme != 'https' or parsed.hostname not in {
+                    'www.openstreetmap.org', 'kun.uz', 'www.gazeta.uz', 'gazeta.uz', 'nrg-bi.uz', 'yandex.uz', 'atto.uz', 'videos.assemblee-nationale.fr', 'live.house.gov', 'audiovisual.ec.europa.eu', 'www.bundestag.de', 'webtv.un.org', 'www.bbc.com', 'www.bbc.co.uk', 'tass.com', 'mtrk.uz', 'qazaqstan.tv', 'utrk.kg',
+                    'www.pbs.org', 'www.republicanleader.senate.gov','snowbro.uz','www.amirsoy.com', 'www.whitehouse.gov', 'president.uz', 'www.president.uz',
+                    'www.youtube.com','youtu.be','t.me', 'earthquake.usgs.gov',
+                    'www.federalreserve.gov', 'www.ecb.europa.eu', 'news.un.org', 'techcrunch.com'
+                } or parsed.username or parsed.password:
+                    raise ValueError('Bu manzilni HUD’dan ochib bo‘lmaydi.')
+                return {'ok': True, 'result': open_url(url)}
+            if action == 'live-mouth':
+                return {'ok': True, 'result': self._live.mouth()}
+            if action == 'live-mark':
+                return {'ok': True, 'result': self._live.annotation()}
+            if action == 'live-mute':
+                return {'ok': True, 'result': self._live.mute(args.get('muted'))}
+            if action == 'live-cut-in':
+                return {'ok': True, 'result': self._live.cut_in()}
+            if action == 'live-float':
+                floating = args.get('enabled') is True
+                def resize():
+                    position = (self._window.x, self._window.y)
+                    dimensions = (self._window.width, self._window.height)
+                    if floating and not self._window.on_top:
+                        self._full_size = dimensions
+                        self._full_position = position
+                    elif not floating and self._window.on_top:
+                        self._float_size = dimensions
+                        self._float_position = position
+                    self._window.on_top = floating
+                    size = getattr(self, '_float_size', (445, 345)) if floating else getattr(self, '_full_size', (1100, 800))
+                    corner = (position[0] + max(0, dimensions[0]-size[0]), position[1])
+                    target = getattr(self, '_float_position', corner) if floating else getattr(self, '_full_position', position)
+                    self._window.resize(*size)
+                    self._window.move(*target)
+                if os.name == 'nt':
+                    from System import Action
+                    self._window.native.BeginInvoke(Action(resize))
+                else:
+                    resize()
+                return {'ok': True}
+            if action == 'live-stop':
+                return {'ok': True, 'result': self._live.stop()}
+            if action == 'live-start':
+                return {'ok': True, 'result': self._live.start(
+                    args.get('mode'), args.get('environment', 'local'), args.get('headphones'))}
             if action == 'poll':
                 for env in ('local', 'server'):
                     if time.time() - self._cache.get(env, {}).get('time', 0) > (4 if env == 'local' else 10):
@@ -164,12 +392,83 @@ class DesktopApi:
             environment = args.pop('environment', 'local')
             if environment not in ('local', 'server'):
                 raise ValueError('Noto‘g‘ri muhit')
+            if action == 'hud-street':
+                return {'ok': True, 'result': self._rpc('local', action, timeout=20)}
             if action in ('runtime-start', 'runtime-stop'):
+                if environment == 'server' and not self._server_enabled:
+                    raise ValueError('VPS ulanishi sozlanmagan.')
                 if not self._operation_lock.acquire(blocking=False):
                     raise RuntimeError('Boshqa boshqaruv amali bajarilmoqda. Kuting.')
                 self._phase('checking', 'Muhitlar tekshirilmoqda…', target=environment)
                 threading.Thread(target=self._activate, args=(environment, action == 'runtime-start'), daemon=True).start()
                 return {'ok': True}
+            if action in ('phone-pair','phone-unlink'):
+                if environment != 'local':
+                    raise ValueError('Shu kompyuter muhitini tanlang.')
+                from .mobile_link import PhoneLink
+                with self._lock:
+                    if self._phone is None:
+                        self._phone = PhoneLink(self._home)
+                return {'ok':True,'result':self._phone.configure(action=='phone-pair')}
+            if action.startswith(('subagent-telegram-', 'subagent-voice-')):
+                if environment != 'local':
+                    raise ValueError('Shu kompyuter muhitini tanlang.')
+                if action.startswith('subagent-telegram-'):
+                    result = self._telegram_for_subagents().submit(action.removeprefix('subagent-telegram-'),args)
+                else:
+                    from .subagent_voice import SubagentVoice
+                    with self._lock:
+                        if self._subagent_voice is None:
+                            self._subagent_voice = SubagentVoice()
+                    voice = self._subagent_voice
+                    if action == 'subagent-voice-start':
+                        result = voice.start(args.get('id'))
+                    elif action in ('subagent-voice-finish','subagent-voice-cancel'):
+                        result = voice.finish(args.get('id'),discard=action == 'subagent-voice-cancel')
+                    else:
+                        raise ValueError('Ovozli xabar amali topilmadi.')
+                return {'ok':True,'result':result}
+            local_workbench = {'agent-workbench','agent-save','agent-mcp','agent-skill','agent-delegate','memory-constellation','subagent-roster'}
+            if action.startswith('agent-catalog-'):
+                local_workbench.add(action)
+            if (action in local_workbench or action in ('project-save','project-work','project-choose','claude-open','hindsight-enable')) and environment != 'local':
+                raise ValueError('Shu kompyuter muhitini tanlang.')
+            if action == 'claude-open':
+                from .projects import claude
+                return {'ok':True,'result':claude(args.get('id'))}
+            if action == 'hindsight-enable':
+                from .hindsight_memory import configuration, launch_sync
+                configuration(self._home/'data',create=True)
+                launch_sync(self._home/'data')
+                return {'ok':True,'result':{'started':True}}
+            if action == 'project-choose':
+                import webview
+                paths = self._window.create_file_dialog(webview.FileDialog.FOLDER,allow_multiple=False)
+                return {'ok':True,'result':{'path':paths[0] if paths else ''}}
+            if action == 'public-research':
+                from .public_research import search
+                return {'ok':True,'result':search(args)}
+            if action == 'public-vision-key':
+                if environment != 'local':
+                    raise ValueError('Shu kompyuter muhitini tanlang.')
+                from .setup_wizard import save_secret
+                save_secret('GOOGLE_VISION_API_KEY', args.get('key'))
+                return {'ok':True}
+            if action in local_workbench or action in ('hud-chat','project-save','project-work'):
+                result = self._rpc(environment,action,args,timeout=420)
+                if action == 'project-save':
+                    self._refresh(environment)
+                return {'ok':True,'result':result}
+            if action == 'pick-folder':
+                import webview
+                if environment != 'local':
+                    raise ValueError('Shu kompyuter muhitini tanlang.')
+                paths = self._window.create_file_dialog(webview.FileDialog.FOLDER, allow_multiple=False)
+                if not paths:
+                    return {'ok':True,'cancelled':True}
+                result = self._rpc(environment,'memory-folder-add',{'path':paths[0]})
+                self._refresh(environment)
+                return {'ok':True,'result':result}
             if action == 'pick-file':
                 import webview
                 files = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=False)
@@ -188,18 +487,37 @@ class DesktopApi:
                 args = {'name': path.name, 'data': base64.b64encode(path.read_bytes()).decode('ascii')}
                 result = self._rpc(environment, 'memory-upload', args, timeout=180)
             else:
-                allowed = {'memory-text', 'memory-search', 'memory-source', 'memory-facts', 'memory-forget', 'memory-wiki-pages', 'memory-wiki-page',
-                           'memory-resolve', 'agent', 'call', 'hangup', 'settings-save'}
+                allowed = {'workflow-stop','memory-folder-remove', 'memory-text', 'memory-search', 'memory-source', 'memory-facts', 'memory-forget', 'memory-wiki-pages', 'memory-wiki-page',
+                           'memory-resolve', 'agent', 'call', 'hangup', 'settings-save', 'desktop-job',
+                           'hud-status', 'hud-location', 'hud-topics'}
                 if action not in allowed:
                     raise ValueError('Noma’lum amal')
                 result = self._rpc(environment, action, args, timeout=60)
+                if action == 'hud-status':
+                    return {'ok': True, 'result': self._uzbek_display.snapshot(result)}
             self._refresh(environment)
             return {'ok': True, 'result': result}
         except Exception as exc:
             return {'ok': False, 'error': str(exc)[:500]}
 
 
+def configure_desktop_streams():
+    # pythonw starts without console streams. WinForms callbacks and pywebview
+    # can still print Unicode, including localised Windows error messages.
+    for name in ('stdout', 'stderr'):
+        stream = getattr(sys, name)
+        if stream is None:
+            setattr(sys, name, open(os.devnull, 'w', encoding='utf-8', errors='backslashreplace'))
+        elif hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+
+
 def main():
+    configure_desktop_streams()
+    from .windows_identity import attach_window_identity, set_process_identity
+    set_process_identity()
+    from .desktop_controls import enable_physical_coordinates
+    enable_physical_coordinates()
     import webview
     lock = FileLock(str(APP_HOME / 'desktop.lock'))
     signal = APP_HOME / 'desktop-focus'
@@ -209,10 +527,28 @@ def main():
         signal.touch()
         return
     api = DesktopApi()
+    if (api._home / 'data/subagents').is_dir():
+        api._telegram_for_subagents().submit('restore')
+    from .voice_common import CONFIG
+    if CONFIG.get('desktop_start_bot') and not CONFIG.get('desktop_bot_on_vps'):
+        from .setup_bot import record
+        if record().get('chat_id') and os.environ.get('TELEGRAM_BOT_TOKEN'):
+            from .desktop_setup import DesktopSetup
+            api._setup = DesktopSetup(lambda: api._window)
+            if not api._setup.status()['bot_running']:
+                api._setup.bot_start()
+    if (api._home/'phone-link.json').exists():
+        from .mobile_link import PhoneLink
+        api._phone = PhoneLink(api._home)
+    if CONFIG.get('desktop_setup_completed'):
+        from .hindsight_memory import configuration
+        configuration(api._home/'data',create=True)
     ui = Path(__file__).parent / 'desktop/index.html'
-    window = webview.create_window('Shaxsiy yordamchi', url=str(ui), js_api=api,
-        width=1440, height=940, min_size=(900, 650), background_color='#F5F6F8', text_select=True)
+    icon = ui.with_name('app.ico')
+    window = webview.create_window('AgentOS', url=str(ui), js_api=api,
+        width=1440, height=940, min_size=(245, 215), background_color='#080F20', text_select=True)
     api._window = window
+    window.events.shown += lambda: attach_window_identity(window, icon)
     alive = threading.Event()
     alive.set()
     window.events.closed += lambda: alive.clear()
@@ -229,9 +565,45 @@ def main():
                 last = modified
             time.sleep(.5)
     threading.Thread(target=focus_listener, daemon=True).start()
+    closed = threading.Event()
+    def index_local():
+        while not closed.is_set():
+            try:
+                api._rpc('local','memory-tick',timeout=650)
+            except (OSError,RuntimeError,subprocess.TimeoutExpired):
+                pass
+            closed.wait(30)
+    threading.Thread(target=index_local,daemon=True).start()
+    def update_local_news():
+        from datetime import timedelta
+        from .hud_signals import NEWS_INTERVAL, news_window
+        while not closed.is_set():
+            try:
+                api._rpc('local','hud-refresh-news',timeout=90)
+            except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                pass
+            start, now = news_window()
+            closed.wait(min(NEWS_INTERVAL, (start + timedelta(days=1) - now).total_seconds()))
+    threading.Thread(target=update_local_news,daemon=True).start()
     try:
-        webview.start(gui='edgechromium', debug=False, icon=str(Path(__file__).parent / 'desktop/app.ico'))
+        webview.start(gui='edgechromium' if os.name == 'nt' else None, debug=False,
+                      icon=str(icon) if os.name == 'nt' else None)
     finally:
+        closed.set()
+        with api._lock:
+            api._closing = True
+        api._stop_observations()
+        if api._phone:
+            api._phone.close()
+        if api._subagent_telegram:
+            api._subagent_telegram.close()
+        if api._subagent_voice:
+            api._subagent_voice.close()
+        api._uzbek_display.pool.shutdown(wait=False,cancel_futures=True)
+        api._live.stop()
+        api._cameras.close()
+        if api._setup:
+            api._setup.close()
         alive.clear()
         lock.release()
 

@@ -1,6 +1,7 @@
 """Portable instance paths and configuration, kept outside the source tree."""
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -70,18 +71,49 @@ def save_config(values):
         CONFIG.update(merged)
 
 
-def credentials():
-    path = STATE / "telegram.json"
-    if not path.exists():
-        raise RuntimeError("Run hpa setup to connect your Telegram account.")
-    return json.loads(path.read_text(encoding="utf-8"))
+TELEGRAM_SETUP_MESSAGES = {
+    'telegram_credentials': 'Telegram API ID va API Hash saqlanmagan yoki yaroqsiz. Telegram akkaunt sozlamasini oching.',
+    'telegram_session': 'Telegram sessiyasi topilmadi yoki muddati tugagan. Telegram akkauntini qayta ulang.',
+    'telegram_identity': 'Telegram sessiyasi sozlangan akkauntga mos kelmadi. Telegram akkauntini tekshiring.',
+}
+
+
+class TelegramSetupError(RuntimeError):
+    def __init__(self, code):
+        self.code = code
+        super().__init__(TELEGRAM_SETUP_MESSAGES[code])
+
+
+def telegram_api_credentials(api_id, api_hash):
+    app_id = str(api_id)
+    if (not re.fullmatch(r'[0-9]{1,10}', app_id) or not 1 <= int(app_id) < 2**31
+            or not isinstance(api_hash, str) or not re.fullmatch(r'[a-fA-F0-9]{32}', api_hash)):
+        raise TelegramSetupError('telegram_credentials')
+    return {'api_id': int(app_id), 'api_hash': api_hash}
+
+
+def credentials(state_dir=None):
+    state_dir = STATE if state_dir is None else state_dir
+    try:
+        data = json.loads((state_dir / 'telegram.json').read_text(encoding='utf-8'))
+        return data | telegram_api_credentials(data['api_id'], data['api_hash'])
+    except (OSError, ValueError, TypeError, KeyError):
+        raise TelegramSetupError('telegram_credentials') from None
+
+
+def require_telegram_setup(state_dir=None):
+    state_dir = STATE if state_dir is None else state_dir
+    credentials(state_dir)
+    if not (state_dir / 'telegram.session').is_file():
+        raise TelegramSetupError('telegram_session')
 
 
 def telegram_client():
+    from . import __version__
     from telethon import TelegramClient
     c = credentials()
     return TelegramClient(str(STATE / "telegram"), int(c["api_id"]), c["api_hash"],
-        device_model="Hermes Personal Agent", system_version=os.name, app_version="0.5.1",
+        device_model="Hermes Personal Agent", system_version=os.name, app_version=__version__,
         flood_sleep_threshold=0)
 
 

@@ -105,7 +105,7 @@ def import_private(path,confirm=False,delete_source=False):
             if stat.S_ISLNK(item.external_attr>>16):raise ValueError('Links are not allowed in a private archive')
             if name.startswith('agent/'):
                 relative=name[6:];base=APP_HOME
-                allowed=relative in {'config.json','.env','data/telegram.json','data/telegram.session','data/knowledge.sqlite3','data/scheduler.sqlite3','data/sessions.sqlite3'} or relative.startswith('inbox/') or any(relative.startswith('data/'+folder+'/') for folder in ['sources','wiki','downloads','vault'])
+                allowed=relative in {'config.json','.env','data/telegram.json','data/telegram.session','data/knowledge.sqlite3','data/scheduler.sqlite3','data/sessions.sqlite3','data/desktop-tasks.sqlite3','data/hud.sqlite3','data/telegram-workflows.sqlite3'} or relative.startswith('inbox/') or any(relative.startswith('data/'+folder+'/') for folder in ['sources','wiki','downloads','vault'])
             elif name.startswith('hermes/'):
                 relative=name[7:];base=HERMES_HOME
                 allowed=relative in {'auth.json','memories/MEMORY.md','memories/USER.md'}

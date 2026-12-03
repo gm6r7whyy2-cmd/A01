@@ -73,6 +73,25 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         return SimpleNamespace(is_private=chat > 0, sender_id=sender, chat_id=chat,
                                id=message_id, raw_text=message.raw_text, message=message)
 
+    async def test_single_account_commands_ignore_echoes_contacts_and_forwards(self):
+        with patch("hermes_personal_agent.telegram_agent.run_task", new_callable=AsyncMock,
+                   return_value={"text":"Javob"}) as task:
+            event = self.event()
+            event.raw_text = "/yordamchi Hisobot tuz"
+            await self.agent.personal_command(event)
+            await self.agent.personal_command(event)
+            event.id += 1
+            event.raw_text = "Yordamchi ·\\n/yordamchi Takrorla"
+            await self.agent.personal_command(event)
+            event.raw_text = "/yordamchi Begona chat"
+            event.chat_id = 222
+            await self.agent.personal_command(event)
+            event.chat_id = 111
+            event.message.fwd_from = True
+            self.agent.knowledge = SimpleNamespace(add_text=lambda *a,**k: None)
+            await self.agent.personal_command(event)
+            task.assert_awaited_once_with("Hisobot tuz")
+
     async def test_other_people_cannot_create_owner_tasks(self):
         await self.agent.on_message(self.event(sender=222, chat=222))
         self.assertTrue(self.agent.queue.empty())
