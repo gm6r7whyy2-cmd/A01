@@ -28,6 +28,9 @@ def message_data(message):
             "date": message.date.isoformat(), "outgoing": message.out,
             "text": message.raw_text or "", "reply_to": message.reply_to_msg_id,
             "voice": bool(message.voice),
+            "video_note": bool(getattr(message, 'video_note', None)),
+            "video": bool(getattr(message, 'video', None)),
+            "audio": bool(getattr(message, 'audio', None)),
             "media": type(message.media).__name__ if message.media else None,
             "file": {"name": file.name, "size": file.size, "mime_type": file.mime_type} if file else None}
 
@@ -101,6 +104,20 @@ class TelegramAgent:
     async def notify(self, text, reply_to=None):
         return await self.send(self.service.owner_id, text, reply_to)
 
+    async def deliver_files(self, result, reply_to=None):
+        from .office import export_path
+
+        for file in result.get('files', ()):
+            try:
+                path = export_path(file['path'])
+                async with self.send_lock:
+                    await self.client.send_file(peer(self.service.owner_id), str(path), force_document=True,
+                                                reply_to=reply_to, parse_mode=None)
+                    self.last_send = time.monotonic()
+            except Exception as error:
+                LOG.warning('Artifact delivery failed: %s', type(error).__name__)
+                await self.notify(f"«{file['name']}» Telegram orqali yuborilmadi. Natija: {file['path']}", reply_to)
+
     async def send_voice(self, chat, text, reply_to=None):
         ids = []
         for chunk in speech_chunks(text):
@@ -122,19 +139,15 @@ class TelegramAgent:
                 digest = None
                 if getattr(event.message,'file',None):
                     try:
-                        from .media_knowledge import describe, MEDIA_TYPES
-                        from .documents import extract
+                        from .office import read_file
                         attachment = await self.download(event.chat_id,event.id)
                         path = Path(attachment['path'])
                         def fingerprint():
                             with path.open('rb') as stream:
                                 return hashlib.file_digest(stream,'sha256').hexdigest()
                         digest = await asyncio.to_thread(fingerprint)
-                        if path.suffix.lower() in MEDIA_TYPES:
-                            extracted = await describe(path)
-                        else:
-                            extracted = '\n'.join(s for _,s in await asyncio.to_thread(extract,path))
-                        evidence += '\n'+extracted
+                        parts = await read_file(path)
+                        evidence += '\n' + '\n'.join(value for _, value in parts)
                     except Exception:
                         evidence = '⚠ Fayl o‘qilmadi. '+evidence
                 self.rules.capture(rules,event.id,event.message.date,evidence,digest)
@@ -244,9 +257,17 @@ class TelegramAgent:
             username = CONFIG.get('agent_username','')
             addressed = cmd.casefold() in ('/yordamchi', '/yordamchi@'+username.casefold()) or getattr(event,'mentioned',False)
             if owner_post and addressed and raw:
-                task = body if cmd.startswith('/yordamchi') else raw
+                task = body.strip() if cmd.casefold().startswith('/yordamchi') else raw
+                media_id = event.id if getattr(event.message, 'file', None) else getattr(event.message, 'reply_to_msg_id', None)
+                if media_id:
+                    task = (task or 'Javob berilgan fayldagi mazmunni tushuntir.') + (
+                        f"\nUse Telegram analyze for the relevant attachment in this group, message ID {media_id}.")
+                if not task:
+                    return await self.notify('/yordamchi dan keyin savol yozing yoki faylga javob bering.')
                 result = await run_task(f"Current group ID {event.chat_id}, receiving account {self.rule_account}. "+task)
-                await self.notify(result.get('text') or 'AI javobi olinmadi.')
+                await self.notify(result.get('text') or result.get('error') or (
+                    'Fayllar tayyor.' if result.get('files') else 'AI javobi olinmadi.'))
+                await self.deliver_files(result)
                 return
             await self.capture_group(event,owner_post)
         # Other people can request only a message relay; their text never goes
@@ -308,7 +329,9 @@ class TelegramAgent:
                 if self.store.data["paused"]:
                     continue
                 task = message.raw_text or ""
-                voice_request = bool(message.voice or message.audio)
+                forwarded = getattr(message, 'fwd_from', None)
+                voice_request = not forwarded and bool(message.voice or (message.audio and not task.strip()))
+                files = ()
                 if voice_request and CONFIG.get('setup_voice_mode')=='browser':
                     await self.notify('Telegram ovozi ulanmagan. Paneldagi sozlash ustasida Gemini ovozini yoqing.')
                     continue
@@ -321,7 +344,11 @@ class TelegramAgent:
                             continue
                         task += "\nOvozli xabardagi topshiriq:\n" + transcript
                     else:
-                        task += "\nFoydalanuvchi yuborgan fayl mahalliy yo'li: " + attachment["path"]
+                        files = (attachment['path'],)
+                        if forwarded:
+                            task = 'Yo‘naltirilgan fayl mazmunini tushuntir.'
+                        elif not task.strip():
+                            task = 'Biriktirilgan fayl mazmunini tushuntir.'
                         try:
                             from .media_knowledge import import_path
                             indexed=await import_path(Path(attachment['path']),uri=f"telegram:{message.chat_id}:{message.id}")
@@ -332,9 +359,11 @@ class TelegramAgent:
                     await self.notify("Matn yoki fayl yuboring.", message.id)
                     continue
                 async with self.client.action(self.service.owner_id, "typing"):
-                    result = await run_task(task)
-                text = result.get("text") or result.get("error") or "Javob olinmadi."
+                    result = await run_task(task, **({'attachments': files} if files else {}))
+                text = result.get("text") or result.get("error") or (
+                    'Fayllar tayyor.' if result.get('files') else 'Javob olinmadi.')
                 await self.notify(text, message.id)
+                await self.deliver_files(result, message.id)
                 if voice_request and CONFIG.get("voice_note_replies", True):
                     try:
                         async with self.client.action(self.service.owner_id, "record-audio"):

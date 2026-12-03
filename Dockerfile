@@ -21,5 +21,7 @@ COPY --chown=agent:agent pyproject.toml uv.lock README.md ./
 COPY --chown=agent:agent src ./src
 COPY --chown=agent:agent --chmod=755 scripts/coolify-entrypoint.sh ./scripts/coolify-entrypoint.sh
 RUN uv sync --frozen --no-dev --extra calls --extra semantic
+ENV A01_TOOL_HOME=/app/.office-tools
+RUN /app/.venv/bin/hpa office hyperframes --prepare
 ENTRYPOINT ["/app/.venv/bin/hpa"]
 CMD ["serve"]

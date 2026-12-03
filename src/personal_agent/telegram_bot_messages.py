@@ -1,5 +1,7 @@
 """Searchable copies of messages actually delivered to each configured Telegram bot."""
 
+import json
+
 from .database import connect
 from .voice_common import STATE
 
@@ -15,9 +17,15 @@ class BotMessages:
                 kind TEXT, author INTEGER, author_name TEXT, author_username TEXT, body TEXT,
                 PRIMARY KEY(bot,chat,message))''')
             db.execute('CREATE INDEX IF NOT EXISTS bot_messages_date ON bot_messages(bot,chat,date DESC)')
+            db.execute('''CREATE TABLE IF NOT EXISTS bot_attachments(
+                bot INTEGER, chat INTEGER, message INTEGER, media TEXT, name TEXT, kind TEXT,
+                PRIMARY KEY(bot,chat,message))''')
 
     def capture(self, bot, updates):
+        from .setup_bot import attachment
+
         rows = []
+        attachments = []
         for update in updates:
             for kind in UPDATES:
                 message = update.get(kind)
@@ -30,9 +38,24 @@ class BotMessages:
                 rows.append((bot,chat['id'],message['message_id'],message.get('date',0),name(chat),chat.get('username'),
                              chat.get('type'),author.get('id'),name(author),author.get('username'),
                              message.get('text') or message.get('caption') or ''))
+                media, filename, _ = attachment(message)
+                kind = next((key for key in ('voice','video_note','video','audio','photo','animation','document')
+                             if message.get(key)), None)
+                attachments.append((bot, chat['id'], message['message_id'], json.dumps(media) if media else None,
+                                    filename, kind))
         if rows:
             with connect(self.path) as db:
                 db.executemany('INSERT OR REPLACE INTO bot_messages VALUES (?,?,?,?,?,?,?,?,?,?,?)',rows)
+                db.executemany('INSERT OR REPLACE INTO bot_attachments VALUES (?,?,?,?,?,?)',attachments)
+
+    def media(self, bot, chat, message):
+        with connect(self.path) as db:
+            row = db.execute('''SELECT media,name,bot_attachments.kind,date,username FROM bot_attachments
+                                JOIN bot_messages USING(bot,chat,message)
+                                WHERE bot=? AND chat=? AND message=?''', (bot, chat, message)).fetchone()
+        if not row or not row['media']:
+            return None
+        return {**dict(row), 'media': json.loads(row['media'])}
 
     def chats(self, bot, query='', limit=100):
         with connect(self.path) as db:
@@ -46,8 +69,10 @@ class BotMessages:
     def messages(self, bot, chat, query='', limit=50, offset=0):
         with connect(self.path) as db:
             db.create_function('casefold',1,str.casefold)
-            rows = db.execute('''SELECT message AS id,chat AS chat_id,date,username,kind,author AS sender_id,
-                author_name AS sender_name,author_username AS sender_username,body AS text FROM bot_messages
+            rows = db.execute('''SELECT message AS id,chat AS chat_id,date,username,bot_messages.kind,author AS sender_id,
+                author_name AS sender_name,author_username AS sender_username,body AS text,
+                bot_attachments.kind AS media,bot_attachments.name AS file_name FROM bot_messages
+                LEFT JOIN bot_attachments USING(bot,chat,message)
                 WHERE bot=? AND (? IS NULL OR chat=?) AND (?=0 OR message<?)
                 AND (?='' OR instr(casefold(body),casefold(?))>0) ORDER BY date DESC,message DESC LIMIT ?''',
                 (bot,chat,chat,offset,offset,query,query,limit)).fetchall()

@@ -14,6 +14,8 @@ fi
 export PATH="$HOME/.local/bin:$PATH"
 cd "$project_dir"
 uv sync --frozen --python 3.11 --no-dev --extra calls
+.venv/bin/hpa office hyperframes --prepare ||
+  printf '%s\n' 'HyperFrames birinchi ishlatishda qayta tayyorlanadi.' >&2
 hermes_profile="$(.venv/bin/python -c 'from personal_agent.voice_common import HERMES_HOME; print(HERMES_HOME)')"
 export HERMES_HOME="$hermes_profile"
 printf '%s\n' '2/3: Hermes shaxsiy nusxangiz uchun avtomatik ornatilmoqda.'

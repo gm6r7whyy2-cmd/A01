@@ -11,6 +11,7 @@
 
 - **Agent** — Jarvis bilan yozishing yoki gaplashing, loyihalar va subagentlarga topshiriq bering.
 - **Xotira** — hujjatlar va qaydlarni qo‘shing, topilgan ma’lumot manbasini tekshiring.
+- **Ofis fayllari** — DOCX, PPTX, XLSX, PDF, JPEG, MP3 va MP4 fayllarini suhbatga biriktiring. Jarvis mazmunini tahlil qiladi va tahrirlangan yoki yangi faylni javobga qo‘shadi.
 - **Telegram** — yordamchi akkauntidan chat, xabar, eslatma va ovozli qo‘ng‘iroqlarni boshqaring.
 - **Dunyo** — yangiliklar va ommaviy efirlarni manbasi bilan ko‘ring.
 - **Telefon** — QR bilan kompyuterga bog‘laning va A01’ni bosh ekranga o‘rnating.
@@ -48,6 +49,10 @@ Telefon orqali **Suhbat**, **Xotira** va **Yangiliklar** ishlaydi. Kompyuter va 
 ## Telegram va maxfiylik
 
 Telegram matni va ovozli qo‘ng‘iroqlar uchun yordamchiga alohida inson akkauntini ulang. **Boshqa egani ulash** orqali buyruq beradigan asosiy akkauntni tanlang. Bir Telegram akkaunti uchun bir vaqtning o‘zida bitta xizmatni ishga tushiring. Jonli Telegram ovozi uchun Gemini kaliti kerak.
+
+Guruhdagi ovozli xabar, dumaloq video, oddiy video yoki hujjatga `/yordamchi Mazmunini tahlil qil va qarorlarni Word faylga chiqar` deb javob bering. Natija egasiga shaxsiy xabarda keladi. Chat tarixi va oldingi media uchun guruhga a’zo Telegram akkauntidan foydalaning. Bot qabul qilgan xabarlar bilan ishlaydi va 20 MB gacha fayl yuklaydi. Rasm va video tahlili, ovozni transkripsiya qilish, skanerlangan PDF’ni o‘qish va ovoz yaratish Gemini ulanishidan foydalanadi.
+
+Ofis vositalari, FFmpeg, yt-dlp va HyperFrames standart o‘rnatishga kiradi. HyperFrames mahalliy render uchun kerak bo‘lsa Chromium’ni yuklaydi. YouTube va ijtimoiy tarmoq tahlili uchun **Agent → Connectorlar va MCP → vidIQ** orqali hisobingizga kiring. Terminalda `a01 office tools` tayyor kutubxonalarni ko‘rsatadi.
 
 Profil, sessiyalar, kalitlar va bilimlar sizning A01 ma’lumot papkangizda saqlanadi. AI va ovoz so‘rovlari tanlangan provayderga yuboriladi. Vaqtinchalik telefon ulanishi HTTPS relay xizmatidan foydalanadi. [Xavfsizlik siyosati](SECURITY.md) · [Ma’lumot oqimi](docs/architecture.md)
 

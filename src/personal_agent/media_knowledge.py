@@ -27,10 +27,10 @@ def check_name(name):
     return basename
 
 
-async def describe(path):
+async def describe(path, *, mime_type=None):
     from google import genai
     from google.genai import types
-    kind = MEDIA_TYPES[path.suffix.lower()]
+    kind = mime_type or MEDIA_TYPES[path.suffix.lower()]
     key = os.environ.get('GEMINI_API_KEY')
     if not key:
         raise ValueError('Rasm, video va ovozni tahlil qilish uchun Gemini API kalitini ulang.')

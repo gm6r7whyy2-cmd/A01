@@ -140,10 +140,10 @@ def command_for(text, username):
 
 
 async def handle_message(client, token, state, msg, run_task):
-    from .documents import extract
     from .hud_signals import Signals, matched_topics
     from .knowledge import Knowledge, scrub
-    from .media_knowledge import MEDIA_TYPES, check_name, describe, import_path
+    from .media_knowledge import check_name, import_path
+    from .office import read_file
 
     chat = msg.get('chat', {})
     owner = state['chat_id']
@@ -153,11 +153,52 @@ async def handle_message(client, token, state, msg, run_task):
     if not (group or private):
         return
     text = (msg.get('text') or msg.get('caption') or '').strip()
-    command, body = command_for(msg.get('text', ''), state.get('username', ''))
+    command, body = command_for(text, state.get('username', ''))
 
     async def send(reply):
         await call(client, token, 'sendMessage', chat_id=owner, text=reply[:4000],
                    link_preview_options={'is_disabled': True})
+
+    async def respond(task, path=None, fallback='AI javobi olinmadi.', *, voice=False):
+        from .office import export_path
+
+        options = {'attachments': (path,)} if path else {}
+        result = await run_task(task, session_key='telegram-bot', **options)
+        files = result.get('files', ())
+        reply = result.get('text') or result.get('error') or ('Fayllar tayyor.' if files else fallback)
+        voice_sent = False
+        if voice and result.get('ok') and result.get('text'):
+            from .voice_notes import speech_chunks, speech_settings, synthesize
+
+            if speech_settings()['voice_note_replies']:
+                try:
+                    for chunk in speech_chunks(reply):
+                        voice_path = await synthesize(chunk)
+                        try:
+                            form = aiohttp.FormData()
+                            form.add_field('chat_id', str(owner))
+                            with voice_path.open('rb') as voice_file:
+                                form.add_field('voice', voice_file, filename='javob.ogg', content_type='audio/ogg')
+                                await call(client, token, 'sendVoice', _form=form)
+                        finally:
+                            voice_path.unlink(missing_ok=True)
+                    voice_sent = True
+                except (ValueError, OSError, RuntimeError):
+                    pass
+        if not voice_sent:
+            await send(reply)
+        for file in files:
+            try:
+                output = export_path(file['path'])
+                form = aiohttp.FormData()
+                form.add_field('chat_id', str(owner))
+                with output.open('rb') as stream:
+                    form.add_field('document', stream, filename=output.name)
+                    receipt = await call(client, token, 'sendDocument', _form=form)
+                if not isinstance(receipt, dict) or not receipt.get('message_id'):
+                    raise ValueError('Telegram fayl yuborilganini tasdiqlamadi.')
+            except (ValueError, OSError):
+                await send(f"«{file['name']}» Telegram orqali yuborilmadi. Natija: {file['path']}")
 
     from .workflows import Workflows
     from .desktop_rpc import scheduler_snapshot
@@ -180,11 +221,22 @@ async def handle_message(client, token, state, msg, run_task):
                     Knowledge().add_text(body[:75],body,trust='owner',uri=f"telegram:{chat_id}:{msg['message_id']}")
                     return await send('Ma’lumot xotiraga qo‘shildi.')
                 return await send('/bilim dan keyin ma’lumot yozing.')
+            source = msg if attachment(msg)[0] else msg.get('reply_to_message') or {}
+            media, filename, _ = attachment(source)
+            task = f"Current group ID {chat_id}, receiving account {account}. "
+            if media:
+                task += (body or 'Javob berilgan fayldagi mazmunni tushuntir.') + (
+                    f"\nThe attachment is from group message {source['message_id']}.")
+                with TemporaryDirectory(dir=STATE) as temp:
+                    try:
+                        path = Path(temp) / check_name(filename)
+                        await download(client, token, media, path, limit=20_000_000)
+                    except (ValueError, OSError, KeyError) as error:
+                        return await send('Telegram fayli yuklanmadi. ' + scrub(str(error))[:260])
+                    return await respond(task, path)
             if body:
-                result = await run_task(f"Current group ID {chat_id}, receiving account {account}. "+body,
-                                        session_key='telegram-bot')
-                return await send(result.get('text') or 'AI javobi olinmadi.')
-            return await send('/yordamchi dan keyin savol yoki qoidani yozing.')
+                return await respond(task + body)
+            return await send('/yordamchi dan keyin savol yozing yoki faylga javob bering.')
         if not scheduler_snapshot().get('paused'):
             rules = store.rules(account,chat_id)
         if (author == owner and str(chat_id) in state.get('group_titles',{}) and text and not text.startswith('/')
@@ -239,39 +291,18 @@ async def handle_message(client, token, state, msg, run_task):
                     with path.open('rb') as stream:
                         digest = hashlib.file_digest(stream,'sha256').hexdigest()
                 if private and msg.get('voice') and not msg.get('forward_origin'):
-                    from .voice_notes import speech_chunks, speech_settings, synthesize, transcribe
+                    from .voice_notes import transcribe
                     text = await transcribe(path)
                     if not text:
                         return await send('Ovozli xabardagi gap aniqlanmadi.')
-                    result = await run_task(text,session_key='telegram-bot')
-                    reply = result.get('text') or 'AI javobi olinmadi.'
-                    if result.get('ok') and result.get('text') and speech_settings()['voice_note_replies']:
-                        try:
-                            for chunk in speech_chunks(reply):
-                                voice_path = await synthesize(chunk)
-                                try:
-                                    form = aiohttp.FormData()
-                                    form.add_field('chat_id', str(owner))
-                                    with voice_path.open('rb') as voice_file:
-                                        form.add_field('voice', voice_file, filename='javob.ogg', content_type='audio/ogg')
-                                        await call(client, token, 'sendVoice', _form=form)
-                                finally:
-                                    voice_path.unlink(missing_ok=True)
-                            return
-                        except (ValueError, OSError, RuntimeError):
-                            pass
-                    return await send(reply)
+                    return await respond(text, voice=True)
                 if private:
-                    saved = await import_path(path, uri=uri, caption=text)
                     if text and not msg.get('forward_origin'):
-                        result = await run_task(text+'\nSource ID: '+saved['source_id'], session_key='telegram-bot')
-                        return await send(result.get('text') or f'«{name}» xotiraga qo‘shildi.')
+                        return await respond(text, path)
+                    await import_path(path, uri=uri, caption=text)
                     return await send(f'«{name}» xotiraga qo‘shildi.')
-                if path.suffix.lower() in MEDIA_TYPES:
-                    extracted = await describe(path)
-                else:
-                    parts = await asyncio.to_thread(extract, path)
-                    extracted = '\n'.join(value for _, value in parts)
+                parts = await read_file(path)
+                extracted = '\n'.join(value for _, value in parts)
                 text = '\n'.join(part for part in (text, extracted) if part)
             except (ValueError, OSError, KeyError, BadZipFile, ParseError) as error:
                 if private:
@@ -287,9 +318,7 @@ async def handle_message(client, token, state, msg, run_task):
         if not text or (group and key not in monitored):
             return
         if private:
-            result = await run_task(text[:8000], session_key='telegram-bot')
-            reply = result.get('text') if result.get('ok') else ''
-            return await send(reply or 'AI javobi olinmadi. Yordamchi sozlamalarini tekshiring.')
+            return await respond(text[:8000], fallback='AI javobi olinmadi. Yordamchi sozlamalarini tekshiring.')
 
         matched = matched_topics(text, monitored[key])
         if not matched:

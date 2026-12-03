@@ -50,7 +50,7 @@ def build(output):
         with tempfile.TemporaryDirectory() as temp:
             launcher = Path(temp) / 'A01.exe'
             subprocess.run([compiler, '/nologo', '/codepage:65001', '/target:winexe', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
-                '/win32icon:' + str(ASSETS / 'app.ico'),
+                '/win32icon:' + str(ASSETS / 'a01-app.ico'),
                 '/out:' + str(launcher), str(ROOT / 'scripts/DesktopLauncher.cs')], check=True)
             with zipfile.ZipFile(output / 'A01-Windows.zip', 'w', zipfile.ZIP_DEFLATED) as bundle:
                 add_project(bundle, 'A01/')

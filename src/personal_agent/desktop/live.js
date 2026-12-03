@@ -74,6 +74,32 @@
       }
     }
   });
+  const pick = chat.querySelector('#hud-chat-pick');
+  const clear = chat.querySelector('#hud-chat-clear');
+  const fileName = chat.querySelector('#hud-chat-file');
+  let attachment = null;
+  function setAttachment(file) {
+    attachment = file;
+    fileName.textContent = file?.name || '';
+    clear.hidden = !file;
+  }
+  clear.addEventListener('click', () => setAttachment(null));
+  pick.addEventListener('click', async () => {
+    if (state.env !== 'local') {
+      chatStatus.textContent = 'Fayl biriktirish uchun mahalliy muhitni tanlang.';
+      return;
+    }
+    pick.disabled = true;
+    try {
+      const file = await rpc('pick-file');
+      if (!file.cancelled) setAttachment(file);
+      chatStatus.textContent = '';
+    } catch (error) {
+      chatStatus.textContent = error.message;
+    } finally {
+      pick.disabled = false;
+    }
+  });
   chat.querySelectorAll('[data-prompt]').forEach(button => {
     button.addEventListener('click', () => {
       if (composer.value.trim()) {
@@ -87,34 +113,68 @@
   chat.addEventListener('submit', async event => {
     event.preventDefault();
     const text = composer.value.trim();
-    if (!text || submit.disabled) return;
-    const answer = chat.querySelector('[role=status]');
+    const file = attachment;
+    const environment = state.env;
+    if ((!text && !file) || submit.disabled || pick.disabled) return;
+    const answer = chatStatus;
     submit.disabled = true;
+    pick.disabled = true;
+    clear.disabled = true;
     answer.textContent = 'Jarvis javob tayyorlamoqda…';
     try {
       if (state.env === 'local' && !await window.requireDesktopSetup('ai')) {
         answer.textContent = 'Jarvisga yozish uchun AI hisobini ulang.';
         return;
       }
-      const result = await rpc('hud-chat',{text});
-      if (result.error || !result.text) {
+      const result = await rpc('hud-chat', {text, file_token: file?.token});
+      if (result.error || (!result.text && !result.files?.length)) {
         answer.textContent = result.error || 'Javob olinmadi.';
         return;
       }
       const history = chat.querySelector('#agent-chat-history');
-      for (const [author, value] of [['Siz',text],['Jarvis',result.text]]) {
+      for (const [author, value] of [['Siz',[text, file?.name].filter(Boolean).join('\n')],
+                                     ['Jarvis',result.text || 'Fayllar tayyor.']]) {
         const row = document.createElement('li');
         const title = document.createElement('strong');
         const body = document.createElement('p');
         title.textContent = author;
         body.textContent = value;
         row.append(title,body);
-        if (author==='Jarvis' && state.env==='local') {
+        if (author==='Jarvis' && environment==='local' && result.text) {
           const listen = document.createElement('button');
           listen.type = 'button';
           listen.className = 'button chat-listen';
           listen.textContent = 'Tinglash';
           row.append(listen);
+        }
+        if (author === 'Jarvis' && result.files?.length) {
+          const files = document.createElement('div');
+          files.className = 'office-files';
+          for (const output of result.files) {
+            if (environment !== 'local') {
+              const path = document.createElement('span');
+              path.textContent = output.path;
+              files.append(path);
+              continue;
+            }
+            const save = document.createElement('button');
+            save.type = 'button';
+            save.className = 'button';
+            save.textContent = output.name + ' — saqlash';
+            save.addEventListener('click', async () => {
+              save.disabled = true;
+              try {
+                const saved = await rpc('office-save-file', {environment, path: output.path});
+                if (!saved.cancelled) answer.textContent = 'Saqlandi · ' + saved.path;
+              } catch (error) {
+                answer.textContent = error.message;
+              } finally {
+                save.disabled = false;
+              }
+            });
+            files.append(save);
+          }
+          row.append(files);
         }
         history.append(row);
       }
@@ -124,9 +184,10 @@
       const scroll = history.parentElement;
       scroll.scrollTop = scroll.scrollHeight;
       if (composer.value.trim() === text) composer.value = '';
+      setAttachment(null);
       answer.textContent = '';
     } catch (error) { answer.textContent = error.message; }
-    finally { submit.disabled = false; }
+    finally { submit.disabled = false; pick.disabled = false; clear.disabled = false; }
   });
   const status = document.querySelector('#live-status');
   const stage = document.querySelector('#assistant-stage');

@@ -13,7 +13,7 @@ class DesktopLauncher
     [STAThread]
     static void Main()
     {
-        SetCurrentProcessExplicitAppUserModelID("Uz.AgentOS.Yordamchi");
+        SetCurrentProcessExplicitAppUserModelID("Uz.Codify.A01");
         var script = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "scripts", "desktop-launch.ps1");
         Application.EnableVisualStyles();
         using (var progress = new Form())

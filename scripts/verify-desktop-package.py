@@ -1,6 +1,7 @@
 """Launch the packaged desktop app and exercise its native WebView and Python bridge."""
 import json
 import os
+import platform
 import plistlib
 import subprocess
 import sys
@@ -224,11 +225,14 @@ def probe_macos(root, project):
     runtime = root/'package-runtime'
     env = dict(os.environ, HPA_HOME=str(root/'instance'), HERMES_HOME=str(root/'hermes'),
                UV_PROJECT_ENVIRONMENT=str(runtime), PYTHONPATH=str(project/'src'))
-    subprocess.run(['uv', 'sync', '--python', '3.11', '--frozen', '--no-install-project',
-                    '--no-dev', '--extra', 'calls', '--extra', 'desktop'],
+    calls = platform.machine() == 'arm64' and int(platform.mac_ver()[0].split('.')[0]) >= 14
+    extras = ['--extra', 'desktop']
+    if calls:
+        extras.extend(('--extra', 'calls'))
+    subprocess.run(['uv', 'sync', '--python', '3.11', '--frozen', '--no-install-project', '--no-dev', *extras],
                    cwd=project, env=env, check=True, timeout=120)
     smoke = """
-import ntgcalls, webview
+import webview
 from docx import Document
 from pptx import Presentation
 from personal_agent.desktop_rpc import dispatch
@@ -241,6 +245,8 @@ try:
 finally:
     setup.close()
 """
+    if calls:
+        smoke = 'import ntgcalls\n' + smoke
     subprocess.run([str(runtime/'bin/python'), '-c', smoke],
                    cwd=project, env=env, check=True, timeout=1520)
     print('macOS package verified: mounted DMG, app bundle, launcher and packaged runtime')
@@ -250,7 +256,7 @@ def probe(root, project, launcher):
     (project/'src/package_probe.py').write_text(PROBE, encoding='utf-8')
     native = project/'src/personal_agent/desktop_app.py'
     assets = native.parent/'desktop'
-    for filename in ('app.ico', 'app.icns', 'brand-mark.png', 'setup.js'):
+    for filename in ('a01-app.ico', 'app.icns', 'brand-mark.png', 'setup.js'):
         assert (assets/filename).read_bytes() == (ROOT/'src/personal_agent/desktop'/filename).read_bytes()
     source = native.read_text(encoding='utf-8')
     native.write_text(source.replace('    lock = FileLock(str(APP_HOME', '    import package_probe\n    lock = FileLock(str(APP_HOME'), encoding='utf-8')

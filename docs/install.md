@@ -24,6 +24,8 @@ Windows va macOS’da birinchi sozlash avtomatik ochiladi. A01 Hermes va hujjat 
 
 Telegram orqali xabar va fayl yuborish uchun akkaunt yoki botni ulang. Bu sozlamalar **Sozlamalar → Ulanishlar → Barcha ulanishlar** ichida ham mavjud.
 
+**Hujjat va media.** A01 Python muhiti Word, PowerPoint, Excel va PDF bilan ishlash kutubxonalarini o‘rnatadi. HyperFrames video vositasi birinchi foydalanishda tayyorlanadi.
+
 ## Linux
 
 ZIP’ni ajrating, papkani terminalda oching va quyidagini bajaring.

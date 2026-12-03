@@ -74,6 +74,9 @@
 #hud-chat-form label,#hud-chat-answer { grid-column:1/-1; }
 #hud-chat-text { min-width:0; padding:9px; color:var(--ink); background:#101a25; border:1px solid #384959; }
 #hud-chat-answer:empty { display:none; }
+#hud-chat-attachment { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; overflow-wrap:anywhere; }
+#hud-chat-attachment [hidden] { display:none; }
+#agent-chat-history .office-files { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
 #live-empty { margin-top:6px; color:#9fadc0; }
 #live-events { max-height:240px; overflow:auto; padding:0; margin:0; list-style:none; }
 #live-events li { display:grid; grid-template-columns:82px 1fr; gap:10px; padding:10px 0; border-bottom:1px solid #293947; overflow-wrap:anywhere; }

@@ -471,10 +471,30 @@ class DesktopApi:
                 save_secret('GOOGLE_VISION_API_KEY', args.get('key'))
                 return {'ok':True}
             if action in local_workbench or action in ('hud-chat','project-save','project-work'):
+                if action == 'hud-chat' and args.get('file_token'):
+                    path = self._files.get(args['file_token'])
+                    if environment != 'local' or path is None:
+                        raise ValueError('Faylni shu kompyuterda qayta tanlang.')
+                    args = {'text': args.get('text', ''), 'attachment': str(path)}
                 result = self._rpc(environment,action,args,timeout=420)
                 if action == 'project-save':
                     self._refresh(environment)
                 return {'ok':True,'result':result}
+            if action == 'office-save-file':
+                if environment != 'local':
+                    raise ValueError('Fayl saqlangan muhitni tanlang.')
+                import shutil
+                import webview
+                from .office import export_path
+
+                path = export_path(args.get('path', ''))
+                files = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=path.name)
+                if not files:
+                    return {'ok':True,'cancelled':True}
+                target = Path(files[0]).resolve()
+                if target != path:
+                    shutil.copyfile(path, target)
+                return {'ok':True,'path':str(target)}
             if action == 'pick-folder':
                 import webview
                 if environment != 'local':
@@ -560,12 +580,12 @@ def main():
         from .hindsight_memory import configuration
         configuration(api._home/'data',create=True)
     ui = Path(__file__).parent / 'desktop/index.html'
-    icon = ui.with_name('app.icns' if sys.platform == 'darwin' else 'app.ico')
+    icon = ui.with_name('app.icns' if sys.platform == 'darwin' else 'a01-app.ico')
     window = webview.create_window('A01', url=str(ui), js_api=api,
         width=1440, height=940, min_size=(245, 215), background_color='#080C15', text_select=True)
     api._window = window
     if sys.platform == 'win32':
-        window.events.shown += lambda: attach_window_identity(window, icon)
+        window.events.before_show += lambda: attach_window_identity(window, icon)
     alive = threading.Event()
     alive.set()
     window.events.closed += lambda: alive.clear()

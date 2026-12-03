@@ -24,6 +24,7 @@
     <a class="wordmark" href="./" aria-label="A01 bosh sahifa"><img alt="" width="90" height="34" src="./assets/a01-wordmark.png"></a>
     <nav aria-label="Asosiy menyu">
       <a href="#batafsil">Imkoniyatlar</a>
+      <a href="#yangiliklar">Yangiliklar</a>
       <a href="#telefon">Telefon</a>
       <a href="#ornatish">O‘rnatish</a>
     </nav>
@@ -61,6 +62,31 @@
     </section>
 
     <div class="workbench">
+    <section class="release wrap" id="yangiliklar" aria-labelledby="release-title">
+      <div class="section-title">
+        <h2 id="release-title">A01 0.12.8 yangiliklari</h2>
+        <p>Windows va macOS uchun yangilanish. <a class="release-link" href="https://github.com/xamidjonovk/A01/releases/tag/v0.12.8">Reliz va fayl nazorat summalari</a></p>
+      </div>
+      <dl class="release-notes">
+        <div>
+          <dt>Hujjat va media vositalari</dt>
+          <dd>Chatga fayl biriktiring, Word, PowerPoint, Excel yoki PDF tayyorlashni so‘rang va natijani saqlang. Telegram’da ovozli xabar, video va hujjatlarni tahlil qiling. HyperFrames video vositasi birinchi ishlatishda tayyorlanadi.</dd>
+        </div>
+        <div>
+          <dt>AI hisobi va ovoz</dt>
+          <dd>ChatGPT va Claude Max obunasi uchun modelni tanlang. Chatda ovoz yozing va javobni tinglang. Jonli suhbat uchun Gemini Live, OpenAI Realtime yoki OpenRouter’ni ulang.</dd>
+        </div>
+        <div>
+          <dt>Agent ish maydoni</dt>
+          <dd>3D xotirada eslatmalar, faktlar va manbalar o‘rtasidagi bog‘lanishni ko‘ring. Yangilangan sozlash oynasi Hermes’ni tayyorlaydi va vazifa bajarilmasa, xato sababini ko‘rsatadi.</dd>
+        </div>
+        <div>
+          <dt>Windows va macOS</dt>
+          <dd>Windows vazifalar paneli va macOS Dock’da A01 ikonkasini toping. Windows’da x64 o‘rnatkich, Mac’da Intel va Apple Silicon uchun DMG mavjud. Telegram qo‘ng‘iroqlari uchun Windows x64 yoki Apple Silicon macOS 14+ kerak.</dd>
+        </div>
+      </dl>
+    </section>
+
     <section class="features wrap" id="imkoniyatlar" aria-labelledby="feature-title">
       <div class="section-title" data-reveal>
         <h2 id="feature-title">Jarvis qanday ishlaydi?</h2>
@@ -121,6 +147,7 @@
         <a href="#jonli-yordamchi">Jonli yordamchi</a>
         <a href="#loyihalar">Loyihalar</a>
         <a href="#bilimlar">Xotira</a>
+        <a href="#hujjat-media">Hujjat va media</a>
         <a href="#telegram">Telegram</a>
         <a href="#rejalash">Rejalash</a>
         <a href="#dunyo">Dunyo va trendlar</a>
@@ -149,6 +176,13 @@
           <div class="capability-body">
             <p>PDF, ofis hujjati, matn yoki qayd qo‘shing. Masalan, «Uchrashuvda qaysi muddat kelishilgan?» deb so‘rang va javobdagi manbani oching. Kuzatiladigan papkadagi yangi yoki o‘zgargan fayllar indekslanadi. Faktlar bo‘limida qarama-qarshi ma’lumotlarni ko‘rib chiqing.</p>
             <p class="capability-note"><strong>Boshlash</strong> Xotira → Papka tanlash. Bir profildagi ish stoli, Telegram va telefon shu bilimlardan foydalanadi. Media tahlili uchun Gemini sozlanadi.</p>
+          </div>
+        </details>
+        <details class="capability" id="hujjat-media" aria-labelledby="office-title">
+          <summary><h3 id="office-title">Hujjat yaratish va media tahlili</h3></summary>
+          <div class="capability-body">
+            <p>Jarvisga fayl biriktiring va, masalan, suhbat asosida PowerPoint taqdimoti yoki Word qo‘llanmasi tayyorlashni so‘rang. Natijani diskka saqlang. Telegram’da olingan ovozli xabar yoki videoni ham tahlil qilish mumkin.</p>
+            <p class="capability-note"><strong>Boshlash</strong> Agent → Fayl biriktirish. Ovoz va video tahlili uchun Gemini hisobini ulang.</p>
           </div>
         </details>
         <details class="capability" id="telegram" aria-labelledby="telegram-title">
@@ -208,11 +242,11 @@
     <section class="install wrap" id="ornatish" aria-labelledby="install-title">
       <div class="section-title" data-reveal>
         <h2 id="install-title">A01’ni o‘rnating</h2>
-        <p>Birinchi ochilishda A01 Hermes va kerakli kutubxonalarni yuklaydi. Sozlash oynasida AI hisobini ulang, so‘ng ovoz va Telegram’ni sozlang.</p>
+        <p>Windows’da EXE faylini ishga tushiring. Mac’da DMG faylini ochib, A01’ni Applications papkasiga ko‘chiring. Birinchi ishga tushirishda internet kerak.</p>
       </div>
       <div class="downloads" data-reveal>
         <a class="download" href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-Setup.exe"><strong><span class="windows-mark" aria-hidden="true"></span> Windows</strong><span>x64 · O‘rnatuvchi</span><span aria-hidden="true">↗</span></a>
-        <a class="download" href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-macOS.dmg"><strong>macOS</strong><span>Disk tasviri · DMG</span><span aria-hidden="true">↗</span></a>
+        <a class="download" href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-macOS.dmg"><strong>macOS</strong><span>Intel va Apple Silicon · DMG</span><span aria-hidden="true">↗</span></a>
         <a class="download" href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-source.zip"><strong>Linux</strong><span>Manba va o‘rnatish skripti</span><span aria-hidden="true">↗</span></a>
         <a class="download" href="#telefon"><strong>Android va iPhone</strong><span>QR · PWA</span><span aria-hidden="true">↗</span></a>
       </div>

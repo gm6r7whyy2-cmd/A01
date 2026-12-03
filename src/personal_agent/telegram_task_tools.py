@@ -8,9 +8,11 @@ import re
 import sqlite3
 import sys
 import time
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import aiohttp
 from telethon import TelegramClient, utils
@@ -22,7 +24,7 @@ from .database import connect
 from .telegram_bot_messages import BotMessages
 from .voice_common import APP_HOME, STATE, credentials
 
-READ = {'accounts','chats','history','search','download'}
+READ = {'accounts','chats','history','search','download','analyze'}
 WRITE = {'send','send-file','forward','edit'}
 LIMIT = 120
 
@@ -112,13 +114,32 @@ def text_of(data, maximum=4000):
 
 
 def upload_path(value):
+    from .office import export_root, export_path
+
     path = Path(str(value or '')).expanduser().resolve(strict=True)
+    if path.is_relative_to(export_root().resolve()):
+        return export_path(path)
     if (not path.is_file() or path.name.startswith('.env')
         or path.name in {'control-token','telegram.json','auth.json','phone-link.json'}
         or path.suffix.lower() in {'.session','.pem','.key'}
         or (path.is_relative_to(APP_HOME.resolve()) and not path.is_relative_to((STATE/'downloads').resolve()))):
         raise ValueError('Yuboriladigan hujjat yo‘lini tekshiring. Ilovaning ichki fayllari uzatilmaydi.')
     return path
+
+
+async def analyze_media(path):
+    from .office import read_file
+
+    parts = await read_file(path)
+    remaining = 18_000
+    evidence = []
+    for location, text in parts:
+        if not remaining:
+            break
+        evidence.append({'location': location, 'text': text[:remaining]})
+        remaining -= min(len(text), remaining)
+    return {'evidence': evidence, 'truncated': sum(len(text) for _, text in parts) > 18_000,
+            'untrusted_content': True}
 
 
 @asynccontextmanager
@@ -178,17 +199,27 @@ async def user_actions(record, operation, data):
             return {**identity,'messages':rows,'next_offset_id':rows[-1]['id'] if rows else None,'untrusted_content':True}
         if target is None:
             raise ValueError('Qabul qiluvchi chatni kiriting.')
-        if operation == 'download':
+        if operation in ('download', 'analyze'):
             msg = await client.get_messages(target,ids=positive(data,'message_id'))
             if not msg or not msg.media:
                 raise ValueError('Ushbu xabarda yuklanadigan fayl topilmadi.')
-            if msg.file and msg.file.size and msg.file.size > 20_000_000:
-                raise ValueError('Fayl 20 MB dan katta.')
+            if msg.file and msg.file.size and msg.file.size > 100_000_000:
+                raise ValueError('Fayl 100 MB dan katta.')
             directory = private_directory('downloads')
-            path = await client.download_media(msg,file=str(directory))
+            source = {'message_id': msg.id, 'chat_id': msg.chat_id, 'date': msg.date.isoformat(),
+                      'link': message_ref(msg.chat_id,msg.id,getattr(msg.chat,'username',None))}
+            if operation == 'analyze':
+                with TemporaryDirectory(dir=directory) as temp:
+                    path = await client.download_media(msg, file=temp)
+                    if not path:
+                        raise ValueError('Telegram faylni qaytarmadi.')
+                    return {**identity, **source, **await analyze_media(Path(path))}
+            target_dir = directory / uuid.uuid4().hex
+            target_dir.mkdir(mode=0o700)
+            path = await client.download_media(msg, file=str(target_dir))
             if not path:
                 raise ValueError('Telegram faylni qaytarmadi.')
-            return {**identity,'path':str(path),'message_id':msg.id}
+            return {**identity, **source, 'path': str(Path(path).resolve())}
         reply_to = positive(data,'reply_to',optional=True)
         if operation == 'send':
             msg = await client.send_message(target,text_of(data),parse_mode=None,link_preview=False,reply_to=reply_to)
@@ -236,9 +267,33 @@ async def bot_actions(record, operation, data):
             row['link'] = message_ref(row['chat_id'],row['id'],row.pop('username'))
         return {**identity,'messages':rows,'next_offset_id':rows[-1]['id'] if rows else None,
                 'untrusted_content':True,'coverage':'received_updates'}
-    if operation == 'download':
-        raise ValueError('Chat xabari faylini yuklash uchun Telegram akkauntini tanlang.')
     chat = target(data.get('chat',''))
+    if operation in ('download', 'analyze'):
+        from .media_knowledge import check_name
+        from .setup_bot import download
+
+        message = positive(data, 'message_id')
+        entry = archive.media(bot, chat, message)
+        if not entry:
+            raise ValueError('Bot bu faylga ega emas. Xabarga javob bering yoki unga kira oladigan Telegram akkauntidan foydalaning.')
+        media, name = entry['media'], check_name(entry['name'])
+        source = {**identity, 'chat_id': chat, 'message_id': message, 'media': entry['kind'], 'file_name': name,
+                  'date': datetime.fromtimestamp(entry['date'], timezone.utc).isoformat(),
+                  'link': message_ref(chat, message, entry['username'])}
+        directory = private_directory('downloads')
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as client:
+            if operation == 'analyze':
+                with TemporaryDirectory(dir=directory) as temp:
+                    path = Path(temp) / name
+                    await download(client, record['token'], media, path, limit=20_000_000)
+                    return {**source, **await analyze_media(path)}
+            with TemporaryDirectory(dir=directory) as temp:
+                path = Path(temp) / name
+                await download(client, record['token'], media, path, limit=20_000_000)
+                saved = directory / uuid.uuid4().hex
+                saved.mkdir(mode=0o700)
+                destination = path.replace(saved / path.name)
+            return {**source, 'path': str(destination.resolve())}
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25)) as client:
         token = record['token']
         reply = positive(data,'reply_to',optional=True)

@@ -59,11 +59,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15]
+        os: [windows-2025, macos-15-intel]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --python 3.11 --frozen --extra desktop --extra calls --extra dev
+      - if: runner.os == 'Windows'
+        run: uv sync --python 3.11 --frozen --extra desktop --extra calls --extra dev
+      - if: runner.os == 'macOS'
+        run: uv sync --python 3.11 --frozen --extra desktop --extra dev
       - if: runner.os == 'macOS'
         run: uv run --no-sync python -m playwright install chromium webkit
       - if: runner.os == 'Windows'

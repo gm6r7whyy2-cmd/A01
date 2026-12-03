@@ -30,7 +30,7 @@ $shortcut.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
 $shortcut.Arguments = '"' + $launcher + '"'
 $shortcut.WorkingDirectory = $repositoryRoot
 $shortcut.Description = 'Yordamchi: local va VPS boshqaruvi, vazifalar, kalendar va xotira'
-$shortcut.IconLocation = (Join-Path $repositoryRoot 'src\personal_agent\desktop\app.ico') + ',0'
+$shortcut.IconLocation = (Join-Path $repositoryRoot 'src\personal_agent\desktop\a01-app.ico') + ',0'
 $shortcut.Save()
 # Only the two shortcuts explicitly replaced by the owner are removed.
 foreach ($name in @('Yordamchini ishga tushirish.lnk', 'Yordamchini toxtatish.lnk')) {

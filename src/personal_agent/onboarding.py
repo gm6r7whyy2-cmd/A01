@@ -27,6 +27,7 @@ def command_prefix():
 
 
 def install_skill():
+    install_office_skill()
     skill=HERMES_HOME/'skills/hpa-personal-agent/SKILL.md';skill.parent.mkdir(parents=True,exist_ok=True)
     prefix = command_prefix()
     body=f'''---
@@ -136,6 +137,18 @@ Payments, destructive actions, security changes and sensitive disclosures requir
         from .wiki_store import atomic
         atomic(skill,body)
     return str(skill)
+
+
+def install_office_skill():
+    from .wiki_store import atomic
+
+    skill = HERMES_HOME / 'skills' / 'a01-office' / 'SKILL.md'
+    template = Path(__file__).with_name('office_skill.md').read_text(encoding='utf-8')
+    body = template.replace('{{A01}}', command_prefix()).replace('{{PYTHON}}', python_prefix())
+    if not skill.is_file() or skill.read_text(encoding='utf-8') != body:
+        skill.parent.mkdir(parents=True, exist_ok=True)
+        atomic(skill, body)
+    return skill
 
 
 async def telegram_login(api_id,api_hash,phone):

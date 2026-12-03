@@ -14,6 +14,8 @@ try {
     uv sync --frozen --python 3.11 --no-dev --extra calls
     if ($LASTEXITCODE -ne 0) { throw "Kutubxonalar o'rnatilmadi. Internet va disk joyini tekshiring." }
     $agentPython = Join-Path $agentProject '.venv\Scripts\python.exe'
+    & $agentPython -m personal_agent.cli office hyperframes --prepare
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'HyperFrames birinchi ishlatishda qayta tayyorlanadi.' }
     $hermesProfile = (& $agentPython -c 'from personal_agent.voice_common import HERMES_HOME; print(HERMES_HOME)').Trim()
     if ($LASTEXITCODE -ne 0 -or -not $hermesProfile) { throw "Shaxsiy papkani tayyorlab bo'lmadi." }
     $hermesCommand = Join-Path $hermesProfile 'bin\hermes.exe'

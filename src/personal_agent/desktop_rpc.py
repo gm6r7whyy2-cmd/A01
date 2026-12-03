@@ -249,7 +249,16 @@ def dispatch(action, args=None):
     if action == 'hud-chat':
         import asyncio
         from .hermes_tasks import run_task
-        return asyncio.run(run_task(str(args['text'])[:8000],session_key='desktop-chat'))
+        from .media_knowledge import check_name
+        text = str(args.get('text', '')).strip()[:8000]
+        if not args.get('attachment'):
+            return asyncio.run(run_task(text, session_key='desktop-chat'))
+        path = Path(args['attachment']).expanduser().resolve(strict=True)
+        check_name(path.name)
+        if not path.is_file() or path.stat().st_size > CONFIG['max_document_mb'] * 1024 * 1024:
+            raise ValueError('Fayl topilmadi yoki hajmi limitdan katta.')
+        return asyncio.run(run_task(text or 'Biriktirilgan fayl mazmunini tushuntir.',
+                                    session_key='desktop-chat', attachments=(path,)))
     if action in ('memory-folder-add','memory-folder-remove'):
         from .inbox import edit_folder
         return {'folders':edit_folder(args['path'],action=='memory-folder-remove')}

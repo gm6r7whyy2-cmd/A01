@@ -1,4 +1,4 @@
-"""Use Yordamchi's own Windows shell identity for the Python-hosted window."""
+"""Use A01’s Windows shell identity for the Python-hosted window."""
 
 import ctypes
 import os
@@ -6,7 +6,7 @@ import uuid
 from pathlib import Path
 
 
-APP_ID = 'Uz.AgentOS.Yordamchi'
+APP_ID = 'Uz.Codify.A01'
 
 
 def set_process_identity():
@@ -17,17 +17,11 @@ def set_process_identity():
 def attach_window_identity(window, icon):
     if os.name != 'nt':
         return
-    from System import Action
-    from System.Drawing import Icon
-
-    def install():
-        form = window.native
-        form.ShowInTaskbar = True
-        form.Icon = Icon(str(icon))
-        launcher = icon.parents[3] / 'A01.exe'
-        update_shell(int(form.Handle.ToInt64()), launcher, icon)
-
-    window.native.BeginInvoke(Action(install))
+    # pywebview has assigned the bundled icon to the native form at this point.
+    form = window.native
+    form.ShowInTaskbar = True
+    launcher = icon.parents[3] / 'A01.exe'
+    update_shell(int(form.Handle.ToInt64()), launcher, icon)
 
 
 def update_shell(hwnd, launcher: Path, icon: Path):
@@ -62,9 +56,10 @@ def update_shell(hwnd, launcher: Path, icon: Path):
                                   ctypes.POINTER(PropVariant))(table[6])
     commit = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p)(table[7])
     try:
-        fields = {3:f'{icon},0', 4:'A01', 5:APP_ID}
+        fields = {3:f'{icon},0', 4:'A01'}
         if launcher.is_file():
             fields[2] = f'"{launcher}"'
+        fields[5] = APP_ID  # Assign the ID after setting the relaunch properties.
         for field, text in fields.items():
             value = PropVariant()
             value.type = 31  # VT_LPWSTR

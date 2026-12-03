@@ -11,6 +11,11 @@ from .voice_common import HERMES_HOME, find_hermes
 
 
 FEATURED = {
+    'vidiq': {
+        'name':'vidIQ', 'url':'https://mcp.vidiq.com/mcp', 'auth':'oauth',
+        'description':'YouTube tahlili, kalit so‘zlar, trendlar va kanal statistikasi.',
+        'source':'https://vidiq.com/mcp/',
+    },
     'higgsfield': {
         'name':'Higgsfield', 'url':'https://mcp.higgsfield.ai/mcp', 'auth':'oauth',
         'description':'Higgsfield hisobingiz orqali rasm va video yaratish.',

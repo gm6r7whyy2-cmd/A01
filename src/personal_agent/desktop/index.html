@@ -82,9 +82,14 @@
             </div>
             <label class="screenreader" for="hud-chat-text">Jarvisga yozish</label>
             <div class="agent-chat-compose">
-              <input id="hud-chat-text" maxlength="8000" required placeholder="Xabar yozing…">
+              <input id="hud-chat-text" maxlength="8000" placeholder="Xabar yozing…">
               <button class="button" type="button" id="chat-record" aria-pressed="false">Ovoz yozish</button>
               <button class="button" type="submit">Yuborish</button>
+            </div>
+            <div id="hud-chat-attachment">
+              <button class="button" type="button" id="hud-chat-pick">Fayl biriktirish</button>
+              <span id="hud-chat-file"></span>
+              <button class="button" type="button" id="hud-chat-clear" aria-label="Biriktirilgan faylni olib tashlash" hidden>Olib tashlash</button>
             </div>
             <p id="hud-chat-answer" role="status" style="white-space:pre-wrap"></p>
           </form>
