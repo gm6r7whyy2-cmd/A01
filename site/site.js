@@ -24,23 +24,13 @@ for (const [index, tab] of tabs.entries()) {
   });
 }
 
-const hero = document.querySelector('.hero');
-const shouldAnimate = matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)');
-let frame = 0;
-hero.addEventListener('pointermove', event => {
-  if (!shouldAnimate.matches) return;
-  cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(() => {
-    const {left, top, width, height} = hero.getBoundingClientRect();
-    hero.style.setProperty('--art-x', ((event.clientX - left) / width - .5) * 19 + 'px');
-    hero.style.setProperty('--art-y', ((event.clientY - top) / height - .5) * 14 + 'px');
-  });
-}, {passive: true});
-hero.addEventListener('pointerleave', () => {
-  cancelAnimationFrame(frame);
-  hero.style.removeProperty('--art-x');
-  hero.style.removeProperty('--art-y');
-});
+function openCapabilityFromHash() {
+  const item = document.getElementById(location.hash.slice(1));
+  if (item?.matches('details.capability')) item.open = true;
+}
+
+window.addEventListener('hashchange', openCapabilityFromHash);
+openCapabilityFromHash();
 
 const revealPreference = matchMedia('(prefers-reduced-motion: reduce)');
 let revealObserver;

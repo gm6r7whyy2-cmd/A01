@@ -102,4 +102,6 @@ Desktop instruments and the news strip share rounded corners. Give Android’s p
 
 
 ## A01 ochiq sayti
-Ochiq sayt och kulrang, kobalt va ko‘k-tusli qora palitrada. ImageGen’da ishlangan A01 yozuvli logotip va oq keramik robot portreti asosiy vizuallar. Windows yuklovi ochilish ekranida birinchi, macOS DMG yonida. Geist mahalliy yuklanadi. Bo‘limlar ko‘rish maydoniga kirganda animatsiya bilan ochiladi. Harakati cheklangan rejimda kontent birdan ko‘rinadi. Mahsulot namunalari klaviatura bilan almashtiriladi.
+Ochiq sayt grafit fonda och rangli matn va yorqin moviy amallar bilan ishlaydi. Sora sarlavhalar, Manrope matn va boshqaruv elementlari uchun mahalliy yuklanadi. A01 yozuvli logotip va oq keramik robot portreti ochilish ekranini belgilaydi. Windows tugmasi birinchi, macOS DMG yonida. Telefonda menyu alohida qatorga ko‘chadi, uzun imkoniyatlar mavzu bo‘yicha ochiladi va har biriga to‘g‘ridan-to‘g‘ri havola bor.
+
+Portret aylantirishga mos harakat qiladi. Bo‘limlar ko‘rish maydoniga kirganda ochiladi. Harakatni kamaytirish sozlamasida kontent darhol ko‘rinadi. Interaktiv namuna va imkoniyatlar klaviatura orqali boshqariladi.
