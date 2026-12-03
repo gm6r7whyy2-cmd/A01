@@ -76,6 +76,7 @@ jobs:
       - if: runner.os == 'macOS'
         run: |
           uv run --no-sync python scripts/build_desktop.py
+          uv run --no-sync python scripts/build_dmg.py dist/A01-macOS.zip dist/A01-macOS.dmg
           ditto -x -k dist/A01-macOS.zip "$RUNNER_TEMP/A01 Package"
           app="$RUNNER_TEMP/A01 Package/A01.app"
           plutil -lint "$app/Contents/Info.plist"
@@ -97,7 +98,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: a01-release-macos
-          path: dist/A01-macOS.zip
+          path: |
+            dist/A01-macOS.zip
+            dist/A01-macOS.dmg
           if-no-files-found: error
   android-package:
     runs-on: ubuntu-latest
@@ -149,6 +152,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          sha256sum A01-Setup.exe A01-Windows.zip A01-macOS.zip A01-source.zip > SHA256SUMS.txt
+          sha256sum A01-Setup.exe A01-Windows.zip A01-macOS.zip A01-macOS.dmg A01-source.zip > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "A01 $GITHUB_REF_NAME" --generate-notes \
-            A01-Setup.exe A01-Windows.zip A01-macOS.zip A01-source.zip SHA256SUMS.txt
+            A01-Setup.exe A01-Windows.zip A01-macOS.zip A01-macOS.dmg A01-source.zip SHA256SUMS.txt

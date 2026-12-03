@@ -102,4 +102,4 @@ Desktop instruments and the news strip share rounded corners. Give Android’s p
 
 
 ## A01 ochiq sayti
-Marketing sahifasi ko‘mir rang, fil suyagi oqi va ohak-yashil aksentdan foydalanadi. ImageGen’da ishlangan optik halqa va A belgisi vizual markaz. Geist mahalliy yuklanadi. Katta ekranda halqa sichqoncha harakatiga yengil javob beradi. Telefon va harakati cheklangan rejimda kompozitsiya statik. Mahsulot namunalari klaviatura bilan almashtiriladi. Telefon bo‘limidagi rasm sun’iy ma’lumot bilan ishlayotgan PWA’dan olingan haqiqiy ekran.
+Ochiq sayt och kulrang, kobalt va ko‘k-tusli qora palitrada. ImageGen’da ishlangan A01 yozuvli logotip va oq keramik robot portreti asosiy vizuallar. Windows yuklovi ochilish ekranida birinchi, macOS DMG yonida. Geist mahalliy yuklanadi. Bo‘limlar ko‘rish maydoniga kirganda animatsiya bilan ochiladi. Harakati cheklangan rejimda kontent birdan ko‘rinadi. Mahsulot namunalari klaviatura bilan almashtiriladi.

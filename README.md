@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="src/personal_agent/desktop/phone-icon-512.png" width="112" height="112" alt="A01 logotipi">
+  <img src="site/assets/a01-wordmark.png" width="156" alt="A01 logotipi">
   <h1>A01</h1>
   <p><a href="https://github.com/xamidjonovk/A01/actions/workflows/ci.yml"><img src="https://github.com/xamidjonovk/A01/actions/workflows/ci.yml/badge.svg" alt="Platforma sinovlari"></a></p>
   <p><strong>Kompyuteringizda ishlaydigan shaxsiy AI yordamchi.</strong></p>
@@ -22,7 +22,7 @@
 | Qurilma | Qayerdan boshlash kerak |
 | --- | --- |
 | **Windows 10/11 x64** | [A01-Setup.exe](https://github.com/xamidjonovk/A01/releases/latest/download/A01-Setup.exe) faylini ishga tushiring. Keyin **Start → A01**. [Portativ ZIP](https://github.com/xamidjonovk/A01/releases/latest/download/A01-Windows.zip) ham mavjud. |
-| **macOS** | [A01-macOS.zip](https://github.com/xamidjonovk/A01/releases/latest/download/A01-macOS.zip) faylini oching va **A01.app**’ni Applications papkasiga ko‘chiring. Telegram qo‘ng‘iroqlari uchun macOS 14+ va Apple Silicon kerak. |
+| **macOS** | [A01-macOS.dmg](https://github.com/xamidjonovk/A01/releases/latest/download/A01-macOS.dmg) faylini oching va **A01.app**’ni **Applications** belgisi ustiga sudrang. Telegram qo‘ng‘iroqlari uchun macOS 14+ va Apple Silicon kerak. |
 | **Linux x86‑64** | [A01-source.zip](https://github.com/xamidjonovk/A01/releases/latest/download/A01-source.zip) faylini oching. Ajratilgan papkada terminal ochib, `bash scripts/install.sh` ni ishga tushiring. A01 brauzerda ochiladi. |
 | **Android va iPhone** | Kompyuterdagi A01’ni o‘rnating va [telefonni QR bilan ulang](#telefonni-ulash). |
 

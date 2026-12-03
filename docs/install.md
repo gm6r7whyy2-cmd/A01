@@ -10,7 +10,7 @@
 
 ## macOS
 
-1. **A01-macOS.zip**’ni oching. **A01.app**’ni Applications papkasiga ko‘chiring.
+1. **A01-macOS.dmg**’ni oching. **A01.app**’ni oynadagi **Applications** belgisi ustiga sudrang.
 2. Ilovani ishga tushiring va hisoblarni ulash oynasini oching. Paket Apple notarizatsiyasidan o‘tmagan. macOS paketni bloklasa, relizdagi SHA-256 qiymatini tekshiring va macOS xavfsizlik xabariga rioya qiling.
 3. Telegram ovozli qo‘ng‘iroqlari Apple Silicon va macOS 14+ da ishlaydi. Mos platformada matnli paneldan foydalanishingiz mumkin.
 
@@ -34,7 +34,7 @@ QR besh daqiqa amal qiladi va birinchi ulanishdan keyin qayta ishlatilmaydi. **T
 
 Yangi relizni avvalgi platforma bo‘yicha o‘rnating. Profil va konfiguratsiya dastur katalogidan tashqarida bo‘ladi. Qurilmangiz ma’lumot papkasini `a01 doctor` ko‘rsatadi. Yangilashdan avval kerakli shaxsiy ma’lumotlarni zaxiralang.
 
-Windows PowerShell’da `Get-FileHash -Algorithm SHA256 .\A01-Setup.exe`, macOS’da `shasum -a 256 A01-macOS.zip`, Linux’da `sha256sum A01-source.zip` orqali qiymatni relizdagi **SHA256SUMS.txt** bilan solishtiring.
+Windows PowerShell’da `Get-FileHash -Algorithm SHA256 .\A01-Setup.exe`, macOS’da `shasum -a 256 A01-macOS.dmg`, Linux’da `sha256sum A01-source.zip` orqali qiymatni relizdagi **SHA256SUMS.txt** bilan solishtiring.
 
 Xato haqidagi ommaviy GitHub xabariga API kalitlari, telefon raqamlari, Telegram sessiyalari, shaxsiy jurnal yoki profillarni joylamang.
 

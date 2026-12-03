@@ -41,3 +41,21 @@ hero.addEventListener('pointerleave', () => {
   hero.style.removeProperty('--art-x');
   hero.style.removeProperty('--art-y');
 });
+
+const revealPreference = matchMedia('(prefers-reduced-motion: reduce)');
+let revealObserver;
+function setupScrollReveal() {
+  revealObserver?.disconnect();
+  document.documentElement.classList.toggle('scroll-ready', !revealPreference.matches && 'IntersectionObserver' in window);
+  if (!document.documentElement.classList.contains('scroll-ready')) return;
+  revealObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add('shown');
+      revealObserver.unobserve(entry.target);
+    }
+  }, { threshold: .12 });
+  for (const node of document.querySelectorAll('[data-reveal]:not(.shown)')) revealObserver.observe(node);
+}
+revealPreference.addEventListener('change', setupScrollReveal);
+setupScrollReveal();

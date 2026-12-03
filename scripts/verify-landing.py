@@ -1,11 +1,13 @@
 """Verify the published A01 landing at desktop and phone sizes."""
 import os
+import re
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from urllib.parse import urlparse
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 class SiteHandler(SimpleHTTPRequestHandler):
@@ -23,6 +25,13 @@ def verify(browser, url, width, height, device):
     assert page.locator('.art img').evaluate('(img) => img.complete && !!img.naturalWidth')
     assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
     assert page.locator('link[rel="icon"]').get_attribute('href') == './assets/mark.png'
+    assert not page.locator('html').evaluate("(html) => html.classList.contains('scroll-ready')")
+    first_download = page.locator('.hero .actions a').first
+    assert first_download.get_attribute('href').endswith('A01-Setup.exe')
+    assert first_download.locator('.windows-mark').is_visible()
+    download_bounds = first_download.bounding_box()
+    assert download_bounds['y'] + download_bounds['height'] <= height
+    assert page.get_by_role('link', name='macOS DMG', exact=True).get_attribute('href').endswith('A01-macOS.dmg')
 
     out = os.getenv('A01_SITE_SCREENSHOTS')
     if out:
@@ -43,7 +52,37 @@ def verify(browser, url, width, height, device):
     page.close()
 
 
+def verify_scroll(browser, url, width, height):
+    page = browser.new_page(viewport={'width': width, 'height': height}, reduced_motion='no-preference')
+    page.goto(url, wait_until='networkidle')
+    expect(page.locator('html')).to_have_class('scroll-ready')
+    sections = [page.locator(selector) for selector in ('.showcase', '.phone-layout', '.downloads', '.faq')]
+    shown = re.compile(r'\bshown\b')
+    for section in sections:
+        expect(section).not_to_have_class(shown)
+    for section in sections:
+        section.scroll_into_view_if_needed()
+        expect(section).to_have_class(shown)
+        expect(section).to_have_css('opacity', '1')
+    page.close()
+
+
+def verify_viewports(browser, url):
+    for width, height, device in ((1440, 900, 'desktop'), (390, 844, 'mobile')):
+        verify(browser, url, width, height, device)
+        verify_scroll(browser, url, width, height)
+    verify(browser, url, 320, 680, 'small-phone')
+
+
 def main():
+    url = os.getenv('A01_SITE_URL')
+    if url:
+        if urlparse(url).scheme not in ('http', 'https'):
+            raise ValueError('A01_SITE_URL must use HTTP or HTTPS')
+        with sync_playwright() as pw, pw.chromium.launch() as browser:
+            verify_viewports(browser, url)
+        return
+
     directory = Path(__file__).resolve().parents[1] / 'site'
     handler = partial(SiteHandler, directory=directory)
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
@@ -53,11 +92,10 @@ def main():
             with sync_playwright() as pw:
                 with pw.chromium.launch() as browser:
                     url = f'http://127.0.0.1:{server.server_port}/'
-                    verify(browser, url, 1440, 900, 'desktop')
-                    verify(browser, url, 390, 844, 'mobile')
+                    verify_viewports(browser, url)
         finally:
             server.shutdown()
-    print('A01 landing: desktop, mobile, keyboard, FAQ, assets and reduced motion passed')
+    print('A01 landing: desktop, mobile, downloads, keyboard, FAQ and scroll motion passed')
 
 
 if __name__ == '__main__':
