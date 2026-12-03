@@ -22,7 +22,9 @@ def verify(browser, url, width, height, device):
     page.goto(url, wait_until='networkidle')
     assert 'A01' in page.title()
     assert page.locator('h1').count() == 1
-    assert page.locator('.art img').evaluate('(img) => img.complete && !!img.naturalWidth')
+    for image in page.locator('.hero-scene img').all():
+        assert image.evaluate('(img) => img.complete && !!img.naturalWidth')
+    assert not page.locator('.intro').evaluate("(intro) => intro.classList.contains('motion-active')")
     assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
     assert page.locator('link[rel="icon"]').get_attribute('href') == './assets/mark.png'
     assert not page.locator('html').evaluate("(html) => html.classList.contains('scroll-ready')")
@@ -69,6 +71,26 @@ def verify_scroll(browser, url, width, height):
     page = browser.new_page(viewport={'width': width, 'height': height}, reduced_motion='no-preference')
     page.goto(url, wait_until='networkidle')
     expect(page.locator('html')).to_have_class('scroll-ready')
+    expect(page.locator('.intro')).to_have_class('intro motion-active')
+    assert page.locator('.hero-stage').evaluate("(el) => getComputedStyle(el).position") == 'sticky'
+    initial_transform = page.locator('.scene-robot').evaluate("(el) => getComputedStyle(el).transform")
+    out = os.getenv('A01_SITE_SCREENSHOTS')
+    if out:
+        page.screenshot(path=Path(out) / f'{width}-motion-start.png')
+    page.evaluate("""() => {
+        const intro = document.querySelector('.intro');
+        const stage = intro.querySelector('.hero-stage');
+        window.scrollTo({top: intro.offsetTop + (intro.offsetHeight - stage.offsetHeight) * .5, behavior: 'instant'});
+    }""")
+    page.wait_for_function("""() => {
+        const value = Number(document.querySelector('.intro').style.getPropertyValue('--progress'));
+        return value > .3 && value < .9;
+    }""")
+    assert page.locator('.scene-robot').evaluate("(el) => getComputedStyle(el).transform") != initial_transform
+    assert page.locator('.scene-orbits').evaluate("(canvas) => canvas.width > 300")
+    if out:
+        page.screenshot(path=Path(out) / f'{width}-motion-scroll.png')
+    page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
     sections = [page.locator(selector) for selector in ('.showcase', '.phone-layout', '.downloads', '.faq')]
     shown = re.compile(r'\bshown\b')
     for section in sections:

@@ -102,6 +102,6 @@ Desktop instruments and the news strip share rounded corners. Give Android’s p
 
 
 ## A01 ochiq sayti
-Ochiq sayt grafit fonda och rangli matn va yorqin moviy amallar bilan ishlaydi. Sora sarlavhalar, Manrope matn va boshqaruv elementlari uchun mahalliy yuklanadi. A01 yozuvli logotip va oq keramik robot portreti ochilish ekranini belgilaydi. Windows tugmasi birinchi, macOS DMG yonida. Telefonda menyu alohida qatorga ko‘chadi, uzun imkoniyatlar mavzu bo‘yicha ochiladi va har biriga to‘g‘ridan-to‘g‘ri havola bor.
+Ochiq sayt grafit fonda och rangli matn va yorqin moviy amallar bilan ishlaydi. Sora sarlavhalar, Manrope matn va boshqaruv elementlari uchun mahalliy yuklanadi. Ochilishdagi reaktor foni va oq keramik robot ImageGen’da alohida ishlangan. Windows tugmasi birinchi, macOS DMG yonida. Telefonda reaktor kadrining alohida kesimi yuklanadi, menyu alohida qatorga ko‘chadi va imkoniyatlar mavzu bo‘yicha ochiladi.
 
-Portret aylantirishga mos harakat qiladi. Bo‘limlar ko‘rish maydoniga kirganda ochiladi. Harakatni kamaytirish sozlamasida kontent darhol ko‘rinadi. Interaktiv namuna va imkoniyatlar klaviatura orqali boshqariladi.
+Sahifa aylantirilganda reaktor foni va robot turli chuqurlikda siljiydi. Canvas halqalari 3D nuqtalarni perspektivada chizadi va kadrni faqat sahna ko‘rinib turganda yangilaydi. Bo‘limlar ko‘rish maydoniga kirganda ochiladi. Harakatni kamaytirish sozlamasida sahna statik, kontent darhol ko‘rinadi. Interaktiv namuna va imkoniyatlar klaviatura orqali boshqariladi.

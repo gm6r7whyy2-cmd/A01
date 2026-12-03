@@ -10,11 +10,12 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="A01 — Shaxsiy AI yordamchi">
   <meta property="og:description" content="Suhbat, xotira, Telegram va telefoningiz bitta ish maydonida.">
-  <meta property="og:image" content="https://xamidjonovk.github.io/A01/assets/a01-robot.webp">
+  <meta property="og:image" content="https://xamidjonovk.github.io/A01/assets/observatory.webp">
   <title>A01 — Shaxsiy AI yordamchi</title>
   <link rel="icon" type="image/png" href="./assets/mark.png">
   <link rel="stylesheet" href="./styles.css">
   <script src="./site.js" defer></script>
+  <script src="./motion.js" type="module"></script>
 </head>
 <body>
   <a class="skip" href="#content">Asosiy mazmunga o‘tish</a>
@@ -29,28 +30,37 @@
   </header>
 
   <main id="content">
-    <section class="hero wrap" aria-labelledby="title">
-      <div class="hero-copy" data-enter>
-        <h1 id="title">Shaxsiy AI ish stolingizda.</h1>
-        <p>Jarvis bilan o‘zbekcha gaplashing, hujjatlaringizdan javob toping va ishni telefonda davom ettiring.</p>
-        <div class="actions">
-          <a class="button primary" href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-Setup.exe"><span class="windows-mark" aria-hidden="true"></span> Windows uchun yuklash</a>
-          <a class="button outline" href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-macOS.dmg">macOS <span class="filetype">DMG</span></a>
+    <section class="intro" aria-labelledby="title">
+      <div class="hero-stage">
+        <div class="hero-scene" aria-hidden="true">
+          <picture class="observatory">
+            <source media="(max-width: 690px)" srcset="./assets/observatory-mobile.webp">
+            <img src="./assets/observatory.webp" width="1536" height="864" alt="" fetchpriority="high">
+          </picture>
+          <div class="scene-light"></div>
+          <canvas class="scene-orbits"></canvas>
+          <picture class="scene-robot">
+            <source media="(max-width: 690px)" srcset="./assets/observatory-robot-mobile.webp">
+            <img src="./assets/observatory-robot.webp" width="720" height="960" alt="" fetchpriority="high">
+          </picture>
+          <div class="scene-veil"></div>
         </div>
-        <div class="hero-links">
-          <a class="other-platforms" href="#ornatish">Barcha platformalar <span aria-hidden="true">↓</span></a>
-          <a class="other-platforms" href="#batafsil">Barcha imkoniyatlar <span aria-hidden="true">↓</span></a>
+        <div class="hero wrap">
+          <div class="hero-copy" data-enter>
+            <h1 id="title">Shaxsiy AI ish stolingizda.</h1>
+            <p>Jarvis bilan o‘zbekcha gaplashing, hujjatlaringizdan javob toping va ishni telefonda davom ettiring.</p>
+            <div class="actions">
+              <a class="button primary" href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-Setup.exe"><span class="windows-mark" aria-hidden="true"></span> Windows uchun yuklash</a>
+              <a class="button outline" href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-macOS.dmg">macOS <span class="filetype">DMG</span></a>
+            </div>
+            <a class="other-platforms" href="#ornatish">Barcha platformalar <span aria-hidden="true">↓</span></a>
+          </div>
+          <a class="scene-next" href="#batafsil">Barcha imkoniyatlar <span aria-hidden="true">↓</span></a>
         </div>
       </div>
-      <figure class="art" data-enter>
-        <picture>
-          <source media="(max-width: 640px)" srcset="./assets/a01-robot-small.webp">
-          <img src="./assets/a01-robot.webp" width="960" height="1200" loading="eager" fetchpriority="high" alt="Oq keramik korpus va kobalt rangli optik panelga ega futuristik robot">
-        </picture>
-        <div class="art-guides" aria-hidden="true"></div>
-      </figure>
     </section>
 
+    <div class="workbench">
     <section class="features wrap" id="imkoniyatlar" aria-labelledby="feature-title">
       <div class="section-title" data-reveal>
         <h2 id="feature-title">Jarvis qanday ishlaydi?</h2>
@@ -100,6 +110,7 @@
         </div>
       </div>
     </section>
+    </div>
 
     <section class="capabilities wrap" id="batafsil" aria-labelledby="capabilities-title">
       <div class="section-title" data-reveal>
