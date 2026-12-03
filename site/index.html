@@ -61,6 +61,8 @@
           <button type="button" role="tab" aria-selected="true" aria-controls="panel-agent" id="tab-agent"><span>Agent va ovoz</span><span aria-hidden="true">↗</span></button>
           <button type="button" role="tab" aria-selected="false" aria-controls="panel-memory" id="tab-memory" tabindex="-1"><span>Xotira</span><span aria-hidden="true">↗</span></button>
           <button type="button" role="tab" aria-selected="false" aria-controls="panel-telegram" id="tab-telegram" tabindex="-1"><span>Telegram</span><span aria-hidden="true">↗</span></button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="panel-calendar" id="tab-calendar" tabindex="-1"><span>Vazifalar va kalendar</span><span aria-hidden="true">↗</span></button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="panel-accounts" id="tab-accounts" tabindex="-1"><span>Ulanishlar</span><span aria-hidden="true">↗</span></button>
           <button type="button" role="tab" aria-selected="false" aria-controls="panel-world" id="tab-world" tabindex="-1"><span>Dunyo</span><span aria-hidden="true">↗</span></button>
         </div>
         <div class="screen">
@@ -79,6 +81,16 @@
             <h3>Telegram’ni yordamchingizga ulang.</h3>
             <p>Egasi sifatida chatlar, xabarlar va eslatmalarni boshqaring. Mos qurilma va Gemini bilan ovozli qo‘ng‘iroqlardan foydalaning.</p>
             <div class="record"><strong>Eslatma</strong><span>Bugun · 15:00</span><p>Uchrashuvdan oldin kerakli hujjatlarni ko‘zdan kechirish.</p></div>
+          </article>
+          <article role="tabpanel" aria-labelledby="tab-calendar" id="panel-calendar" tabindex="0" hidden>
+            <h3>Rejani ishga aylantiring.</h3>
+            <p>Kalendar orqali eslatma, AI vazifasi yoki qo‘ng‘iroqni rejalashtiring. Bajarilgan va kutilayotgan ishlarni Vazifalar bo‘limida kuzating.</p>
+            <div class="record"><strong>Haftalik tayyorgarlik</strong><span>Dushanba · 09:00</span><p>Yangi haftaning uchta ustuvor ishini tayyorlash.</p></div>
+          </article>
+          <article role="tabpanel" aria-labelledby="tab-accounts" id="panel-accounts" tabindex="0" hidden>
+            <h3>Kerakli vositalarni ulang.</h3>
+            <p>AI va ovoz provayderingizni tanlang. Ishingizga qarab Google Calendar yoki Agent bo‘limidagi connector va MCP vositalarini sozlang.</p>
+            <div class="record"><strong>Hisoblar va vositalar</strong><span>Sozlash ustasi</span><p>Faqat ishlatadigan xizmatlaringizni ulab boshlang.</p></div>
           </article>
           <article role="tabpanel" aria-labelledby="tab-world" id="panel-world" tabindex="0" hidden>
             <h3>Yangilikni manbasigacha kuzating.</h3>

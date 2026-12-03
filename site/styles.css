@@ -85,6 +85,10 @@ h2 { font-size: clamp(2.7rem, 5.2vw, 5rem); line-height: 1; letter-spacing: -.04
 .screen-bar b { color: var(--lime); margin-inline: .2rem; }
 .screen-bar small { font-size: .78rem; }
 .screen article { padding: clamp(1.25rem, 4vw, 2.85rem); min-height: 21rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .screen article { animation: panel-in 260ms var(--ease); }
+  @keyframes panel-in { from { opacity: .74; translate: 0 5px; } }
+}
 .screen h3 { font-size: clamp(1.45rem, 3vw, 2.4rem); line-height: 1.12; letter-spacing: -.033em; font-weight: 625; }
 .screen article > p { margin-top: .65rem; max-width: 53ch; color: var(--text-muted); }
 .conversation, .record { margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
