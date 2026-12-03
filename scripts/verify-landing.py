@@ -45,6 +45,15 @@ def verify(browser, url, width, height, device):
     assert page.get_by_role('tab', name='Telegram').get_attribute('aria-selected') == 'true'
     page.keyboard.press('End')
     assert page.get_by_role('tabpanel').get_by_role('heading', name='Yangilikni manbasigacha kuzating.').is_visible()
+    page.get_by_role('link', name='Barcha imkoniyatlar').click()
+    expect(page).to_have_url(re.compile(r'#batafsil$'))
+    topic_nav = page.get_by_role('navigation', name='Imkoniyatlar bo‘yicha')
+    for link in topic_nav.get_by_role('link').all():
+        target = link.get_attribute('href')
+        assert target.startswith('#') and page.locator(target).count() == 1
+    topic_nav.get_by_role('link', name='Dunyo va trendlar').click()
+    expect(page).to_have_url(re.compile(r'#dunyo$'))
+    expect(page.get_by_role('heading', name='Dunyo, yangiliklar va Trend Radar')).to_be_in_viewport()
     page.get_by_text('Ma’lumotlarim qayerda saqlanadi?').click()
     assert page.get_by_text('Profil, sessiyalar va bilimlar kompyuteringizdagi', exact=False).is_visible()
     assert page.get_by_role('link', name='Windows x64 · O‘rnatuvchi').get_attribute('href').endswith('A01-Setup.exe')
