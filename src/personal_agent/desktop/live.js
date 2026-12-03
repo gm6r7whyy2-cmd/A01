@@ -2,6 +2,78 @@
   const chat = document.querySelector('#hud-chat-form');
   const composer = document.querySelector('#hud-chat-text');
   const submit = chat.querySelector('button[type=submit]');
+  const record = $('#chat-record');
+  const chatStatus = chat.querySelector('[role=status]');
+  let recording = false, recordingTimer;
+  let playback;
+
+  function stopChatPlayback() {
+    if (!playback) return;
+    playback.player.pause();
+    URL.revokeObjectURL(playback.url);
+    playback.button.textContent = 'Tinglash';
+    playback = null;
+  }
+
+  document.addEventListener('click', async event => {
+    const button = event.target.closest('.chat-listen');
+    if (!button) return;
+    const playing = playback?.button === button;
+    stopChatPlayback();
+    if (playing) return;
+    const status = button.closest('#subagent-dialog') ? $('#subagent-message-status') : chatStatus;
+    button.disabled = true;
+    status.textContent = 'Ovoz tayyorlanmoqda…';
+    try {
+      const {audio} = await rpc('chat-speak',{text:button.previousElementSibling.textContent});
+      const bytes = Uint8Array.from(atob(audio), character => character.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));
+      const player = new Audio(url);
+      stopChatPlayback();
+      playback = {button, player, url};
+      player.addEventListener('ended',() => {if (playback?.player===player) stopChatPlayback();}, {once:true});
+      await player.play();
+      if (playback?.player===player) button.textContent = 'To‘xtatish';
+      status.textContent = '';
+    } catch (error) {
+      if (playback?.button===button) stopChatPlayback();
+      status.textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
+  record.addEventListener('click', async () => {
+    if (state.env !== 'local') {
+      chatStatus.textContent = 'Ovoz yozish uchun shu kompyuter muhitini tanlang.';
+      return;
+    }
+    record.disabled = true;
+    try {
+      if (!recording) {
+        stopChatPlayback();
+        const {seconds} = await rpc('chat-voice-start');
+        recording = true;
+        record.textContent = 'Yozishni tugatish';
+        record.setAttribute('aria-pressed','true');
+        chatStatus.textContent = 'Ovoz yozilmoqda…';
+        recordingTimer = setTimeout(() => record.click(),seconds*1000);
+        return;
+      }
+      clearTimeout(recordingTimer);
+      recording = false;
+      chatStatus.textContent = 'Ovoz matnga aylantirilmoqda…';
+      const {text} = await rpc('chat-voice-finish');
+      composer.value = [composer.value.trim(), text].filter(Boolean).join(' ').slice(0, composer.maxLength);
+      composer.focus();
+      chatStatus.textContent = '';
+    } catch (error) { chatStatus.textContent = error.message; }
+    finally {
+      record.disabled = false;
+      if (!recording) {
+        record.textContent = 'Ovoz yozish';
+        record.setAttribute('aria-pressed','false');
+      }
+    }
+  });
   chat.querySelectorAll('[data-prompt]').forEach(button => {
     button.addEventListener('click', () => {
       if (composer.value.trim()) {
@@ -37,6 +109,13 @@
         title.textContent = author;
         body.textContent = value;
         row.append(title,body);
+        if (author==='Jarvis' && state.env==='local') {
+          const listen = document.createElement('button');
+          listen.type = 'button';
+          listen.className = 'button chat-listen';
+          listen.textContent = 'Tinglash';
+          row.append(listen);
+        }
         history.append(row);
       }
       while (history.childElementCount > 24) history.firstElementChild.remove();
@@ -241,6 +320,7 @@
   async function change(end) {
     if (busy) return;
     busy = true;
+    if (!end) stopChatPlayback();
     if (end) { streamActive=false;resetFace(); }
     revision++;
     toggle.disabled = stop.disabled = true;

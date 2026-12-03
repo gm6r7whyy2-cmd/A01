@@ -16,6 +16,15 @@ ROOT = APP_HOME / "workspace"
 for directory in (APP_HOME, STATE, ROOT):
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
 load_dotenv(APP_HOME / ".env")
+
+
+def configured_secret(name):
+    from dotenv import dotenv_values
+
+    # Local background services also see keys saved after they started.
+    return dotenv_values(APP_HOME / '.env', interpolate=False).get(name) or os.environ.get(name)
+
+
 DEFAULTS = {
     "owner_name": "Owner", "owner_username": "", "owner_id": None, "owner_style": "",
     "agent_username": "", "agent_id": None, "timezone": "Asia/Tashkent", "language": "uz",
@@ -24,6 +33,9 @@ DEFAULTS = {
     "voice_provider": "gemini", "openai_live_model": "gpt-live-1", "openai_live_voice": "marin", "openai_env_file": "",
     "openai_live_max_minutes": 3,
     "tts_model": "gemini-3.8-flash-tts", "voice_note_replies": True,
+    "chat_speech_provider": "gemini", "chat_tts_voice": "",
+    "router_stt_model": "openai/whisper-large-v3-turbo", "router_tts_model": "google/gemini-3.8-flash-tts",
+    "router_tts_voice": "Rasalgethi", "router_tts_format": "wav", "router_live_model": "openrouter/auto",
     "control_port": 18796, "max_call_minutes": 30, "hermes_timeout_seconds": 300,
     "hermes_model": "gpt-6.1-terra", "hermes_provider": "openai-codex", "hermes_bin": "", "hermes_home": "",
     "inbox_enabled": False, "important_keywords": "muhim,shoshilinch,urgent,tezkor",

@@ -18,7 +18,11 @@
 
 Windows va macOS’da birinchi sozlash avtomatik ochiladi. A01 Hermes va hujjat kutubxonalarini yuklaydi. AI hisobini ulang va javobini sinang. ChatGPT obunasi, Claude Max bilan qo‘shimcha kredit, Claude API yoki OpenRouter’dan foydalanishingiz mumkin.
 
-**Ovoz va Telegram** bosqichida jonli suhbat uchun Gemini Live yoki OpenAI Realtime kalitini kiriting. Telegram orqali xabar va fayl yuborish uchun akkaunt yoki botni ulang. Bularni keyin **Sozlamalar → Ulanishlar → Barcha ulanishlar** orqali ham sozlash mumkin.
+**AI hisobi** bo‘limida ulangan ChatGPT yoki Claude obunasining standart modelini ro‘yxatdan tanlang va **Modelni saqlash** tugmasini bosing. A01 saqlashdan oldin yangi modelni shu hisobda sinaydi.
+
+**Ovoz va Telegram** bosqichida **Ovoz** bo‘limini oching. OpenRouter kalitini saqlab, jonli suhbat modeli, ovozni matnga aylantirish (STT), matnni ovozga aylantirish (TTS) va gapiruvchi ovozni tanlang. Shu tanlovlarni ovozli chatlarda ishlatish uchun **Chat ovozi** bo‘limidan OpenRouter’ni tanlang. Gemini Live uchun Google AI Studio, OpenAI Realtime uchun OpenAI Platform kaliti kerak.
+
+Telegram orqali xabar va fayl yuborish uchun akkaunt yoki botni ulang. Bu sozlamalar **Sozlamalar → Ulanishlar → Barcha ulanishlar** ichida ham mavjud.
 
 ## Linux
 

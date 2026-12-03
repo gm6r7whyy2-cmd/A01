@@ -1,7 +1,6 @@
 """Record and transcribe a short microphone message for the selected subagent."""
 
 import asyncio
-import os
 import threading
 import wave
 from pathlib import Path
@@ -16,14 +15,17 @@ class SubagentVoice:
 
     def start(self, identifier):
         from .agent_workbench import find_agent
+        find_agent(identifier)
+        return self.record(identifier)
+
+    def record(self, identifier):
         from .voice_common import CONFIG
+        from .voice_notes import require_chat_speech
         import sounddevice as audio
 
-        find_agent(identifier)
         if not CONFIG.get('desktop_permissions', {}).get('microphone'):
             raise ValueError('Mikrofonga ilovani sozlashda ruxsat bering.')
-        if not os.environ.get('GEMINI_API_KEY'):
-            raise ValueError('Ovozli xabar uchun Ulanishlarda Gemini API kalitini saqlang.')
+        require_chat_speech()
         with self.lock:
             if self.recording:
                 raise ValueError('Boshqa ovozli xabar yozilmoqda.')

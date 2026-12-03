@@ -416,7 +416,16 @@ class DesktopApi:
                     if self._phone is None:
                         self._phone = PhoneLink(self._home)
                 return {'ok':True,'result':self._phone.configure(action=='phone-pair')}
-            if action.startswith(('subagent-telegram-', 'subagent-voice-')):
+            if action == 'chat-speak':
+                if environment != 'local':
+                    raise ValueError('Shu kompyuter muhitini tanlang.')
+                import asyncio
+                from .voice_notes import chat_mp3
+                audio = asyncio.run(chat_mp3(str(args.get('text', ''))[:8000]))
+                return {'ok':True, 'result':{'audio':base64.b64encode(audio).decode('ascii')}}
+            chat_audio_actions = {'chat-voice-start','chat-voice-finish','chat-voice-cancel'}
+            subagent_audio_actions = {'subagent-voice-start','subagent-voice-finish','subagent-voice-cancel'}
+            if action.startswith('subagent-telegram-') or action in chat_audio_actions | subagent_audio_actions:
                 if environment != 'local':
                     raise ValueError('Shu kompyuter muhitini tanlang.')
                 if action.startswith('subagent-telegram-'):
@@ -427,12 +436,13 @@ class DesktopApi:
                         if self._subagent_voice is None:
                             self._subagent_voice = SubagentVoice()
                     voice = self._subagent_voice
+                    identifier = args.get('id') if action.startswith('subagent-') else 'desktop-chat'
                     if action == 'subagent-voice-start':
-                        result = voice.start(args.get('id'))
-                    elif action in ('subagent-voice-finish','subagent-voice-cancel'):
-                        result = voice.finish(args.get('id'),discard=action == 'subagent-voice-cancel')
+                        result = voice.start(identifier)
+                    elif action == 'chat-voice-start':
+                        result = voice.record(identifier)
                     else:
-                        raise ValueError('Ovozli xabar amali topilmadi.')
+                        result = voice.finish(identifier, discard=action.endswith('-cancel'))
                 return {'ok':True,'result':result}
             local_workbench = {'agent-workbench','agent-save','agent-mcp','agent-skill','agent-delegate','memory-constellation','subagent-roster'}
             if action.startswith('agent-catalog-'):

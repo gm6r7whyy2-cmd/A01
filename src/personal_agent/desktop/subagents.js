@@ -55,7 +55,8 @@ function renderSubagents() {
     const source = {'telegram-bot':'Telegram bot','telegram-account':'Telegram akkaunt'}[job.channel];
     return '<li class="outgoing">' + (job.voice || source ? '<small>' +
       esc([source,job.voice ? 'Ovozli xabar' : ''].filter(Boolean).join(' · ')) + '</small>' : '') +
-      esc(job.text) + '</li><li>' + esc(job.result || job.error || status || 'Vazifa yuklanmoqda…') + '</li>';
+      esc(job.text) + '</li><li><span>' + esc(job.result || job.error || status || 'Vazifa yuklanmoqda…') +
+      '</span>' + (job.result ? '<button type="button" class="button chat-listen">Tinglash</button>' : '') + '</li>';
   }).join('') || '<li>Ushbu subagentga xabar yuboring.</li>';
   if (subMessages.dataset.contents === content) return;
   const nearBottom = subMessages.scrollHeight - subMessages.scrollTop - subMessages.clientHeight < 100;

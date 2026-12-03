@@ -142,7 +142,8 @@ async def connect_voice(config, gemini_config):
         raise ValueError('Unknown voice provider')
     if config.get('telegram_openai_transport') == 'realtime':
         from .desktop_realtime import connect
-        async with connect(openai_key(config),config['openai_live_model'],gemini_config,config['openai_live_voice']) as session:
+        async with connect(openai_key(config), config['openai_live_model'], gemini_config, config['openai_live_voice'],
+                           stt=config.get('openai_live_stt', 'gpt-4o-mini-transcribe')) as session:
             yield session
         return
     instruction = str(gemini_config.system_instruction)

@@ -81,8 +81,11 @@
               <ol id="agent-chat-history" aria-label="Yozishma tarixi" hidden></ol>
             </div>
             <label class="screenreader" for="hud-chat-text">Jarvisga yozish</label>
-            <input id="hud-chat-text" maxlength="8000" required placeholder="Xabar yozing…">
-            <button class="button" type="submit">Yuborish</button>
+            <div class="agent-chat-compose">
+              <input id="hud-chat-text" maxlength="8000" required placeholder="Xabar yozing…">
+              <button class="button" type="button" id="chat-record" aria-pressed="false">Ovoz yozish</button>
+              <button class="button" type="submit">Yuborish</button>
+            </div>
             <p id="hud-chat-answer" role="status" style="white-space:pre-wrap"></p>
           </form>
           <details class="agent-transcript"><summary>Ovozli suhbat va amallar</summary><p id="live-empty">Suhbat boshlanganda matn va bajarilgan amallar shu yerda ko‘rinadi.</p>

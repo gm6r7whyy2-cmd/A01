@@ -10,7 +10,7 @@ Dastur **Agent** sahifasida ochiladi. **Dunyo** sahifasida Toshkent vaqti bo‘y
 
 **Loyihalar.** Papkani tanlang yoki to‘liq manzilini kiriting, loyiha konteksti va agent amal qiladigan ko‘rsatmalarni yozib saqlang. Keyingi topshiriqni shu loyiha ichidan yuboring. Hermes tanlangan papkada ishlaydi va loyiha suhbatini davom ettiradi. **Xotira** bo‘limida bilim uchun doimiy kuzatiladigan papkalarni ham tanlash mumkin.
 
-**AI hisobi.** **Sozlamalar → Ulanishlar → AI hisobini almashtirish** orqali ChatGPT hisobiga kirish, Claude API yoki OpenRouter tanlanadi. Claude obunasi bilan loyiha ochish uchun **Claude Code’da ochish** tugmasini bosing. Bu rasmiy Claude Code dasturini ishga tushiradi. Dastur hali o‘rnatilmagan bo‘lsa, rasmiy o‘rnatish sahifasi ochiladi. Jonli ovoz provayderi uchun alohida ulanish kerak.
+**AI hisobi.** **Sozlamalar → Ulanishlar → AI hisobini almashtirish** orqali ChatGPT yoki Claude Max obunasi, Claude API yoki OpenRouter tanlanadi. Ulangan hisob uchun **Standart model** ro‘yxatidan tanlang va **Modelni saqlash** tugmasini bosing. Loyihani rasmiy Claude Code dasturida ochish uchun **Claude Code’da ochish** tugmasidan foydalaning.
 
 **Android va iPhone.** A01 ishlayotgan kompyuterda **Agent → Ulanishlar → Android va iPhone → QR kod yaratish**ni bosing. Telefon kamerasi bilan bir martalik kodni skanerlab, ochilgan HTTPS sahifasida Jarvis, yangiliklar va xotiradan foydalaning. Sertifikat o‘rnatilmaydi. Vaqtincha HTTPS manzil localhost.run orqali ishlaydi. QR kod 5 daqiqa amal qiladi. **Sozlamalar → Ulanishlar → Android va iPhone → Telefonlarni uzish** orqali kirishni bekor qiling.
 
@@ -74,7 +74,9 @@ Xaritada NASA Blue Marble relyefi, 2016-yilgi Black Marble tungi chiroqlari va N
 
 Windows’da `A01-Setup.exe`ni oching. O‘rnatish tugagach, **A01’ni ochish** tugmasini bosing. Keyingi safar Start menyusidagi **A01** orqali kirasiz. macOS’da arxivdagi `A01.app`ni Applications papkasiga ko‘chiring. Paketlar imzolanmagan. Birinchi ishga tushirishda kerakli kutubxonalar avtomatik yuklanadi. Windows jurnali `%LOCALAPPDATA%\Yordamchi-Desktop\setup.log`, Mac jurnali `~/Library/Application Support/Yordamchi Desktop/launch.log` manzilida.
 
-Birinchi ochilishda **Ilovani sozlash** oynasi chiqadi. Mikrofon, ekran va boshqaruv uchun kerakli ruxsatlarni belgilang. Topshiriqlar uchun brauzerda ChatGPT hisobiga kiring yoki Claude Console kalitini kiriting. **AI javobini sinash** ishlaydigan modelni tasdiqlaydi. Keyingi qadamda OpenRouter kalitini qo‘shish va modelni almashtirish mumkin. Jonli ovoz uchun Gemini Live yoki OpenAI Realtime API kalitini alohida ulang.
+Birinchi ochilishda **Ilovani sozlash** oynasi chiqadi. AI hisobini ulang va **AI javobini sinash** tugmasi orqali tekshiring. Mikrofon, ekran va boshqaruv uchun kerakli tizim ruxsatlarini belgilang.
+
+**Ulanishlar → Ovoz** bo‘limida OpenRouter, Gemini Live yoki OpenAI Realtime xizmatini tanlang. OpenRouter’da bitta kalit bilan jonli suhbat modeli, STT, TTS va gapiruvchi ovozni sozlang. **Chat ovozi → OpenRouter** orqali shu STT, TTS va ovozni chatlarga ham qo‘llang. Gemini Live uchun Google AI Studio, OpenAI Realtime uchun OpenAI Platform kaliti ishlatiladi.
 
 BotFather tokenini kiritgandan keyin bot havolasini oching va Telegram’da **Start** tugmasini bosing. Ilovaga qaytib **Bog‘lanishni tekshirish**ni bosing. Telegram akkaunti ixtiyoriy. Google ulanishi uchun Google Cloud’dagi Desktop app OAuth JSON fayli, Instagram uchun esa professional akkauntga ruxsatli Meta tokeni kerak.
 

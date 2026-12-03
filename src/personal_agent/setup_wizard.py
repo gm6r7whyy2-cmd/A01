@@ -129,8 +129,10 @@ class SetupWizard:
             # A successful CLI OAuth flow stored its own credential. Verify routing config too.
             for key,value in [('model.provider',provider),('model.default',model),('fallback_providers','[]')]:
                 await self.configure(key,value)
+            selected = 'anthropic-subscription' if provider == 'anthropic' else provider
+            models = dict(CONFIG.get('desktop_ai_models', {}), **{selected: model})
             save_config({'hermes_provider':provider,'hermes_model':model,'ai_connected':True,'ai_verified':False,
-                         'anthropic_api_enabled':False})
+                         'anthropic_api_enabled':False, 'desktop_ai_models':models})
             from .hermes_tasks import reset_session
             await asyncio.to_thread(reset_session)
             self.auth['phase']='connected'
@@ -155,13 +157,18 @@ class SetupWizard:
         self.auth={'phase':'idle','urls':[],'code':'','provider':''}
         return {'ok':True}
 
-    async def change_model(self, model):
+    async def change_model(self, model, *, verified=False):
         async with self.lock:
-            await self.ensure_stopped()
+            if not verified:
+                await self.ensure_stopped()
             if not CONFIG.get('ai_connected') or self.auth.get('phase')=='waiting':raise ValueError('Avval hisobga kirishni tugating')
             if not isinstance(model,str) or not re.fullmatch(r'[a-zA-Z0-9_.:/-]{1,120}',model):raise ValueError('Model nomini tekshiring')
             await self.configure('model.default',model)
-            save_config({'hermes_model':model,'ai_verified':False})
+            provider = CONFIG['hermes_provider']
+            if provider == 'anthropic' and not CONFIG.get('anthropic_api_enabled'):
+                provider = 'anthropic-subscription'
+            models = dict(CONFIG.get('desktop_ai_models', {}), **{provider: model})
+            save_config({'hermes_model':model, 'ai_verified':verified, 'desktop_ai_models':models})
             return {'ok':True}
 
     async def disconnect_telegram(self):

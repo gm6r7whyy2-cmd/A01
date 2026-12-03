@@ -18,8 +18,11 @@ def check(browser, platform):
     assert not page.locator('.loading-surface').is_visible()
 
     state = {'desktop_completed':False,'auth':{},'provider':'openai-codex','ai_model':'gpt-6.1-terra',
+             'ai_models':{'openai-codex':['gpt-6.1-terra','gpt-6-sol'],
+                          'anthropic-subscription':['claude-sonnet-4-6','claude-opus-4-6']},
              'permissions':{},'platform':platform,'hermes_installed':False,'hermes_ready':False,'voice_provider':'gemini',
              'gemini_model':'gemini-3.8-live','openai_model':'gpt-realtime-2.1','google':{},
+             'router_live_model':'openrouter/auto','router_stt':'stt/one','router_tts':'tts/one','router_voice':'Raya',
              'google_services':[],'deploy':{},'router_model':'openrouter/auto'}
     events = []
     finished = []
@@ -54,11 +57,19 @@ def check(browser, platform):
         elif action == 'setup-ai-auth-code':
             assert data['code'] == 'claude-fixture-code'
             state.update(provider='anthropic', ai_auth_mode='oauth', ai_connected=True, ai_verified=False,
+                         ai_model='claude-sonnet-4-6',
                          auth={'phase':'connected','provider':'anthropic'})
+        elif action == 'setup-ai-model':
+            assert (data['provider'],data['model']) in {('openai-codex','gpt-6-sol'),('anthropic-subscription','claude-opus-4-6')}
+            state.update(ai_model=data['model'], ai_verified=True)
         elif action == 'setup-ai-test':
             state['ai_verified'] = True
             result = {'text':'Salom!'}
         elif action == 'setup-voice':
+            if data['provider'] == 'openrouter':
+                assert state['router']
+                state.update(voice_provider='openrouter', voice_ready=True, voice_key_present=True)
+                return {'ok':True,'result':{}}
             assert data['provider']=='gemini'
             assert data['model']=='gemini-3.8-live'
             assert data['key']=='AQ.fixture.test'
@@ -66,6 +77,20 @@ def check(browser, platform):
             if voice_attempts == 1:
                 return {'ok':False,'error':'Sinov ulanish xatosi'}
             state.update(voice_ready=True, voice_key_present=True)
+        elif action == 'setup-router-models':
+            result = [{'id':'openrouter/auto','name':'OpenRouter Auto'}, {'id':'chat/vision','name':'Vision'}]
+        elif action == 'setup-router-audio-models':
+            result = {'stt':[{'id':'stt/one','name':'STT One'}, {'id':'stt/two','name':'STT Two'}],
+                      'tts':[{'id':'tts/one','name':'TTS One','voices':['Raya']},
+                             {'id':'tts/two','name':'TTS Two','voices':['Nova','Nodir']}]}
+        elif action == 'setup-router-speech':
+            assert data == {'key':'sk-or-fixture', 'stt':'stt/two', 'tts':'tts/two', 'speaker':'Nodir',
+                            'live_model':'chat/vision', 'environment':'local'}
+            state.update(router=True, router_live_model=data['live_model'], router_stt=data['stt'],
+                         router_tts=data['tts'], router_voice=data['speaker'])
+        elif action == 'setup-chat-speech':
+            assert data['provider']=='openrouter' and state['router']
+            state['chat_speech_provider'] = 'openrouter'
         elif action == 'setup-bot':
             assert data['key']=='fixture-only'
             result = {'link':'https://t.me/example_bot?start=fixture'}
@@ -83,12 +108,26 @@ def check(browser, platform):
             state.update(telegram_running=True, telegram_ready=True)
         elif action == 'live-status':
             result = {'phase':'idle','mode':'voice','events':[]}
+        elif action == 'chat-voice-start':
+            result = {'seconds':10}
+        elif action == 'chat-voice-finish':
+            result = {'text':'Ovozli sinov'}
+        elif action == 'hud-chat':
+            assert data['text']=='Ovozli sinov'
+            result = {'text':'Sinov javobi.'}
+        elif action == 'chat-speak':
+            assert data['text']=='Sinov javobi.'
+            result = {'audio':'AA=='}
         elif action == 'poll':
             return {'ok':True,'environments':{},'operation':None}
         return {'ok':True,'result':result}
 
     page.expose_function('fixtureBridge', invoke)
     page.add_init_script('window.pywebview={api:{invoke:(a,b)=>window.fixtureBridge(a,b)}}')
+    page.add_init_script("""window.Audio = class extends EventTarget {
+        play() { return Promise.resolve(); }
+        pause() {}
+    };""")
     page.reload()
     dialog = page.locator('#desktop-setup')
     page.wait_for_function("document.body.dataset.setupReady === 'true'")
@@ -114,6 +153,9 @@ def check(browser, platform):
     assert next_step.is_disabled()
     state.update(ai_connected=True, auth={'phase':'connected'})
     page.get_by_role('button',name='AI javobini sinash').click()
+    dialog.get_by_label('Standart model').select_option('gpt-6-sol')
+    dialog.get_by_role('button',name='Modelni saqlash').click()
+    page.get_by_text('Standart model saqlandi.').wait_for()
     next_step.click()
     page.get_by_role('heading',name='Ovoz va Telegram').wait_for()
     assert page.locator('#setup-progress [aria-current=step]').inner_text() == '2. Ovoz va Telegram'
@@ -186,10 +228,47 @@ def check(browser, platform):
     dialog.get_by_role('button',name='Kodni tasdiqlash').click()
     dialog.get_by_role('button',name='AI javobini sinash').click()
     dialog.get_by_text('AI javobi tekshirildi.').wait_for()
+    dialog.get_by_label('Standart model').select_option('claude-opus-4-6')
+    dialog.get_by_role('button',name='Modelni saqlash').click()
+    page.get_by_text('Standart model saqlandi.').wait_for()
+    assert events.count('setup-ai-connect') == 2
     dialog.get_by_label('AI xizmati').select_option('openrouter')
     dialog.get_by_label('API kaliti', exact=True).fill('router-fixture-only')
     dialog.get_by_role('button',name='Kalitni ulash va sinash').click()
     dialog.get_by_text('AI javobi tekshirildi.').wait_for()
+    back.click()
+    dialog.locator('[data-setup-view=voice]').click()
+    dialog.get_by_label('Jonli suhbat xizmati').select_option('openrouter')
+    router = dialog.locator('#router-voice-settings')
+    router.get_by_label('Jonli suhbat modeli').select_option('chat/vision')
+    router.get_by_label('Ovozni matnga aylantirish (STT)').select_option('stt/two')
+    router.get_by_label('Matnni ovozga aylantirish (TTS)').select_option('tts/two')
+    router.get_by_label('Gapiruvchi ovoz').select_option('Nodir')
+    router.get_by_label('OpenRouter API kaliti').fill('sk-or-fixture')
+    router.get_by_role('button',name='OpenRouter ovozini saqlash').click()
+    page.get_by_text('OpenRouter modellari saqlandi.').wait_for()
+    dialog.get_by_role('button',name='Jonli ulanishni tekshirish').click()
+    page.get_by_text('OpenRouter jonli suhbatga ulandi.').wait_for()
+    dialog.locator('#chat-voice-settings summary').click()
+    dialog.get_by_label('Chat ovozi xizmati').select_option('openrouter')
+    dialog.get_by_role('button',name='Chat ovozini saqlash').click()
+    page.get_by_text('Chat ovozi saqlandi.').wait_for()
+    back.click()
+    dialog.locator('[data-setup-view=voice]').click()
+    assert router.get_by_label('Gapiruvchi ovoz').input_value() == 'Nodir'
+    assert dialog.get_by_label('Chat ovozi xizmati').input_value() == 'openrouter'
+    page.set_viewport_size({'width':360,'height':560})
+    assert dialog.evaluate('(el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight')
+    page.screenshot(path=SCREEN.with_stem(f'voice-{platform}-compact'))
+    dialog.get_by_role('button',name='Yopish').click()
+    page.get_by_role('button',name='Ovoz yozish',exact=True).click()
+    page.get_by_role('button',name='Yozishni tugatish').click()
+    page.wait_for_function("document.querySelector('#hud-chat-text').value === 'Ovozli sinov'")
+    page.locator('#hud-chat-form').get_by_role('button', name='Yuborish').click()
+    answer = page.locator('#agent-chat-history li').last
+    answer.get_by_role('button',name='Tinglash').click()
+    answer.get_by_role('button',name='To‘xtatish').click()
+    assert 'chat-speak' in events and 'chat-voice-finish' in events
     assert not errors, errors
     page.close()
 

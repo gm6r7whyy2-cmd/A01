@@ -10,7 +10,7 @@
   const sections = {
     ai: ['AI hisobini ulang', 'Jarvisga yozish va topshiriq berish'],
     connections: ['Ovoz va Telegram'],
-    voice: ['Jonli ovoz', 'Gemini Live yoki OpenAI Realtime kaliti'],
+    voice: ['Ovoz', 'Jonli suhbat, chat, STT va TTS'],
     permissions: ['Kompyuter ruxsatlari', 'Mikrofon, ekran va boshqaruv'],
     telegram: ['Telegram akkaunt', 'Xabarlar va qo‘ng‘iroqlar'],
     bot: ['Telegram bot', 'Bot orqali topshiriq berish'],
@@ -32,6 +32,9 @@
   let botLink = '';
   let provider = 'openai-codex';
   let voice = 'gemini';
+  let chatVoice = 'gemini';
+  let routerModels, routerSpeech;
+  const catalogLoads = new Map();
   let repairTelegram = false;
   let preparingRuntime = false;
   let runtimeError = '';
@@ -41,12 +44,21 @@
     '<button type="button" class="button" data-setup-action="' + operation + '" ' + extra + '>' + text + '</button>';
   const field = (title,name,placeholder='',type='text',value='') => '<label>' + title + '<input name="' + name +
     '" type="' + type + '" value="' + esc(value) + '" placeholder="' + esc(placeholder) + '" autocomplete="off"></label>';
+  function modelOptions(models, selected) {
+    const rows = models.map(model => typeof model === 'string' ? {id:model, name:model} : model);
+    if (selected && !rows.some(row => row.id === selected)) rows.unshift({id:selected, name:selected});
+    return rows.map(({id, name}) => '<option value="' + esc(id) + '"' + (selected===id ? ' selected' : '') +
+      '>' + esc(name) + '</option>').join('');
+  }
+  const select = (label, name, models, selected='') => '<label>' + label + '<select name="' + name + '">' +
+    modelOptions(models || [], selected) + '</select></label>';
   const read = name => panel.querySelector('[name="' + name + '"]')?.value.trim() || '';
   const clear = (...names) => names.forEach(name => {const input=panel.querySelector('[name="' + name + '"]');if(input)input.value='';});
   const selectedProvider = () => status.provider === 'anthropic' && status.ai_auth_mode === 'oauth'
     ? 'anthropic-subscription' : status.provider;
   const aiVerified = () => status.ai_verified && status.hermes_ready && selectedProvider() === provider;
   const aiWaiting = () => status.auth.phase === 'waiting';
+  const routerVoiceOptions = model => routerSpeech?.tts.find(row=>row.id===model)?.voices || [];
   const permissionCheck = ([name,label,description]) =>
     '<label class="setup-check"><input type="checkbox" data-permission="' + name + '" ' +
     (status.permissions[name]?'checked':'') + ' aria-label="' + label + '"><span>' + label +
@@ -59,7 +71,7 @@
     switch(view) {
     case 'connections':
       return '<p>' + (mode==='wizard'
-        ? 'Matnli suhbat tayyor. Ovoz uchun Gemini Live kalitini kiriting. Xabar yoki fayl yuborish uchun Telegram akkaunti yoki botni ulang. Bularni keyin ham sozlashingiz mumkin.'
+        ? 'Matnli suhbat tayyor. Ovoz xizmatini va Telegram ulanishlarini shu yerda sozlashingiz mumkin.'
         : 'Kerakli xizmatni tanlang.') + '</p><ul id="setup-connections">' +
         (mode==='wizard' ? [] : ['ai']).concat(['voice','telegram','bot','permissions','accounts','server']).map(tile).join('') +
         '</ul><div id="setup-start-services" hidden></div>';
@@ -73,6 +85,9 @@
     case 'ai': {
       const defaults = {'openai-codex':'gpt-6.1-terra', anthropic:'claude-sonnet-4-6',
         'anthropic-subscription':'claude-sonnet-4-6', openrouter:status.router_model};
+      const model = selectedProvider()===provider ? status.ai_model :
+        (status.ai_model_preferences?.[provider] || defaults[provider]);
+      const models = provider==='openrouter' ? routerModels : status.ai_models?.[provider];
       return '<p>Jarvis bilan yozishish uchun foydalanadigan AI hisobingizni tanlang.</p><label>AI xizmati<select name="provider">' +
         Object.entries(providers).map(([id,label]) =>
           '<option value="' + id + '" ' + (provider===id?'selected':'') + '>' + label + '</option>').join('') +
@@ -84,24 +99,47 @@
             : field('API kaliti','key','','password') +
             (provider==='openrouter' ? link('OpenRouter’da kalit yaratish','https://openrouter.ai/keys')
               : link('Claude Console’da kalit yaratish','https://platform.claude.com/'))) +
+        select('Standart model', 'model', models, model) +
+        action('Modelni saqlash', 'ai-model', 'hidden') +
         action(provider==='openai-codex' ? 'ChatGPT’ga kirish' : provider==='anthropic-subscription' ?
           'Claude hisobiga kirish' : 'Kalitni ulash va sinash','connect-ai') +
         action('AI javobini sinash','ai-test','hidden') + '<div id="setup-auth" aria-live="polite"></div>' +
-        '<details><summary>Model sozlamasi</summary>' +
-        field('Model','model','','text',selectedProvider()===provider ? status.ai_model : defaults[provider]) +
-        (provider==='openrouter' ? action('Faqat kalitni saqlash','router') : '') + '</details>';
+        (provider==='openrouter' ? action('Faqat kalitni saqlash','router') : '');
     }
-    case 'voice':
-      return '<p>Ovoz xizmatini tanlang, API kalitini kiriting va ulanishni sinang.</p>' +
-        '<label>Ovoz xizmati<select name="voice"><option value="gemini"' + (voice==='gemini'?' selected':'') + '>Gemini Live</option>' +
-        '<option value="openai"' + (voice==='openai'?' selected':'') + '>OpenAI Realtime</option></select></label>' +
-        field('Jonli ovoz API kaliti','key',voice==='openai' ? 'OpenAI Platform kaliti' : 'Google AI Studio kaliti · AQ. yoki AIza','password') +
-        (voice==='openai' ? link('OpenAI API kaliti','https://platform.openai.com/api-keys') :
-          link('Gemini API kaliti','https://aistudio.google.com/apikey')) +
-        '<details><summary>Model sozlamasi</summary>' + field('Ovoz modeli','model','','text',
-          voice==='openai' ? status.openai_model : status.gemini_model) + '</details>' +
-        action('Jonli ulanishni tekshirish','voice') +
-        permissionCheck(permissions[0]) + action('Barcha kompyuter ruxsatlari','show-permissions');
+    case 'voice': {
+      const openai = voice==='openai', router = voice==='openrouter';
+      const platforms = [{id:'gemini',name:'Gemini Live'}, {id:'openai',name:'OpenAI Realtime'}, {id:'openrouter',name:'OpenRouter'}];
+      const needsRouter = router || chatVoice==='openrouter';
+      return select('Jonli suhbat xizmati', 'voice', platforms, voice) +
+        (router ? '<p>OpenRouter modeli har bir gapdan keyin javob beradi. Quyida suhbat, STT va TTS modellarini tanlang.</p>' :
+          field('Jonli ovoz API kaliti','key',openai ? 'OpenAI Platform kaliti' : 'Google AI Studio kaliti','password') +
+          (openai ? link('OpenAI API kaliti','https://platform.openai.com/api-keys') :
+            link('Gemini API kaliti','https://aistudio.google.com/apikey')) +
+          select('Jonli ovoz modeli', 'model', status.voice_models?.[voice], openai ? status.openai_model : status.gemini_model) +
+          select('Gapiruvchi ovoz', 'speaker', openai ? status.openai_voices : status.gemini_voices,
+            openai ? status.openai_voice : status.gemini_voice) +
+          (openai ? select('Jonli transkripsiya modeli (STT)', 'live-stt', status.openai_stt_models, status.openai_stt) : '')) +
+        action('Jonli ulanishni tekshirish','voice') + permissionCheck(permissions[0]) +
+        '<details id="chat-voice-settings"' + (chatVoice==='openrouter' ? ' open' : '') + '><summary>Chat ovozi</summary>' +
+        select('Chat ovozi xizmati', 'chat-voice', ['gemini','openrouter'].map(id=>({id,name:id==='gemini'?'Gemini API':'OpenRouter'})), chatVoice) +
+        (chatVoice==='openrouter' ? '<p>Chatlar quyida saqlangan OpenRouter STT, TTS va ovoz tanlovidan foydalanadi.</p>' :
+          field('Gemini API kaliti','chat-key','Google AI Studio kaliti','password') +
+          select('Ovozni matnga aylantirish (STT)', 'chat-stt', status.chat_stt_models, status.chat_stt) +
+          select('Matnni ovozga aylantirish (TTS)', 'chat-tts', status.chat_tts_models, status.chat_tts) +
+          select('Chatdagi gapiruvchi ovoz', 'chat-speaker', status.gemini_voices, status.chat_tts_voice)) +
+        action('Chat ovozini saqlash','chat-speech') + '</details>' +
+        '<details id="router-voice-settings"' + (needsRouter?' open':'') + '><summary>OpenRouter modellari</summary>' +
+        field('OpenRouter API kaliti','router-key',status.router ? 'Kalit saqlangan' : 'sk-or-…','password') +
+        link('OpenRouter’da kalit yaratish','https://openrouter.ai/keys') +
+        select('Jonli suhbat modeli', 'router-live-model', routerModels, status.router_live_model) +
+        select('Ovozni matnga aylantirish (STT)', 'router-stt', routerSpeech?.stt, status.router_stt) +
+        select('Matnni ovozga aylantirish (TTS)', 'router-tts', routerSpeech?.tts, status.router_tts) +
+        select('Gapiruvchi ovoz', 'router-speaker', routerVoiceOptions(status.router_tts), status.router_voice) +
+        '<p id="router-catalog-state" role="status"></p>' +
+        action('Model ro‘yxatini yuklash','router-catalog') +
+        action('OpenRouter ovozini saqlash','router-speech') + '</details>' +
+        action('Barcha kompyuter ruxsatlari','show-permissions');
+    }
     case 'bot':
       return (botLink ? '<p>Telegram’da botni oching, <strong>Start</strong> tugmasini bosing va bu yerga qayting.</p>' +
           link('Telegram’da botni ochish',botLink) + action('Bog‘lanishni tekshirish','bot-pair') + action('Boshqa token kiritish','bot-reset') :
@@ -171,6 +209,8 @@
     panel.innerHTML = content();
     dialog.querySelector('#setup-scroll').scrollTop = 0;
     refreshLabels();
+    if (view==='ai' && provider==='openrouter') loadRouterCatalog(false);
+    if (panel.querySelector('#router-voice-settings[open]')) loadRouterCatalog(true);
     if(focus) title.focus();
   }
 
@@ -219,12 +259,17 @@
       const claude = login.provider === 'anthropic';
       const connected = status.ai_connected && selectedProvider() === provider;
       panel.querySelector('[name=provider]').disabled = waiting || pending;
+      panel.querySelector('[name=model]').disabled = waiting || pending;
       const connect = panel.querySelector('[data-setup-action=connect-ai]');
       const test = panel.querySelector('[data-setup-action=ai-test]');
+      const save = panel.querySelector('[data-setup-action=ai-model]');
+      const changed = read('model') !== status.ai_model;
+      save.hidden = waiting || !connected || !changed;
+      save.disabled = !status.hermes_ready || pending;
       connect.hidden = waiting;
       connect.disabled = !status.hermes_ready || pending;
       connect.classList.toggle('primary', !connected);
-      test.hidden = waiting || !connected;
+      test.hidden = waiting || !connected || changed;
       test.disabled = !status.hermes_ready || pending;
       test.classList.toggle('primary', !aiVerified());
       const service = claude ? 'Claude' : 'ChatGPT';
@@ -287,6 +332,7 @@
         selectedProvider();
       provider = Object.hasOwn(providers, chosen) ? chosen : 'openai-codex';
       voice = status.voice_provider;
+      chatVoice = status.chat_speech_provider || 'gemini';
       startServices = {};
       message();
       render();
@@ -306,6 +352,38 @@
     finally { pending=false; panel.removeAttribute('aria-busy'); if(dialog.open) refreshLabels(); }
   }
   const call = (name,args={}) => rpc('setup-'+name,args);
+  function updateModelList(name, rows, selected=read(name)) {
+    const input = panel.querySelector('[name="' + name + '"]');
+    if (input) input.innerHTML = modelOptions(rows, selected);
+  }
+  function loadRouterCatalog(audio) {
+    const mode = audio ? 'audio' : 'chat';
+    if (catalogLoads.has(mode)) return catalogLoads.get(mode);
+    const feedback = panel.querySelector('#router-catalog-state');
+    if (feedback) feedback.textContent = 'Modellar yuklanmoqda…';
+    const work = Promise.all([
+      routerModels || call('router-models'),
+      audio ? routerSpeech || call('router-audio-models') : null,
+    ]).then(([models, speech]) => {
+      routerModels = models;
+      if (view==='ai' && provider==='openrouter') updateModelList('model', models);
+      if (speech) {
+        routerSpeech = speech;
+        updateModelList('router-live-model', models);
+        updateModelList('router-stt', speech.stt);
+        updateModelList('router-tts', speech.tts);
+        updateModelList('router-speaker', routerVoiceOptions(read('router-tts')));
+      }
+      const current = panel.querySelector('#router-catalog-state');
+      if (current) current.textContent = '';
+    }).catch(error => {
+      const current = panel.querySelector('#router-catalog-state');
+      if (current) current.textContent = error.message;
+      else if (view==='ai' && provider==='openrouter') message(error.message, true);
+    }).finally(() => catalogLoads.delete(mode));
+    catalogLoads.set(mode, work);
+    return work;
+  }
   async function prepareRuntime() {
     if (preparingRuntime) return;
     preparingRuntime = true;
@@ -346,6 +424,7 @@
     const operation = target.dataset.setupAction;
     if(!operation) return;
     if(operation==='retry-runtime') {prepareRuntime();return;}
+    if(operation==='router-catalog') {loadRouterCatalog(true);return;}
     if(operation==='show-permissions') {navigate('permissions');return;}
     if(operation==='telegram-full-setup') {repairTelegram=false;message();render(true);return;}
     if(operation==='bot-reset') {botLink='';message();render(true);return;}
@@ -364,10 +443,27 @@
         return 'Claude tasdig‘i kutilmoqda…';
       }
       if(operation==='ai-test') return (await call('ai-test')).text;
+      if(operation==='ai-model') {
+        await call(operation,{provider,model:read('model')});
+        return 'Standart model saqlandi.';
+      }
       if(operation==='voice') {
-        await call('voice',{provider:voice,model:read('model'),key:read('key')});
+        await call('voice',{provider:voice,model:read('model'),key:read('key'),
+          speaker:read('speaker'),stt:read('live-stt')});
         clear('key');
-        return 'Jonli ulanish tasdiqlandi.';
+        return voice==='openrouter' ? 'OpenRouter jonli suhbatga ulandi.' : 'Jonli ulanish tasdiqlandi.';
+      }
+      if(operation==='chat-speech') {
+        await call(operation,{provider:chatVoice,key:read('chat-key'),stt:read('chat-stt'),
+          tts:read('chat-tts'),speaker:read('chat-speaker')});
+        clear('chat-key');
+        return 'Chat ovozi saqlandi.';
+      }
+      if(operation==='router-speech') {
+        await call(operation,{key:read('router-key'),stt:read('router-stt'),tts:read('router-tts'),
+          speaker:read('router-speaker'),live_model:read('router-live-model')});
+        clear('router-key');
+        return 'OpenRouter modellari saqlandi.';
       }
       if(operation==='router') {
         await call(operation,{model:read('model'),key:read('key')});
@@ -431,6 +527,21 @@
     }, operation==='permission-settings' ? 'Tizim sozlamalari ochilmoqda…' : undefined);
   });
   panel.addEventListener('change', event=>{
+    if(event.target.name==='model') {refreshLabels();return;}
+    if(event.target.name==='router-tts') {
+      const options = routerVoiceOptions(event.target.value);
+      const current = read('router-speaker');
+      updateModelList('router-speaker', options, options.includes(current) ? current : '');
+      return;
+    }
+    if(event.target.name==='chat-voice') {
+      chatVoice=event.target.value;
+      render();
+      const settings=panel.querySelector('#chat-voice-settings');
+      settings.open=true;
+      settings.querySelector('[name=chat-voice]').focus();
+      return;
+    }
     if(event.target.name==='provider' || event.target.name==='voice') {
       if(event.target.name==='provider') provider=event.target.value;
       else voice=event.target.value;
@@ -450,6 +561,9 @@
     busy(async()=>{await call(checked?'permission':'permission-off',{name});return checked?'Ruxsat tekshirildi.':'Ruxsat o‘chirildi.';})
       .finally(()=>{event.target.checked=!!status.permissions[name];event.target.disabled=false;});
   });
+  panel.addEventListener('toggle', event=>{
+    if(event.target.id==='router-voice-settings' && event.target.open) loadRouterCatalog(true);
+  },true);
   dialog.addEventListener('cancel', event=>{if(pending)event.preventDefault();});
   dialog.addEventListener('close',()=>{
     if(dialog.open) return;
@@ -460,6 +574,7 @@
   document.querySelector('#first-setup').addEventListener('click',()=>open('wizard'));
   addEventListener('setup-connections', () => open('connections'));
   addEventListener('setup-ai-account', () => open('single','ai'));
+  addEventListener('setup-voice', () => open('single','voice'));
   addEventListener('setup-telegram-account', () => open('single','telegram'));
   addEventListener('setup-telegram-bot', () => open('single','bot'));
   window.requireDesktopSetup = async section => {

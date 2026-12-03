@@ -11,8 +11,30 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .desktop_accounts import google_connect, google_read, google_record, instagram, request
+from . import openrouter_audio
 from .setup_wizard import SetupWizard, save_secret
-from .voice_common import APP_HOME, CONFIG, HERMES_HOME, find_hermes, hermes_candidates, save_config
+from .voice_common import APP_HOME, CONFIG, HERMES_HOME, configured_secret, find_hermes, hermes_candidates, save_config
+
+
+CLAUDE_MODELS = ['claude-sonnet-4-6', 'claude-sonnet-5', 'claude-opus-5-5', 'claude-opus-5',
+                 'claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6', 'claude-haiku-4-5-20251001']
+AI_MODELS = {
+    'openai-codex': ['gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna',
+                     'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-5.5', 'gpt-5.4-mini', 'gpt-5.4'],
+    'anthropic-subscription': CLAUDE_MODELS,
+    'anthropic': CLAUDE_MODELS,
+}
+GEMINI_VOICES = ('Achernar Achird Algenib Algieba Alnilam Aoede Autonoe Callirrhoe Charon Despina '
+                 'Enceladus Erinome Fenrir Gacrux Iapetus Kore Laomedeia Leda Orus Puck Pulcherrima '
+                 'Rasalgethi Sadachbia Sadaltager Schedar Sulafat Umbriel Vindemiatrix Zephyr Zubenelgenubi').split()
+OPENAI_VOICES = 'alloy ash ballad coral echo marin cedar sage shimmer verse'.split()
+OPENAI_STT = ['gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'whisper-1']
+VOICE_MODELS = {
+    'gemini': ['gemini-3.8-live', 'gemini-3.8-live-extended-thinking', 'gemini-3.1-flash-live-preview'],
+    'openai': ['gpt-realtime-2.1', 'gpt-realtime-2.1-mini', 'gpt-realtime', 'gpt-realtime-mini'],
+}
+CHAT_STT = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash']
+CHAT_TTS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts']
 
 
 def gemini_connection_error(error):
@@ -47,6 +69,7 @@ class DesktopSetup:
         self.install_task = None
         self.install_lock = asyncio.Lock()
         self.hermes_ready = False
+        self.ai_lock = asyncio.Lock()
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self.loop.run_forever, daemon=True).start()
 
@@ -82,7 +105,9 @@ class DesktopSetup:
         setup = self.wizard.status()
         telegram_runtime = runtime() if setup['telegram_connected'] else {}
         voice_provider = CONFIG.get('desktop_voice_provider', 'gemini')
-        voice_key = bool(os.environ.get('OPENAI_API_KEY' if voice_provider == 'openai' else 'GEMINI_API_KEY'))
+        voice_var = {'openai':'OPENAI_API_KEY', 'openrouter':'OPENROUTER_API_KEY'}.get(voice_provider, 'GEMINI_API_KEY')
+        voice_key = bool(os.environ.get(voice_var))
+        chat_provider = CONFIG['chat_speech_provider']
         return setup | {
             'desktop_completed':bool(CONFIG.get('desktop_setup_completed') and setup['ai_verified'] and setup['hermes_installed']),
             'hermes_ready':self.hermes_ready and setup['hermes_installed'],
@@ -91,11 +116,20 @@ class DesktopSetup:
             'telegram_ready':bool(telegram_runtime.get('ready')),
             'permissions':CONFIG.get('desktop_permissions', {}), 'platform':sys.platform,
             'ai_model':CONFIG['hermes_model'], 'router':bool(os.environ.get('OPENROUTER_API_KEY')),
+            'ai_models':AI_MODELS, 'ai_model_preferences':CONFIG.get('desktop_ai_models', {}),
             'router_model':CONFIG.get('desktop_router_model', 'openrouter/auto'),
             'voice_provider':voice_provider, 'voice_key_present':voice_key,
             'openai_model':CONFIG.get('desktop_openai_model', 'gpt-realtime-2.1'), 'gemini_model':CONFIG['model'],
+            'voice_models':VOICE_MODELS, 'gemini_voices':GEMINI_VOICES, 'openai_voices':OPENAI_VOICES,
+            'gemini_voice':CONFIG['voice'], 'openai_voice':CONFIG['openai_live_voice'],
+            'openai_stt_models':OPENAI_STT, 'openai_stt':CONFIG.get('openai_live_stt', OPENAI_STT[0]),
+            'chat_speech_provider':chat_provider, 'chat_stt':CONFIG['transcription_model'],
+            'chat_tts':CONFIG['tts_model'], 'chat_tts_voice':CONFIG['chat_tts_voice'] or CONFIG['voice'],
+            'chat_stt_models':CHAT_STT, 'chat_tts_models':CHAT_TTS,
+            'router_stt':CONFIG['router_stt_model'], 'router_tts':CONFIG['router_tts_model'],
+            'router_voice':CONFIG['router_tts_voice'], 'router_live_model':CONFIG['router_live_model'],
             'voice_ready':bool(CONFIG.get('desktop_voice_verified') and voice_key),
-            'telegram_voice_ready':bool(os.environ.get('GEMINI_API_KEY')),
+            'telegram_voice_ready':bool(os.environ.get('OPENROUTER_API_KEY' if chat_provider == 'openrouter' else 'GEMINI_API_KEY')),
             'bot':record().get('username', ''), 'bot_running':running, 'bot_vps':CONFIG.get('desktop_bot_on_vps'),
             'instagram':bool(os.environ.get('INSTAGRAM_ACCESS_TOKEN')),
             'google_services':google_record().get('services', []), 'google':self.google,
@@ -187,27 +221,45 @@ class DesktopSetup:
         for setting, value in [('auth.adopt_external_logins','false'), ('model.provider',provider),
                                ('model.default',model), ('fallback_providers','[]')]:
             await self.wizard.configure(setting, value)
+        models = dict(CONFIG.get('desktop_ai_models', {}), **{provider: model})
         save_config({'hermes_provider':provider,'hermes_model':model,'ai_connected':True,'ai_verified':False,
-                     'anthropic_api_enabled':provider=='anthropic'})
+                     'anthropic_api_enabled':provider=='anthropic', 'desktop_ai_models':models})
         return await self.test_ai()
 
-    async def test_ai(self):
+    async def save_ai_model(self, provider, model):
+        current = CONFIG['hermes_provider']
+        if current == 'anthropic' and not CONFIG.get('anthropic_api_enabled'):
+            current = 'anthropic-subscription'
+        if current != provider or not CONFIG.get('ai_connected'):
+            raise ValueError('Avval tanlangan AI hisobini ulang.')
+        if not re.fullmatch(r'[a-zA-Z0-9_.:/-]{1,120}', model):
+            raise ValueError('Ro‘yxatdan model tanlang.')
+        if self.wizard.auth.get('phase') == 'waiting':
+            raise ValueError('Avval hisobga kirishni tugating.')
+        if model == CONFIG['hermes_model'] and CONFIG.get('ai_verified'):
+            return {}
+        result = await self.test_ai(model=model)
+        await self.wizard.change_model(model, verified=True)
+        return result
+
+    async def test_ai(self, *, model=None):
         from .hermes_tasks import run_task
         if not CONFIG.get('ai_connected'):
             raise ValueError('Avval AI hisobini ulang.')
         if CONFIG.get('hermes_provider') == 'anthropic' and CONFIG.get('anthropic_api_enabled') and not os.environ.get('ANTHROPIC_API_KEY'):
             raise ValueError('Claude Console API kalitini kiriting.')
         result = await asyncio.wait_for(run_task('Respond with one short Uzbek greeting. Use no tools.',
-            learn=False), 55)
+            session_key='setup-test', learn=False, model=model), 32 if model else 55)
         if not result.get('ok'):
             raise ValueError('AI javob bermadi. Model nomi, kalit yoki obunadagi foydalanish huquqini tekshiring.')
-        save_config({'ai_verified':True})
+        if model is None:
+            save_config({'ai_verified':True})
         return {'text':result.get('text', '')[:500]}
 
     async def router(self, key, model):
         if not re.fullmatch(r'[A-Za-z0-9_.:/-]{1,120}', model):
             raise ValueError('OpenRouter model nomini tekshiring.')
-        candidate = key or os.environ.get('OPENROUTER_API_KEY', '')
+        candidate = key or configured_secret('OPENROUTER_API_KEY') or ''
         if not re.fullmatch(r'sk-or-[A-Za-z0-9_-]{20,150}', candidate):
             raise ValueError('OpenRouter API kalitini tekshiring.')
         await request('https://openrouter.ai/api/v1/key', key=candidate, service='OpenRouter')
@@ -216,7 +268,58 @@ class DesktopSetup:
         save_config({'desktop_router_model': model})
         return {'verified':True}
 
-    async def voice(self, provider, key, model):
+    async def save_router_speech(self, data, key):
+        catalogs, chat = await asyncio.gather(openrouter_audio.speech_catalog(), openrouter_audio.catalog('chat'))
+        stt = data.get('stt')
+        tts = next((row for row in catalogs['tts'] if row['id'] == data.get('tts')), None)
+        voice, live_model = data.get('speaker'), data.get('live_model')
+        if stt not in {row['id'] for row in catalogs['stt']} or not tts or voice not in tts['voices']:
+            raise ValueError('OpenRouter ro‘yxatidan STT, TTS va ovozni tanlang.')
+        if live_model not in {row['id'] for row in chat}:
+            raise ValueError('OpenRouter ro‘yxatidan jonli suhbat modelini tanlang.')
+        await self.router(key, CONFIG.get('desktop_router_model', 'openrouter/auto'))
+        save_config({'router_stt_model':stt, 'router_tts_model':tts['id'], 'router_tts_voice':voice,
+                     'router_tts_format':tts['format'], 'router_live_model':live_model})
+        return {'verified':True}
+
+    async def save_chat_speech(self, data, key):
+        if data.get('provider') == 'openrouter':
+            openrouter_audio.api_key()
+            save_config({'chat_speech_provider':'openrouter'})
+        elif data.get('provider') == 'gemini':
+            stt, tts, speaker = (data.get(name) for name in ('stt', 'tts', 'speaker'))
+            for value, options, current in (
+                (stt, CHAT_STT, CONFIG['transcription_model']), (tts, CHAT_TTS, CONFIG['tts_model']),
+                (speaker, GEMINI_VOICES, CONFIG['chat_tts_voice'] or CONFIG['voice']),
+            ):
+                if value != current and value not in options:
+                    raise ValueError('Ro‘yxatdan STT, TTS va ovozni tanlang.')
+            if key or not os.environ.get('GEMINI_API_KEY'):
+                from google import genai
+
+                def verify():
+                    with genai.Client(api_key=key, http_options={'timeout': 10000}) as client:
+                        client.models.get(model=stt)
+                        client.models.get(model=tts)
+
+                if not re.fullmatch(r'[A-Za-z0-9_.-]{10,500}', key) or key.startswith('sk-'):
+                    raise ValueError('Google AI Studio API kalitini kiriting.')
+                try:
+                    await asyncio.wait_for(asyncio.to_thread(verify), 25)
+                except Exception:
+                    raise ValueError('Gemini kaliti yoki chat ovozi modellari tekshirilmadi.') from None
+                save_secret('GEMINI_API_KEY', key)
+            save_config({'chat_speech_provider':'gemini', 'transcription_model':stt,
+                         'tts_model':tts, 'chat_tts_voice':speaker})
+        else:
+            raise ValueError('Chat ovozi xizmatini tanlang.')
+        return {'verified':True}
+
+    async def voice(self, provider, key, model, speaker=None, stt=None):
+        if provider == 'openrouter':
+            await openrouter_audio.request('/key', key=openrouter_audio.api_key())
+            save_config({'desktop_voice_provider':provider, 'desktop_voice_verified':True})
+            return {'verified':True}
         if provider not in ('gemini','openai') or not re.fullmatch(r'[a-zA-Z0-9_.-]{1,100}', model):
             raise ValueError('Jonli ovoz provayderi va modelini tanlang.')
         variable = 'OPENAI_API_KEY' if provider == 'openai' else 'GEMINI_API_KEY'
@@ -232,9 +335,16 @@ class DesktopSetup:
             source = 'Google AI Studio' if provider == 'gemini' else 'OpenAI Platform'
             raise ValueError(f'{source} sahifasidan API kalitini to‘liq nusxalab kiriting.')
         from .desktop_live import session_config
+        current_voice = CONFIG['openai_live_voice'] if provider == 'openai' else CONFIG['voice']
+        speaker = speaker or current_voice
+        if speaker != current_voice and speaker not in (OPENAI_VOICES if provider == 'openai' else GEMINI_VOICES):
+            raise ValueError('Ro‘yxatdan ovozni tanlang.')
         if provider == 'openai':
             from .desktop_realtime import connect
-            async with connect(candidate, model, session_config('voice', CONFIG['openai_live_voice']), CONFIG['openai_live_voice']):
+            stt = stt or CONFIG.get('openai_live_stt', OPENAI_STT[0])
+            if stt not in OPENAI_STT:
+                raise ValueError('Ro‘yxatdan OpenAI transkripsiya modelini tanlang.')
+            async with connect(candidate, model, session_config('voice', speaker), speaker, stt=stt):
                 pass
         else:
             from google import genai
@@ -242,7 +352,7 @@ class DesktopSetup:
                 with genai.Client(api_key=candidate, http_options={'api_version':'v1beta'}) as client:
                     try:
                         async with asyncio.timeout(18):
-                            async with client.aio.live.connect(model=model, config=session_config('voice', CONFIG['voice'])):
+                            async with client.aio.live.connect(model=model, config=session_config('voice', speaker)):
                                 pass
                     finally:
                         await client.aio.aclose()
@@ -253,9 +363,10 @@ class DesktopSetup:
         settings = {'desktop_voice_provider':provider,'voice_provider':provider,'desktop_voice_verified':True,
                     'live_voice_enabled':True}
         if provider == 'openai':
-            settings.update(desktop_openai_model=model,openai_live_model=model,telegram_openai_transport='realtime')
+            settings.update(desktop_openai_model=model, openai_live_model=model, openai_live_voice=speaker,
+                            openai_live_stt=stt, telegram_openai_transport='realtime')
         else:
-            settings['model'] = model
+            settings.update(model=model, voice=speaker)
         save_config(settings)
         return {'verified':True}
 
@@ -378,12 +489,23 @@ class DesktopSetup:
         if action == 'ai-install': await self.prepare_hermes(); return self.status()
         if action == 'ai-connect':
             await self.prepare_hermes()
-            return await self.choose_ai(data['provider'], data['model'], key, data.get('consent'))
+            async with self.ai_lock:
+                return await self.choose_ai(data['provider'], data['model'], key, data.get('consent'))
+        if action == 'ai-model':
+            async with self.ai_lock:
+                return await self.save_ai_model(data['provider'], data['model'])
         if action == 'ai-auth-code': return await self.wizard.auth_input(data['code'])
-        if action == 'ai-test': return await self.test_ai()
+        if action == 'ai-test':
+            async with self.ai_lock:
+                return await self.test_ai()
         if action == 'ai-cancel': return await self.wizard.cancel_auth()
         if action == 'router': return await self.router(key, data.get('model') or 'openrouter/auto')
-        if action == 'voice': return await self.voice(data['provider'], key, data['model'])
+        if action == 'router-models': return await openrouter_audio.catalog('chat')
+        if action == 'router-audio-models': return await openrouter_audio.speech_catalog()
+        if action == 'router-speech': return await self.save_router_speech(data, key)
+        if action == 'chat-speech': return await self.save_chat_speech(data, key)
+        if action == 'voice':
+            return await self.voice(data['provider'], key, data.get('model', ''), data.get('speaker'), data.get('stt'))
         if action == 'bot': return await self.bot_prepare(key)
         if action == 'bot-pair': return await self.bot_pair()
         if action == 'bot-start':

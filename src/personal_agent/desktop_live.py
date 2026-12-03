@@ -512,6 +512,9 @@ class DesktopLive:
             if not key:
                 raise ValueError('Sozlash oynasida OpenAI Realtime API kalitini kiriting.')
             model, voice = CONFIG.get('desktop_openai_model', 'gpt-realtime-2.1'), CONFIG['openai_live_voice']
+        elif provider == 'openrouter':
+            from .openrouter_audio import api_key
+            key, model, voice = api_key(), CONFIG['router_live_model'], CONFIG['router_tts_voice']
         elif self.environment == 'server':
             ticket = await asyncio.to_thread(self.rpc, 'server', 'live-ticket')
             key, model, voice = ticket['token'], ticket['model'], ticket['voice']
@@ -538,9 +541,13 @@ class DesktopLive:
                 stack.callback(listener.stop)
             config = session_config(self.mode, voice, provider, cameras=self.cameras is not None)
             async with AsyncExitStack() as transport:
-                if provider == 'openai':
+                if provider == 'openrouter':
+                    from .desktop_router_live import RouterConversation
+                    session = RouterConversation(self, config, key, model, dict(CONFIG), audio)
+                elif provider == 'openai':
                     from .desktop_realtime import connect
-                    session = await transport.enter_async_context(connect(key, model, config, voice))
+                    session = await transport.enter_async_context(connect(
+                        key, model, config, voice, stt=CONFIG.get('openai_live_stt', 'gpt-4o-mini-transcribe')))
                 else:
                     client = genai.Client(api_key=key, http_options={'api_version': 'v1beta'})
                     transport.callback(client.close)
@@ -550,7 +557,12 @@ class DesktopLive:
                     self.audio = audio
                     self.phase = 'live'
                     self.connected_at = time.monotonic()
-                await self._stream(session, audio, input_rate, gemini=provider == 'gemini')
+                if provider == 'openrouter':
+                    self.frame_lock = asyncio.Lock()
+                    async with asyncio.timeout(max(1, int(CONFIG['max_call_minutes'])) * 60):
+                        await session.run()
+                else:
+                    await self._stream(session, audio, input_rate, gemini=provider == 'gemini')
 
     async def _stream(self, session, audio, input_rate=16000, *, gemini=True):
         requests = asyncio.Queue(maxsize=8)
@@ -706,39 +718,42 @@ class DesktopLive:
         self.log('action', str(result['sent']))
         return result
 
+    async def _tool_result(self, session, call):
+        try:
+            if call.name == 'show_screen' and self.mode != 'voice':
+                realtime = hasattr(session, 'pending_image')
+                await self._frame(session, reuse_fresh=not realtime)
+                return {'result': 'Current shared primary display.', '_realtime_image': True} if realtime else {
+                    'result': 'Current shared primary display.'}
+            if call.name == 'read_account':
+                from .desktop_accounts import google_read, instagram
+                service = call.args.get('service')
+                return {'result': await (instagram() if service == 'instagram' else google_read(service))}
+            if call.name == 'ask_home_cameras' and self.cameras is not None:
+                preferred = 'gemini' if self.environment == 'server' else CONFIG.get('desktop_voice_provider', 'gemini')
+                return await asyncio.to_thread(self.cameras.ask, call.args.get('question', ''),
+                                               names=call.args.get('names'), preferred=preferred)
+            result = await self._tool(call)
+            if (self.mode == 'control' and (result.get('sent') or result.get('invoked') or result.get('requested'))
+                    and not self.cancelled.is_set() and call.id not in self.cancelled_calls):
+                try:
+                    realtime = hasattr(session, 'pending_image')
+                    await self._frame(session, reuse_fresh=not realtime)
+                    if realtime:
+                        result['_realtime_image'] = True
+                except Exception:
+                    result['verification'] = 'Fresh screenshot unavailable. Check the active window before reporting success.'
+            return result
+        except Exception as exc:
+            error = str(exc)[:200]
+            self.log('error', error)
+            return {'error': error}
+
     async def _tools(self, session, requests):
         while True:
             call = await requests.get()
-            if call.id in self.cancelled_calls:
-                self.cancelled_calls.discard(call.id)
-                continue
-            try:
-                if call.name == 'show_screen' and self.mode != 'voice':
-                    realtime = hasattr(session, 'pending_image')
-                    await self._frame(session, reuse_fresh=not realtime)
-                    result = {'_realtime_image': True} if realtime else {}
-                    result['result'] = 'Current shared primary display.'
-                elif call.name == 'read_account':
-                    from .desktop_accounts import google_read, instagram
-                    service = call.args.get('service')
-                    result = {'result': await (instagram() if service == 'instagram' else google_read(service))}
-                elif call.name == 'ask_home_cameras' and self.cameras is not None:
-                    preferred = 'gemini' if self.environment == 'server' else CONFIG.get('desktop_voice_provider', 'gemini')
-                    result = await asyncio.to_thread(self.cameras.ask, call.args.get('question', ''),
-                                                     names=call.args.get('names'), preferred=preferred)
-                else:
-                    result = await self._tool(call)
-                    if self.mode == 'control' and (result.get('sent') or result.get('invoked') or result.get('requested')):
-                        if not self.cancelled.is_set() and call.id not in self.cancelled_calls:
-                            try:
-                                await self._frame(session, reuse_fresh=True)
-                                if hasattr(session, 'pending_image'):
-                                    result['_realtime_image'] = True
-                            except Exception:
-                                result['verification'] = 'Fresh screenshot unavailable. Check the active window before reporting success.'
-            except Exception as exc:
-                result = {'error': str(exc)[:200]}
-                self.log('error', result['error'])
+            if call.id not in self.cancelled_calls:
+                result = await self._tool_result(session, call)
             if call.id in self.cancelled_calls:
                 self.cancelled_calls.discard(call.id)
                 continue

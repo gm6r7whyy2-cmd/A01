@@ -112,7 +112,13 @@
 #agent-chat-empty > p { margin: 4px 0 13px; }
 .chat-prompts { display: flex; flex-direction: column; align-items: start; gap: 6px; }
 .chat-prompts .button { min-height: 36px; color: var(--accent); white-space: normal; text-align: left; }
-#agent-studio #hud-chat-form > :is(input, button) { min-height: 42px; }
+.agent-chat-compose { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+.agent-chat-compose :is(input, button) { min-height: 42px; }
+.chat-listen { display: block; margin-top: 7px; }
+@media (max-width: 550px) {
+  .agent-chat-compose > input { grid-column: 1 / -1; }
+  .agent-chat-compose > button[type="submit"] { justify-self: end; }
+}
 #agent-chat-history { list-style:none; display:grid; padding:0 3px 0 0; gap:10px; margin-top:auto; }
 #agent-chat-history li { padding:9px 11px; border-radius:10px; border:1px solid var(--line); background:var(--field); justify-self:start; max-width:94%; }
 #agent-chat-history li:nth-child(odd) { justify-self:end; background:var(--selection); }

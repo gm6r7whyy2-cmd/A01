@@ -12,7 +12,7 @@ from contextlib import closing
 
 from .database import connect
 from .knowledge import Knowledge, timestamp, scrub
-from .voice_common import CONFIG, find_hermes, HERMES_HOME, ROOT, STATE
+from .voice_common import CONFIG, CONFIG_PATH, configured_secret, find_hermes, HERMES_HOME, ROOT, STATE
 from .personalization import context as personal_context
 
 LOCKS = {}
@@ -93,15 +93,22 @@ def parse_result(stdout):
     return next((e for e in reversed(events) if e.get('type')=='result'),None)
 
 
-async def run_task(task,session_key='owner',*,learn=True,source_trust='owner',project=None,delegation=None,telegram_transport=None):
+async def run_task(task,session_key='owner',*,learn=True,source_trust='owner',project=None,delegation=None,telegram_transport=None,model=None):
     async with LOCKS.setdefault(session_key,asyncio.Lock()):
-        return await _run_task(task,session_key,learn=learn,source_trust=source_trust,project=project,delegation=delegation,telegram_transport=telegram_transport)
+        return await _run_task(task,session_key,learn=learn,source_trust=source_trust,project=project,
+                               delegation=delegation,telegram_transport=telegram_transport,model=model)
 
 
-async def _run_task(task,session_key,*,learn,source_trust,project=None,delegation=None,telegram_transport=None):
+async def _run_task(task,session_key,*,learn,source_trust,project=None,delegation=None,telegram_transport=None,model=None):
     if not task or len(task)>60000: return {'ok':False,'error':'Task must contain 1..60000 characters'}
     # Each evidence chunk is distilled independently. Safe-mode oneshots do not
     # persist the gateway's normal resume policy, and previous chunks are not authority.
+    if model is None:
+        model = CONFIG['hermes_model']
+        if CONFIG_PATH.exists():
+            disk = json.loads(CONFIG_PATH.read_text(encoding='utf-8'))
+            if disk.get('hermes_provider') == CONFIG.get('hermes_provider'):
+                model = disk.get('hermes_model') or model
     old=await asyncio.to_thread(session_record,session_key) if learn else None
     if old:
         if not await asyncio.to_thread(subscription_session,old['session_id']):
@@ -110,12 +117,12 @@ async def _run_task(task,session_key,*,learn,source_trust,project=None,delegatio
             old=None
         # Hermes rejects model changes during resume. Keep the old session in its
         # archive and start a fresh one, with relevant knowledge recalled below.
-        if old and await asyncio.to_thread(session_model,old['session_id']) != CONFIG['hermes_model']:
+        if old and await asyncio.to_thread(session_model,old['session_id']) != model:
             old = None
     provider=CONFIG.get('hermes_provider','openai-codex')
     if provider not in {'openai-codex','anthropic','openrouter'}:return {'ok':False,'error':'Unsupported configured provider'}
     args=[str(find_hermes()),'chat','--query-file','-','--oneshot','--format','stream-json',
-          '--provider',provider,'--model',CONFIG['hermes_model'],'--reasoning','low']
+          '--provider',provider,'--model',model,'--reasoning','low']
     if old:
         args+=['--resume',old['session_id']]
     else:
@@ -173,7 +180,11 @@ async def _run_task(task,session_key,*,learn,source_trust,project=None,delegatio
     env.pop('OPENAI_API_KEY',None)
     if provider != 'anthropic' or not CONFIG.get('anthropic_api_enabled'):env.pop('ANTHROPIC_API_KEY',None)
     env.pop('ANTHROPIC_TOKEN',None)
-    if provider != 'openrouter':env.pop('OPENROUTER_API_KEY',None)
+    if provider == 'openrouter':
+        if key := configured_secret('OPENROUTER_API_KEY'):
+            env['OPENROUTER_API_KEY'] = key
+    else:
+        env.pop('OPENROUTER_API_KEY', None)
     grant = None
     if learn:
         from .onboarding import command_prefix, python_prefix

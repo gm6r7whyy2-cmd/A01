@@ -239,12 +239,28 @@ async def handle_message(client, token, state, msg, run_task):
                     with path.open('rb') as stream:
                         digest = hashlib.file_digest(stream,'sha256').hexdigest()
                 if private and msg.get('voice') and not msg.get('forward_origin'):
-                    from .voice_notes import transcribe
-                    text = (await transcribe(str(path))).strip()
+                    from .voice_notes import speech_chunks, speech_settings, synthesize, transcribe
+                    text = await transcribe(path)
                     if not text:
                         return await send('Ovozli xabardagi gap aniqlanmadi.')
                     result = await run_task(text,session_key='telegram-bot')
-                    return await send(result.get('text') or 'AI javobi olinmadi.')
+                    reply = result.get('text') or 'AI javobi olinmadi.'
+                    if result.get('ok') and result.get('text') and speech_settings()['voice_note_replies']:
+                        try:
+                            for chunk in speech_chunks(reply):
+                                voice_path = await synthesize(chunk)
+                                try:
+                                    form = aiohttp.FormData()
+                                    form.add_field('chat_id', str(owner))
+                                    with voice_path.open('rb') as voice_file:
+                                        form.add_field('voice', voice_file, filename='javob.ogg', content_type='audio/ogg')
+                                        await call(client, token, 'sendVoice', _form=form)
+                                finally:
+                                    voice_path.unlink(missing_ok=True)
+                            return
+                        except (ValueError, OSError, RuntimeError):
+                            pass
+                    return await send(reply)
                 if private:
                     saved = await import_path(path, uri=uri, caption=text)
                     if text and not msg.get('forward_origin'):

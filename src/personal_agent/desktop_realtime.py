@@ -9,7 +9,7 @@ import aiohttp
 
 
 @asynccontextmanager
-async def connect(key, model, config, voice):
+async def connect(key, model, config, voice, *, stt='gpt-4o-mini-transcribe'):
     async with aiohttp.ClientSession() as client:
         try:
             async with client.ws_connect('wss://api.openai.com/v1/realtime', params={'model': model},
@@ -22,7 +22,7 @@ async def connect(key, model, config, voice):
                                    'parameters': tool.parameters_json_schema}
                                   for group in config.tools for tool in group.function_declarations],
                         'audio': {'input': {'format': {'type': 'audio/pcm', 'rate': 24000},
-                            'transcription': {'model': 'gpt-4o-mini-transcribe'},
+                            'transcription': {'model': stt},
                             'turn_detection': {'type': 'server_vad', 'interrupt_response': True}},
                             'output': {'format': {'type': 'audio/pcm', 'rate': 24000}, 'voice': voice}}}})
                     while True:
