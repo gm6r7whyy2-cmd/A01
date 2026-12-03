@@ -7,7 +7,23 @@ staging="$(mktemp -d "$HERMES_HOME/.a01-bootstrap.XXXXXXXX")"
 trap 'rm -rf -- "$staging"' EXIT
 setup_file="$staging/install.sh"
 mark() { printf 'A01_SETUP %s %s\n' "$1" "$2"; }
-download() { curl -fLsS --connect-timeout 15 --max-time 240 --retry 2 --retry-max-time 260 "$1" -o "$2"; }
+download() {
+  local url="$1" target="$2" size last=0 downloader
+  curl -fLsS --connect-timeout 15 --speed-limit 1024 --speed-time 45 \
+    --max-time 660 --retry 2 --retry-max-time 670 "$url" -o "$target" &
+  downloader=$!
+  while kill -0 "$downloader" 2>/dev/null; do
+    if [[ -f "$target" ]]; then
+      size="$(stat -f '%z' "$target" 2>/dev/null || printf '0')"
+      if [[ "$size" -ne "$last" ]]; then
+        printf 'A01_TRANSFER %s\n' "$size"
+        last="$size"
+      fi
+    fi
+    sleep 1
+  done
+  wait "$downloader"
+}
 
 mark start installer
 download "https://raw.githubusercontent.com/NousResearch/hermes-agent/$ref/scripts/install.sh" "$setup_file"

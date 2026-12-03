@@ -330,9 +330,11 @@
     const elapsed = !ready && phase === 'running' && runtime.stage_started ?
       Math.max(0, Math.floor(Date.now() / 1000 - runtime.stage_started)) : 0;
     const timer = elapsed >= 5 ? ' · ' + Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0') : '';
+    const bytes = phase === 'running' && Number(runtime.transferred) > 0 ?
+      ' · ' + (runtime.transferred / 1048576).toLocaleString('uz', {maximumFractionDigits:1}) + ' MB yuklandi' : '';
     const steps = ready ? '100% · ' + (status.ai_verified ? 'Vazifalar tayyor' :
       status.ai_connected ? 'AI sinovi kerak' : 'AI hisobi ulanmagan') :
-      percent + '%' + (total ? ' · ' + completed + '/' + total + ' bosqich' : '') + timer;
+      percent + '%' + (total ? ' · ' + completed + '/' + total + ' bosqich' : '') + bytes + timer;
     for (const bar of runtimeBars) {
       bar.hidden = (bar.id === 'setup-runtime') !== dialog.open;
       bar.dataset.phase = phase || 'idle';

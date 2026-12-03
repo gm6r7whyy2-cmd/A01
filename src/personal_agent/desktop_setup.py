@@ -49,6 +49,7 @@ HERMES_STAGES = {
 }
 INSTALL_LOG = APP_HOME / 'hermes-install.log'
 STAGE_MARKER = re.compile(rb'A01_SETUP (start|done) ([a-z-]+)')
+TRANSFER_MARKER = re.compile(rb'A01_TRANSFER ([0-9]{1,12})')
 
 
 def gemini_connection_error(error):
@@ -236,6 +237,8 @@ class DesktopSetup:
             match = STAGE_MARKER.fullmatch(line.strip())
             if match and (stage := match[2].decode()) in HERMES_STAGES:
                 self.mark_install(stage, completed=match[1] == b'done')
+            elif (transfer := TRANSFER_MARKER.fullmatch(line.strip())):
+                self.install_progress = dict(self.install_progress, transferred=int(transfer[1]))
         return await process.wait()
 
     async def _prepare_hermes(self):

@@ -55,7 +55,8 @@ async def test_install_log_parses_only_confirmed_stage_markers():
     desktop.install_progress = {'phase':'idle'}
     desktop.install_stages_done = set()
     stdout = asyncio.StreamReader()
-    raw = b'A01_SETUP start installer\r\nA01_SETUP done installer\nA01_SETUP start repository\nA01_SETUP done unknown\n'
+    raw = (b'A01_SETUP start installer\r\nA01_SETUP done installer\nA01_SETUP start repository\n'
+           b'A01_TRANSFER 8388608\nA01_SETUP done unknown\n')
     stdout.feed_data(raw)
     stdout.feed_eof()
     process = Mock(stdout=stdout)
@@ -69,6 +70,7 @@ async def test_install_log_parses_only_confirmed_stage_markers():
     assert log.getvalue() == raw
     assert desktop.install_progress['stage'] == 'repository'
     assert desktop.install_progress['completed'] == 1
+    assert desktop.install_progress['transferred'] == 8388608
 
 
 @pytest.mark.asyncio

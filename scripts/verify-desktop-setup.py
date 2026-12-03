@@ -39,7 +39,7 @@ def check(browser, platform):
             install_attempts += 1
             if install_attempts == 1:
                 state['hermes_install'] = {'phase':'running','completed':2,'total':9,
-                                            'message':'Hermes manbasini yuklash'}
+                                            'message':'Hermes manbasini yuklash','transferred':8388608}
             else:
                 state.update(hermes_installed=True, hermes_ready=True,
                              hermes_install={'phase':'ready','completed':9,'total':9})
@@ -144,6 +144,7 @@ def check(browser, platform):
     assert next_step.is_disabled()
     assert not dialog.get_by_role('button',name='AI javobini sinash').is_visible()
     dialog.get_by_text('22% · 2/9 bosqich').wait_for()
+    dialog.get_by_text('8 MB yuklandi').wait_for()
     assert dialog.get_by_role('progressbar').evaluate('(p) => p.value') == 22
     dialog.get_by_text('ChatGPT obunasi · Ulanmagan.', exact=False).wait_for()
     state.update(voice_ready=True, voice_key_present=True)
