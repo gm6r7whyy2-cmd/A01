@@ -67,7 +67,7 @@ def check(browser, platform):
             assert (data['provider'],data['model']) in {('openai-codex','gpt-6-sol'),('anthropic-subscription','claude-opus-4-6')}
             state.update(ai_model=data['model'], ai_verified=True)
         elif action == 'setup-ai-test':
-            state['ai_verified'] = True
+            state.update(ai_verified=True, ai_check={})
             result = {'text':'Salom!'}
         elif action == 'setup-voice':
             if data['provider'] == 'openrouter':
@@ -101,9 +101,18 @@ def check(browser, platform):
         elif action == 'setup-bot-pair':
             state['bot'] = 'example_bot'
             result = {'paired':True}
+        elif action == 'setup-telegram-verify':
+            state['telegram_phase'] = 'idle'
+            return {'ok':False,'error':'Telegram kodi eskirgan. Yangi kod so‘rang.'}
+        elif action == 'setup-telegram-code':
+            state['telegram_phase'] = 'owner'
         elif action == 'setup-telegram-owner':
             assert data['username'] == 'me'
             state.update(telegram_connected=True, telegram_phase='idle')
+        elif action == 'setup-google':
+            state['google'] = {'phase':'waiting', 'url':'https://accounts.google.com/o/oauth2/v2/auth'}
+        elif action == 'setup-google-cancel':
+            state['google'] = {}
         elif action == 'setup-finish':
             finished.append({name:data[name] for name in ('start_bot','start_telegram')})
             state['desktop_completed'] = True
@@ -179,7 +188,11 @@ def check(browser, platform):
     page.get_by_role('button',name='ChatGPT sahifasini ochish').click()
     assert 'setup-open-link' in events
     assert next_step.is_disabled()
-    state.update(ai_connected=True, auth={'phase':'connected'})
+    state.update(ai_connected=True, auth={'phase':'connected'}, ai_check={'phase':'running'})
+    dialog.get_by_text('AI javobi tekshirilmoqda…').wait_for()
+    assert not dialog.get_by_role('button',name='AI javobini sinash').is_visible()
+    state['ai_check'] = {'phase':'error','message':'Model javobi kechikdi. Qayta sinang.'}
+    dialog.get_by_text('Model javobi kechikdi. Qayta sinang.').wait_for()
     page.get_by_role('button',name='AI javobini sinash').click()
     dialog.get_by_text('100% · Vazifalar tayyor').wait_for()
     dialog.get_by_label('Standart model').select_option('gpt-6-sol')
@@ -219,10 +232,17 @@ def check(browser, platform):
     page.get_by_label('Bot tokeni',exact=True).fill('fixture-only')
     page.get_by_role('button',name='Bot tokenini tekshirish').click()
     page.get_by_role('button',name='Bog‘lanishni tekshirish').click()
-    state['telegram_phase'] = 'owner'
+    state['telegram_phase'] = 'code'
     page.get_by_text('Bot ulangan · @example_bot').wait_for()
     back.click()
     dialog.locator('[data-setup-view=telegram]').click()
+    dialog.get_by_label('Telegram tasdiqlash kodi').fill('12345')
+    dialog.get_by_role('button',name='Tasdiqlash',exact=True).click()
+    dialog.get_by_text('Telegram kodi eskirgan. Yangi kod so‘rang.').wait_for()
+    dialog.get_by_label('Telegram API ID').fill('12345')
+    dialog.get_by_label('Telegram API Hash').fill('a' * 32)
+    dialog.get_by_label('Yordamchi akkauntining telefoni').fill('+15550001111')
+    dialog.get_by_role('button',name='Telegram kodini olish').click()
     dialog.get_by_role('button',name='Shu akkauntdan foydalanish').click()
     dialog.get_by_text('Akkaunt ulandi.',exact=False).wait_for()
     back.click()
@@ -230,7 +250,11 @@ def check(browser, platform):
     assert telegram.is_checked()
     telegram.uncheck()
     dialog.locator('[data-setup-view=accounts]').click()
-    dialog.get_by_text('Gmail, Google Calendar va Sheets').wait_for()
+    dialog.get_by_text('Gmail, Google Calendar va Sheets').click()
+    dialog.get_by_role('button',name='Google hisobini ulash').click()
+    dialog.get_by_role('button',name='Google kirish sahifasini ochish').wait_for()
+    dialog.get_by_role('button',name='Google kirishini bekor qilish').click()
+    dialog.get_by_role('button',name='Google kirish sahifasini ochish').wait_for(state='hidden')
     back.click()
     assert not telegram.is_checked()
     dialog.locator('[data-setup-view=server]').click()

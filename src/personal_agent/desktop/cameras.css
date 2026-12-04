@@ -59,6 +59,59 @@
   text-align: left;
   color: var(--accent);
 }
+.camera-gallery { margin-top: 10px; }
+.floating .camera-gallery { display: none; }
+#camera-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 174px), 1fr));
+  gap: 10px;
+  padding: 12px;
+}
+.public-camera-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.public-camera-card:hover { border-color: var(--accent); }
+.public-camera-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.public-camera-picture {
+  position: relative;
+  display: grid;
+  aspect-ratio: 16 / 9;
+  place-items: center;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+}
+.public-camera-picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.public-camera-mode {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  background: #101921ef;
+  color: #eaf3f8;
+}
+.public-camera-mode svg { width: 12px; height: 12px; color: #a3eec0; }
+.public-camera-card strong { padding: 8px 9px 0; font-size: 13px; overflow-wrap: anywhere; }
+.public-camera-card small { padding: 3px 9px 8px; color: var(--muted); font-size: 11px; }
+@media (max-width: 600px) {
+  #camera-shelf { grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr)); gap: 8px; padding: 8px; }
+}
 .hud-view #media-dialog {
   width: min(980px, calc(100% - 24px));
   max-width: none;
@@ -99,7 +152,7 @@
   border-radius: 6px;
   padding: 6px;
 }
-#broadcast-embed iframe {
+#media-dialog :is(#broadcast-embed, #camera-embed) iframe {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -109,3 +162,5 @@
   border-radius: 8px;
   background: var(--bg);
 }
+#camera-monitor .media-actions { align-items: center; }
+#camera-monitor .media-actions label { font-size: 12px; }

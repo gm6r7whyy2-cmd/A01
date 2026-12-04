@@ -3,7 +3,7 @@ import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 import pytest
-from telethon.errors import SessionPasswordNeededError
+from telethon.errors import PhoneCodeExpiredError, SessionPasswordNeededError
 from personal_agent import setup_wizard as setup
 from personal_agent import dashboard
 
@@ -38,6 +38,18 @@ async def test_telegram_two_factor_and_owner_verification_without_secret_respons
     assert instance.status()['telegram_connected']
     assert instance.client is None and instance.telegram_lock is None
     client.disconnect.assert_awaited_once()
+
+
+async def test_telegram_expired_code_releases_session_for_retry(wizard):
+    instance, client, _ = wizard
+    data = {'api_id':'12345','api_hash':'a'*32,'phone':'+15550001111'}
+    await instance.telegram_code(data)
+    client.sign_in.side_effect = PhoneCodeExpiredError(request=None)
+    with pytest.raises(ValueError, match='Yangi kod'):
+        await instance.telegram_verify({'code':'12345'})
+    assert instance.telegram_phase == 'idle' and instance.telegram_lock is None
+    assert (await instance.telegram_code(data))['phase'] == 'code'
+    await instance.close()
 
 
 @pytest.mark.asyncio
@@ -122,6 +134,8 @@ async def test_model_correction_needs_no_new_oauth_but_requires_new_probe(wizard
 
 def test_auth_parser_only_exposes_official_urls_and_device_code(wizard):
     instance,_,_=wizard
+    instance.parse_auth_output('https://auth.openai.com/oauth/authorize?client_id=partial')
+    assert instance.auth['urls'] == []
     instance.parse_auth_output('https://evil.example/login https://auth.openai.com/codex/device\nABCD-12345\naccess_token=private-value')
     assert instance.auth['urls']==['https://auth.openai.com/codex/device']
     assert instance.auth['code']=='ABCD-12345'
@@ -154,6 +168,48 @@ async def test_completed_auth_persists_selected_route_and_requires_model_probe(w
     assert launched[0][1:]==('auth','add','openai-codex','--type','oauth','--no-browser')
     assert not instance.auth['code'] and not instance.auth['urls']
     with pytest.raises(ValueError,match='sinash'):await instance.finish()
+
+
+async def test_desktop_login_recovers_from_config_write_error(wizard, monkeypatch, tmp_path):
+    from personal_agent import hermes_tasks
+    from personal_agent.desktop_setup import DesktopSetup
+
+    instance, _, _ = wizard
+    executable = tmp_path/'hermes'
+    executable.touch()
+    monkeypatch.setattr(setup, 'find_hermes', lambda: executable)
+    monkeypatch.setattr(hermes_tasks, 'reset_session', lambda: None)
+    monkeypatch.setenv('PYTHONPATH', 'a01-source')
+    monkeypatch.setenv('UV_PROJECT_ENVIRONMENT', 'a01-runtime')
+    instance.configure = AsyncMock(side_effect=setup.HermesConfigurationError('Hermes profiliga yozilmadi.'))
+    browser = AsyncMock()
+    on_error = AsyncMock()
+    errors = []
+    launch = AsyncMock()
+    monkeypatch.setattr(setup.asyncio, 'create_subprocess_exec', launch)
+    app = DesktopSetup.__new__(DesktopSetup)
+    app.wizard = instance
+    app.ai_lock = asyncio.Lock()
+    app.test_ai = on_error
+
+    await instance.start_auth('openai-codex', 'gpt-6.1-terra', open_browser=browser, on_config_error=errors.append)
+    await app.verify_login(instance.auth_task)
+    assert instance.auth['phase'] == 'error' and 'profil' in instance.auth['message']
+    assert len(errors) == 1
+    launch.assert_not_awaited()
+    on_error.assert_not_awaited()
+
+    instance.configure.side_effect = None
+    url = 'https://auth.openai.com/oauth/authorize?state=fixture'
+    launch.return_value = SimpleNamespace(returncode=0, wait=AsyncMock(return_value=0),
+        stdout=SimpleNamespace(read=AsyncMock(side_effect=[url[:38].encode(), (url[38:]+'\n').encode(), b''])))
+    await instance.start_auth('openai-codex', 'gpt-6.1-terra', open_browser=browser, on_config_error=errors.append)
+    await app.verify_login(instance.auth_task)
+    browser.assert_awaited_once_with(url)
+    on_error.assert_awaited_once()
+    assert launch.call_args.args[-3:] == ('--browser', '--priority', '0')
+    assert not {'PYTHONPATH', 'UV_PROJECT_ENVIRONMENT'} & launch.call_args.kwargs['env'].keys()
+    assert instance.auth['phase'] == 'connected' and app.ai_check == {'phase':'done'}
 
 def test_message_rules_idempotency_and_seen_state(tmp_path,monkeypatch):
     monkeypatch.setattr(dashboard,'CONFIG',{'inbox_enabled':True,'important_keywords':'muhim,urgent'})

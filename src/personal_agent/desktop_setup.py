@@ -12,8 +12,9 @@ from urllib.parse import urlsplit
 
 from .desktop_accounts import google_connect, google_read, google_record, instagram, request
 from . import openrouter_audio
-from .setup_wizard import SetupWizard, save_secret
-from .voice_common import APP_HOME, CONFIG, HERMES_HOME, configured_secret, find_hermes, hermes_candidates, save_config
+from .setup_wizard import AUTH_HOSTS, HermesConfigurationError, SetupWizard, save_secret
+from .voice_common import (APP_HOME, CONFIG, HERMES_HOME, configured_secret, find_hermes,
+                           hermes_candidates, hermes_environment, save_config)
 
 
 CLAUDE_MODELS = ['claude-sonnet-4-6', 'claude-sonnet-5', 'claude-opus-5-5', 'claude-opus-5',
@@ -69,6 +70,16 @@ def bootstrap_environment():
     return env
 
 
+async def open_browser(url):
+    parsed = urlsplit(url)
+    hosts = AUTH_HOSTS | {'openrouter.ai','t.me','platform.openai.com','aistudio.google.com',
+                          'my.telegram.org','developers.facebook.com','console.cloud.google.com','accounts.google.com'}
+    if parsed.scheme != 'https' or parsed.netloc not in hosts:
+        raise ValueError('Havola ruxsat etilmagan.')
+    if not await asyncio.to_thread(webbrowser.open, url):
+        raise ValueError('Standart brauzer ochilmadi. Kompyuter sozlamalaridan standart brauzerni tekshiring.')
+
+
 def gemini_connection_error(error):
     response = getattr(error, 'response', None)
     code = getattr(response, 'status_code', None) or getattr(error, 'code', None)
@@ -102,6 +113,8 @@ class DesktopSetup:
         self.install_progress = {'phase': 'idle'}
         self.install_stages_done = set()
         self.ai_credential = None
+        self.ai_check = {}
+        self.ai_check_task = None
         self.hermes_ready = False
         self.ai_lock = asyncio.Lock()
         self.loop = asyncio.new_event_loop()
@@ -109,7 +122,11 @@ class DesktopSetup:
 
     def invoke(self, action, data):
         call = asyncio.run_coroutine_threadsafe(self.handle(action, data), self.loop)
-        return call.result(1500 if action == 'ai-install' else 70)
+        try:
+            return call.result({'ai-install':1650, 'ai-connect':300, 'ai-model':120, 'google':300}.get(action, 80))
+        except TimeoutError:
+            call.cancel()
+            raise ValueError('Amal uchun ajratilgan vaqt tugadi. Qayta urinib ko‘ring.') from None
 
     def close(self):
         future = asyncio.run_coroutine_threadsafe(self.cleanup(), self.loop)
@@ -119,6 +136,9 @@ class DesktopSetup:
             self.loop.call_soon_threadsafe(self.loop.stop)
 
     async def cleanup(self):
+        if self.ai_check_task and not self.ai_check_task.done():
+            self.ai_check_task.cancel()
+            await asyncio.gather(self.ai_check_task, return_exceptions=True)
         if self.install_task and not self.install_task.done():
             self.install_task.cancel()
             await asyncio.gather(self.install_task, return_exceptions=True)
@@ -176,7 +196,12 @@ class DesktopSetup:
         connected = bool(CONFIG.get('ai_connected') and self.credentials_available(CONFIG.get('hermes_provider')))
         return {'hermes_ready':self.hermes_ready and find_hermes().is_file(),
                 'hermes_install':dict(self.install_progress), 'ai_connected':connected,
-                'ai_verified':connected and bool(CONFIG.get('ai_verified'))}
+                'ai_verified':connected and bool(CONFIG.get('ai_verified')), 'ai_check':dict(self.ai_check)}
+
+    def hermes_config_error(self, error):
+        self.hermes_ready = False
+        self.install_progress = dict(self.install_progress, phase='error', error=str(error),
+                                     completed=0, log_available=INSTALL_LOG.is_file())
 
     def credentials_available(self, provider):
         if provider == 'openrouter':
@@ -224,6 +249,8 @@ class DesktopSetup:
                                          log_available=INSTALL_LOG.is_file())
             raise ValueError(message) from error
         self.hermes_ready = True
+        if self.wizard.auth.get('failure') == 'hermes-config':
+            await self.wizard.cancel_auth()
         self.install_progress = dict(self.install_progress, phase='ready', message='Hermes tayyor',
                                      completed=len(HERMES_STAGES), log_available=INSTALL_LOG.is_file())
 
@@ -234,11 +261,10 @@ class DesktopSetup:
         if (not CONFIG.get('ai_connected') or provider not in ('openai-codex', 'anthropic')
                 or provider == 'anthropic' and CONFIG.get('anthropic_api_enabled')):
             return
-        env = dict(os.environ, HERMES_HOME=str(HERMES_HOME), PYTHONUTF8='1')
-        env.pop('PYTHONPATH', None)
         try:
             process = await asyncio.create_subprocess_exec(
-                str(find_hermes()), 'auth', 'status', provider, env=env,
+                str(find_hermes()), 'auth', 'status', provider, env=hermes_environment(),
+                stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
                 creationflags=0x08000000 if sys.platform == 'win32' else 0)
             try:
@@ -281,8 +307,9 @@ class DesktopSetup:
                     break
                 self.install_progress = dict(self.install_progress, check=index, checks=len(candidates))
                 try:
-                    process = await asyncio.create_subprocess_exec(str(candidate), 'auth', 'add', '--help',
-                        env=env, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+                    # Help exits before Hermes repairs an interrupted install or loads the profile.
+                    process = await asyncio.create_subprocess_exec(str(candidate), 'config', 'set', 'auth.adopt_external_logins', 'false',
+                        env=env, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
                         creationflags=flags)
                     try:
                         if await asyncio.wait_for(process.wait(), min(remaining, per_candidate)) == 0:
@@ -295,7 +322,7 @@ class DesktopSetup:
 
         env = bootstrap_environment()
         flags = 0x08000000 if sys.platform == 'win32' else 0
-        candidate = await probe(budget=24, per_candidate=12)
+        candidate = await probe(budget=170, per_candidate=150)
         if candidate is not None:
             if candidate != find_hermes():
                 save_config({'hermes_bin':str(candidate)})
@@ -330,34 +357,64 @@ class DesktopSetup:
                 raise ValueError('Mac’dagi A01 Python vositalari topilmadi. A01’ni Applications papkasidan qayta oching.')
             raise ValueError('Hermes o‘rnatish bosqichi tugamadi. O‘rnatish jurnalini oching yoki qayta urinib ko‘ring.')
         self.mark_install('verify')
-        candidate = await probe(budget=45, per_candidate=30)
+        candidate = await probe(budget=170, per_candidate=150)
         if candidate is None:
-            raise ValueError('Hermes fayllari o‘rnatildi, lekin buyruq ishga tushmadi. O‘rnatish jurnalini oching.')
+            raise ValueError('Hermes profilini tayyorlab bo‘lmadi. Papkaga yozish ruxsatini va o‘rnatish jurnalini tekshiring.')
         save_config({'hermes_bin':str(candidate), 'ai_verified':False})
 
     async def choose_ai(self, provider, model, key='', consent=False):
         if not re.fullmatch(r'[a-zA-Z0-9_.:/-]{1,120}', model):
             raise ValueError('Model nomini tekshiring.')
-        await self.wizard.ensure_stopped()
+        if self.ai_check.get('phase') == 'running':
+            raise ValueError('AI javobi tekshirilmoqda. Natijani kuting.')
         if provider in {'openai-codex', 'anthropic-subscription'}:
-            return await self.wizard.start_auth('anthropic' if provider == 'anthropic-subscription' else provider,
-                                                model, consent)
+            result = await self.wizard.start_auth('anthropic' if provider == 'anthropic-subscription' else provider,
+                model, consent, open_browser=open_browser, on_config_error=self.hermes_config_error)
+            self.ai_check = {}
+            self.ai_check_task = asyncio.create_task(self.verify_login(self.wizard.auth_task))
+            return result
         if provider not in {'openrouter','anthropic'}:
             raise ValueError('AI provayderini tanlang.')
+        await self.wizard.ensure_stopped()
         if self.wizard.auth.get('phase') == 'waiting':
-            raise ValueError('Avval joriy ChatGPT loginini tugating yoki bekor qiling.')
-        if key or not os.environ.get('OPENROUTER_API_KEY' if provider == 'openrouter' else 'ANTHROPIC_API_KEY'):
-            if provider == 'openrouter':
-                await self.router(key, model)
-            else:
-                save_secret('ANTHROPIC_API_KEY', key)
-        for setting, value in [('auth.adopt_external_logins','false'), ('model.provider',provider),
-                               ('model.default',model), ('fallback_providers','[]')]:
+            raise ValueError('Avval joriy kirishni tugating yoki bekor qiling.')
+        self.ai_check = {}
+        variable = 'OPENROUTER_API_KEY' if provider == 'openrouter' else 'ANTHROPIC_API_KEY'
+        candidate = key or configured_secret(variable) or ''
+        if provider == 'openrouter':
+            await self.check_router_key(candidate)
+        elif not re.fullmatch(r'sk-ant-api[\w-]{10,480}', candidate):
+            raise ValueError('Claude Console’dan olingan API kalitini kiriting.')
+        for setting, value in [('auth.adopt_external_logins','false'), ('fallback_providers','[]')]:
             await self.wizard.configure(setting, value)
+        result = await self.test_ai(model=model, api=(provider, candidate))
+        for setting, value in [('model.provider',provider), ('model.default',model)]:
+            await self.wizard.configure(setting, value)
+        if key:
+            save_secret(variable, key)
         models = dict(CONFIG.get('desktop_ai_models', {}), **{provider: model})
-        save_config({'hermes_provider':provider,'hermes_model':model,'ai_connected':True,'ai_verified':False,
-                     'anthropic_api_enabled':provider=='anthropic', 'desktop_ai_models':models})
-        return await self.test_ai()
+        settings = {'hermes_provider':provider,'hermes_model':model,'ai_connected':True,'ai_verified':True,
+                    'anthropic_api_enabled':provider=='anthropic', 'desktop_ai_models':models}
+        if provider == 'openrouter':
+            settings['desktop_router_model'] = model
+        save_config(settings)
+        self.wizard.auth = {'phase':'idle','urls':[],'code':'','provider':''}
+        return result
+
+    async def verify_login(self, auth_task):
+        await asyncio.shield(auth_task)
+        async with self.ai_lock:
+            if self.wizard.auth_task is not auth_task or self.wizard.auth.get('phase') != 'connected':
+                return
+            self.ai_credential = (self.wizard.auth['provider'], True)
+            self.ai_check = {'phase':'running'}
+            try:
+                await self.test_ai()
+                self.ai_check = {'phase':'done'}
+            except ValueError as error:
+                self.ai_check = {'phase':'error', 'message':str(error)}
+            except Exception:
+                self.ai_check = {'phase':'error', 'message':'AI javobi tekshirilmadi. Sinovni qayta boshlang.'}
 
     async def save_ai_model(self, provider, model):
         current = CONFIG['hermes_provider']
@@ -375,17 +432,18 @@ class DesktopSetup:
         await self.wizard.change_model(model, verified=True)
         return result
 
-    async def test_ai(self, *, model=None):
+    async def test_ai(self, *, model=None, api=None):
         from .hermes_tasks import run_task
         provider = CONFIG.get('hermes_provider')
-        if not CONFIG.get('ai_connected') or not self.credentials_available(provider):
+        if api is None and (not CONFIG.get('ai_connected') or not self.credentials_available(provider)):
             raise ValueError('Avval AI hisobini ulang.')
         try:
             result = await asyncio.wait_for(run_task('Respond with one short Uzbek greeting. Use no tools.',
-                session_key='setup-test', learn=False, model=model), 32 if model else 55)
+                session_key='setup-test', learn=False, model=model, api=api), 40 if model else 55)
         except TimeoutError:
             raise ValueError('AI javobi kutilgan vaqtda kelmadi. Ulanishni tekshirib, qayta sinang.') from None
-        if not result.get('ok'):
+        answer = (result.get('text') or '').strip()
+        if not result.get('ok') or not answer:
             if model is None:
                 await self.check_ai_credentials()
                 save_config({'ai_verified':False})
@@ -393,22 +451,30 @@ class DesktopSetup:
                     self.wizard.auth = {'phase':'idle','urls':[],'code':'','provider':''}
                 if not self.credentials_available(provider):
                     raise ValueError('AI hisobining sessiyasi tugagan. Hisobga qayta kiring.')
-            raise ValueError('AI javob bermadi. Model nomi, kalit yoki obunadagi foydalanish huquqini tekshiring.')
+            detail = (result.get('error') or '').lower()
+            if any(term in detail for term in ('429', 'rate limit', 'quota', 'insufficient credits')):
+                raise ValueError('AI xizmatida limit yoki balans tugagan. Hisobdagi foydalanish holatini tekshiring.')
+            if any(term in detail for term in ('model_not_found', 'model not found', 'unsupported model')):
+                raise ValueError('Bu model hisobingizda mavjud emas. Ro‘yxatdan boshqa model tanlab sinang.')
+            raise ValueError('AI javob bermadi. Model, API kaliti yoki obunadagi foydalanish huquqini tekshiring.')
         if model is None:
             save_config({'ai_verified':True})
-        return {'text':result.get('text', '')[:500]}
+        return {'text':answer[:500]}
 
     async def router(self, key, model):
         if not re.fullmatch(r'[A-Za-z0-9_.:/-]{1,120}', model):
             raise ValueError('OpenRouter model nomini tekshiring.')
         candidate = key or configured_secret('OPENROUTER_API_KEY') or ''
-        if not re.fullmatch(r'sk-or-[A-Za-z0-9_-]{20,150}', candidate):
-            raise ValueError('OpenRouter API kalitini tekshiring.')
-        await request('https://openrouter.ai/api/v1/key', key=candidate, service='OpenRouter')
+        await self.check_router_key(candidate)
         if key:
             save_secret('OPENROUTER_API_KEY', key)
         save_config({'desktop_router_model': model})
         return {'verified':True}
+
+    async def check_router_key(self, candidate):
+        if not re.fullmatch(r'sk-or-[A-Za-z0-9_-]{20,150}', candidate):
+            raise ValueError('OpenRouter API kalitini tekshiring.')
+        await request('https://openrouter.ai/api/v1/key', key=candidate, service='OpenRouter')
 
     async def save_router_speech(self, data, key):
         catalogs, chat = await asyncio.gather(openrouter_audio.speech_catalog(), openrouter_audio.catalog('chat'))
@@ -567,18 +633,34 @@ class DesktopSetup:
 
     async def google_start(self, services):
         import webview
-        if self.google_task and not self.google_task.done():
+        from .desktop_accounts import GOOGLE_SCOPES
+        if not services or any(name not in GOOGLE_SCOPES for name in services):
+            raise ValueError('Ulanadigan Google xizmatini tanlang.')
+        if self.google.get('phase') in {'selecting', 'waiting'}:
             raise ValueError('Google kirish oynasi allaqachon ochiq.')
-        files = await asyncio.to_thread(self.window().create_file_dialog, webview.FileDialog.OPEN)
+        self.google = {'phase':'selecting'}
+        try:
+            files = await asyncio.to_thread(self.window().create_file_dialog, webview.FileDialog.OPEN,
+                                            file_types=('Google OAuth JSON (*.json)',))
+        finally:
+            self.google = {}
         if not files:
             return {}
         self.google = {'phase':'waiting'}
+
+        def opened(url):
+            self.google['url'] = url
+
         async def connect_google():
             try:
-                services_connected = await google_connect(files[0], services, lambda _: None)
+                services_connected = await google_connect(files[0], services, opened)
                 self.google = {'phase':'done', 'services':services_connected}
-            except (ValueError, TimeoutError) as error:
-                self.google = {'phase':'error','message':str(error) or 'Google login vaqti tugadi.'}
+            except ValueError as error:
+                self.google = {'phase':'error','message':str(error)}
+            except TimeoutError:
+                self.google = {'phase':'error','message':'Google tasdig‘i muddati tugadi. Qayta urinib ko‘ring.'}
+            except Exception:
+                self.google = {'phase':'error','message':'Google hisobi ulanmay qoldi. Internetni tekshirib, qayta urinib ko‘ring.'}
         self.google_task = asyncio.create_task(connect_google())
         return self.google
 
@@ -621,13 +703,7 @@ class DesktopSetup:
                 await asyncio.to_thread(subprocess.run, ['/usr/bin/open', '-a', 'System Settings'], check=True)
             return {}
         if action == 'open-link':
-            url = data['url']
-            parsed = urlsplit(url)
-            hosts = {'auth.openai.com','openrouter.ai','t.me','platform.openai.com','aistudio.google.com',
-                     'platform.claude.com','console.anthropic.com','my.telegram.org','developers.facebook.com','console.cloud.google.com'}
-            if parsed.scheme != 'https' or parsed.netloc not in hosts:
-                raise ValueError('Havola ruxsat etilmagan.')
-            await asyncio.to_thread(webbrowser.open, url)
+            await open_browser(data['url'])
             return {}
         if action == 'ai-install': await self.prepare_hermes(); return self.status()
         if action == 'ai-prepare':
@@ -642,15 +718,25 @@ class DesktopSetup:
                 await asyncio.to_thread(subprocess.run, ['/usr/bin/open', '-t', str(INSTALL_LOG)], check=True)
             return {}
         if action == 'ai-connect':
-            await self.prepare_hermes()
+            if not self.runtime_status()['hermes_ready']:
+                raise ValueError('Hermes tayyorlanishini kuting yoki pastdagi «Qayta urinish» tugmasini bosing.')
             async with self.ai_lock:
-                return await self.choose_ai(data['provider'], data['model'], key, data.get('consent'))
+                try:
+                    return await self.choose_ai(data['provider'], data['model'], key, data.get('consent'))
+                except HermesConfigurationError as error:
+                    self.hermes_config_error(error)
+                    raise
         if action == 'ai-model':
             async with self.ai_lock:
-                return await self.save_ai_model(data['provider'], data['model'])
+                try:
+                    return await self.save_ai_model(data['provider'], data['model'])
+                except HermesConfigurationError as error:
+                    self.hermes_config_error(error)
+                    raise
         if action == 'ai-auth-code': return await self.wizard.auth_input(data['code'])
         if action == 'ai-test':
             async with self.ai_lock:
+                self.ai_check = {}
                 return await self.test_ai()
         if action == 'ai-cancel': return await self.wizard.cancel_auth()
         if action == 'router': return await self.router(key, data.get('model') or 'openrouter/auto')
@@ -686,6 +772,12 @@ class DesktopSetup:
         if action == 'telegram-cancel': await self.wizard.disconnect_telegram(); return {}
         if action == 'instagram': return await instagram(key)
         if action == 'google': return await self.google_start(data['services'])
+        if action == 'google-cancel':
+            if self.google_task and not self.google_task.done():
+                self.google_task.cancel()
+                await asyncio.gather(self.google_task, return_exceptions=True)
+            self.google = {}
+            return {}
         if action == 'google-read': return await google_read(data['name'])
         if action == 'vps-probe':
             from .desktop_deploy import ssh_probe
@@ -694,7 +786,8 @@ class DesktopSetup:
         if action == 'finish':
             from .setup_bot import record
             from .onboarding import install_skill
-            if not CONFIG.get('ai_verified'):
+            status = self.runtime_status()
+            if not status['ai_verified'] or not status['hermes_ready']:
                 raise ValueError('Avval AI hisobini ulang va javobini tekshiring.')
             if data.get('start_bot') and not record().get('chat_id'):
                 raise ValueError('Avval Telegram botni ulang.')

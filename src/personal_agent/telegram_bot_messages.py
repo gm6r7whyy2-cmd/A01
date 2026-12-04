@@ -20,6 +20,30 @@ class BotMessages:
             db.execute('''CREATE TABLE IF NOT EXISTS bot_attachments(
                 bot INTEGER, chat INTEGER, message INTEGER, media TEXT, name TEXT, kind TEXT,
                 PRIMARY KEY(bot,chat,message))''')
+            db.execute('''CREATE TABLE IF NOT EXISTS bot_owner_updates(
+                bot INTEGER, update_id INTEGER, payload TEXT,
+                PRIMARY KEY(bot,update_id))''')
+
+    def queue_owner(self, bot, update):
+        with connect(self.path) as db:
+            db.execute('INSERT OR IGNORE INTO bot_owner_updates VALUES (?,?,?)',
+                       (bot, update['update_id'], json.dumps(update['message'], ensure_ascii=False)))
+
+    def take_owner(self, bot):
+        with connect(self.path) as db:
+            # Claim before invoking tools that can change an external system.
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('''SELECT update_id,payload FROM bot_owner_updates
+                WHERE bot=? AND payload IS NOT NULL ORDER BY update_id LIMIT 1''', (bot,)).fetchone()
+            if row:
+                db.execute('UPDATE bot_owner_updates SET payload=NULL WHERE bot=? AND update_id=?',
+                           (bot, row['update_id']))
+        return json.loads(row['payload']) if row else None
+
+    def prune_owner(self, bot, next_offset):
+        with connect(self.path) as db:
+            db.execute('DELETE FROM bot_owner_updates WHERE bot=? AND payload IS NULL AND update_id<?',
+                       (bot, next_offset))
 
     def capture(self, bot, updates):
         from .setup_bot import attachment

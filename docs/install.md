@@ -16,7 +16,9 @@
 
 ## Birinchi sozlash
 
-Windows va macOS’da birinchi sozlash avtomatik ochiladi. A01 Hermes va hujjat kutubxonalarini yuklaydi. AI hisobini ulang va javobini sinang. ChatGPT obunasi, Claude Max bilan qo‘shimcha kredit, Claude API yoki OpenRouter’dan foydalanishingiz mumkin.
+Windows va macOS’da **Sozlashni boshlash** tugmasini bosing. A01 Hermes’ni tayyorlayotganda boshqa ulanishlarni sozlash mumkin. **ChatGPT’ga kirish** tugmasini bosib, brauzerda hisobingizga kiring. A01 javobni avtomatik tekshiradi. Claude Max bilan qo‘shimcha kredit, Claude API yoki OpenRouter’dan ham foydalanishingiz mumkin.
+
+Hermes tayyorlashda xato chiqsa, oynaning pastidagi **Qayta urinib ko‘rish** tugmasini bosing. Hisob ulanganidan keyin javob kelmasa, **AI javobini sinash** tugmasidan foydalaning yoki boshqa modelni tanlang. Ovoz va Telegram ulanishlarini istalgan payt yakunlash mumkin.
 
 **AI hisobi** bo‘limida ulangan ChatGPT yoki Claude obunasining standart modelini ro‘yxatdan tanlang va **Modelni saqlash** tugmasini bosing. A01 saqlashdan oldin yangi modelni shu hisobda sinaydi.
 

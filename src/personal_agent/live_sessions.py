@@ -131,7 +131,11 @@ class OpenAILiveSession:
 async def connect_voice(config, gemini_config):
     provider = config.get('voice_provider', 'gemini')
     if provider == 'gemini':
-        client = genai.Client(api_key=os.environ['GEMINI_API_KEY'])
+        from .voice_common import configured_secret
+        key = configured_secret('GEMINI_API_KEY')
+        if not key:
+            raise ValueError('Gemini jonli ovozi uchun Ulanishlarda API kalitini saqlang.')
+        client = genai.Client(api_key=key)
         try:
             async with client.aio.live.connect(model=config['model'], config=gemini_config) as session:
                 yield session

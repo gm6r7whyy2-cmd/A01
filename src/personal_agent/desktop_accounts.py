@@ -53,19 +53,25 @@ async def instagram(key=None):
 
 def google_record():
     path = STATE / 'google-desktop.json'
-    return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    try:
+        profile = json.loads(path.read_text(encoding='utf-8'))
+        if isinstance(profile, dict) and isinstance(profile.get('services'), list):
+            return profile
+    except (OSError, ValueError):
+        pass
+    return {}
 
 
 async def google_connect(path, services, opened):
     if not services or any(name not in GOOGLE_SCOPES for name in services):
-        raise ValueError('Gmail yoki Google Calendar’ni tanlang.')
+        raise ValueError('Ulanadigan Google xizmatini tanlang.')
     try:
         file = Path(path)
         if file.stat().st_size > 20000:
             raise ValueError
-        client = json.loads(file.read_text(encoding='utf-8'))['installed']
+        client = json.loads(file.read_text(encoding='utf-8-sig'))['installed']
         client_id, client_secret = client['client_id'], client['client_secret']
-        if not client_id.endswith('.apps.googleusercontent.com') or not client_secret:
+        if not isinstance(client_id, str) or not client_id.endswith('.apps.googleusercontent.com') or not isinstance(client_secret, str) or not client_secret:
             raise ValueError
     except (ValueError, KeyError, TypeError, OSError):
         raise ValueError('Google Cloud’dan yuklangan Desktop app OAuth JSON faylini tanlang.') from None
@@ -80,7 +86,7 @@ async def google_connect(path, services, opened):
             raise web.HTTPBadRequest(text='Invalid state')
         if not completion.done():
             completion.set_result(incoming.query.get('code'))
-        return web.Response(text='Yordamchi dasturiga qaytishingiz mumkin.', headers={'Cache-Control': 'no-store'})
+        return web.Response(text='A01 dasturiga qaytishingiz mumkin.', headers={'Cache-Control': 'no-store'})
 
     app = web.Application()
     app.router.add_get(redirect_path, callback)

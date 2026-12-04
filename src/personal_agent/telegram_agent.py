@@ -7,7 +7,6 @@ import time
 from pathlib import Path
 
 from telethon import utils
-from telethon.errors import FloodWaitError
 
 from .agent_store import Store, now, parse_at
 from .hermes_tasks import run_task, knowledge, memory_worker, reset_session
@@ -105,28 +104,48 @@ class TelegramAgent:
         return await self.send(self.service.owner_id, text, reply_to)
 
     async def deliver_files(self, result, reply_to=None):
-        from .office import export_path
+        from .task_delivery import deliver_to_owner
 
-        for file in result.get('files', ()):
-            try:
-                path = export_path(file['path'])
-                async with self.send_lock:
-                    await self.client.send_file(peer(self.service.owner_id), str(path), force_document=True,
-                                                reply_to=reply_to, parse_mode=None)
-                    self.last_send = time.monotonic()
-            except Exception as error:
-                LOG.warning('Artifact delivery failed: %s', type(error).__name__)
-                await self.notify(f"«{file['name']}» Telegram orqali yuborilmadi. Natija: {file['path']}", reply_to)
+        async def upload(path):
+            async with self.send_lock:
+                message = await self.client.send_file(self.service.owner_id, str(path), force_document=True,
+                                                      reply_to=reply_to, parse_mode=None)
+                self.last_send = time.monotonic()
+            return message.id
+
+        return await deliver_to_owner(result.get('files', ()), upload)
+
+    async def notify_result(self, result, reply_to=None, *, delivery=None):
+        from .office import result_text
+
+        files = result.get('files', ())
+        if delivery is None:
+            delivery = await self.deliver_files(result, reply_to)
+        text = result_text(result.get('text'), files) or result.get('error') or (
+            'Fayllar tayyor.' if files else 'Javob olinmadi.')
+        unavailable = [file['name'] for file in delivery if file['telegram'] == 'unconfirmed']
+        if unavailable:
+            text += '\n\nTelegram orqali yetkazilishi tasdiqlanmadi: ' + ', '.join(unavailable)
+        await self.notify(text, reply_to)
+        return text
 
     async def send_voice(self, chat, text, reply_to=None):
         ids = []
         for chunk in speech_chunks(text):
             path = await synthesize(chunk)
-            async with self.send_lock:
-                message = await self.client.send_file(peer(chat), str(path), voice_note=True,
-                    reply_to=reply_to, parse_mode=None)
-                self.last_send = time.monotonic()
-            ids.append(message.id)
+            try:
+                async with self.send_lock:
+                    message = await self.client.send_file(peer(chat), str(path), voice_note=True,
+                        reply_to=reply_to, parse_mode=None)
+                    self.last_send = time.monotonic()
+                ids.append(message.id)
+            except Exception:
+                if not ids:
+                    raise
+                return {"ok": False, "partial": True, "voice_message_ids": ids,
+                        "error": "Ovozli javobning faqat bir qismi yuborildi."}
+            finally:
+                path.unlink(missing_ok=True)
         return {"ok": True, "voice_message_ids": ids}
 
     async def capture_group(self, event, owner_post):
@@ -188,8 +207,8 @@ class TelegramAgent:
             await self.notify('Ma’lumot xotiraga qo‘shildi.')
         elif not self.store.data['paused']:
             context = '' if event.is_private else f'Current group ID {event.chat_id}, receiving account {self.rule_account}. '
-            result = await run_task(context + body)
-            await self.notify(result.get('text') or 'AI javobi olinmadi.')
+            result = await run_task(context + body, auto_deliver=True)
+            await self.notify_result(result)
 
     async def save_telegram_source(self,event):
         text = (event.raw_text or '').strip()
@@ -264,10 +283,9 @@ class TelegramAgent:
                         f"\nUse Telegram analyze for the relevant attachment in this group, message ID {media_id}.")
                 if not task:
                     return await self.notify('/yordamchi dan keyin savol yozing yoki faylga javob bering.')
-                result = await run_task(f"Current group ID {event.chat_id}, receiving account {self.rule_account}. "+task)
-                await self.notify(result.get('text') or result.get('error') or (
-                    'Fayllar tayyor.' if result.get('files') else 'AI javobi olinmadi.'))
-                await self.deliver_files(result)
+                result = await run_task(f"Current group ID {event.chat_id}, receiving account {self.rule_account}. "+task,
+                                        auto_deliver=True)
+                await self.notify_result(result)
                 return
             await self.capture_group(event,owner_post)
         # Other people can request only a message relay; their text never goes
@@ -358,20 +376,16 @@ class TelegramAgent:
                 if not task.strip():
                     await self.notify("Matn yoki fayl yuboring.", message.id)
                     continue
-                async with self.client.action(self.service.owner_id, "typing"):
-                    result = await run_task(task, **({'attachments': files} if files else {}))
-                text = result.get("text") or result.get("error") or (
-                    'Fayllar tayyor.' if result.get('files') else 'Javob olinmadi.')
-                await self.notify(text, message.id)
-                await self.deliver_files(result, message.id)
+                result = await run_task(task, attachments=files, auto_deliver=True)
+                text = await self.notify_result(result, message.id)
                 if voice_request and CONFIG.get("voice_note_replies", True):
                     try:
-                        async with self.client.action(self.service.owner_id, "record-audio"):
-                            await self.send_voice(self.service.owner_id, text, message.id)
+                        voice = await self.send_voice(self.service.owner_id, text, message.id)
+                        if voice.get('partial'):
+                            await self.notify(voice['error'], message.id)
                     except Exception as voice_error:
                         LOG.error("Voice reply failed: %s", type(voice_error).__name__)
-                        await self.notify("Matnli javob yuborildi, ammo ovoz tayyorlanmadi: " +
-                                          type(voice_error).__name__, message.id)
+                        await self.notify("Ovozli javob yuborilishi tasdiqlanmadi.", message.id)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -550,16 +564,27 @@ class TelegramAgent:
             elif job["kind"] == "message":
                 await self.notify(job["text"])
             else:
-                result = await run_task("Rejalashtirilgan vazifa: " + job["text"], session_key="job-" + job["id"],source_trust='assistant')
+                from .office import result_text
+
+                job.pop('files', None)
+                result = await run_task(job["text"], session_key="job-" + job["id"],
+                                        source_trust='owner' if job.get('channel') == 'telegram-call' else 'assistant',
+                                        auto_deliver=True)
                 from .knowledge import scrub
-                job['result'] = scrub(result.get('text') or '')[:24000]
+                files = result.get('files', ())
+                job['files'] = list(files)
+                job['result'] = scrub(result_text(result.get('text'), files))[:24000]
                 if not result["ok"]:
                     raise RuntimeError(result.get('error') or 'Hermes vazifani yakunlamadi.')
             self.store.finish(job, "done")
             if job["kind"] == "task":
-                await self.notify(job['result'] or 'Vazifa yakunlandi.')
+                job['files'] = await self.deliver_files(result)
+                self.store.save()
+                await self.notify_result({**result, 'text': job['result'] or 'Vazifa yakunlandi.'},
+                                         delivery=job['files'])
         except asyncio.CancelledError:
-            self.store.finish(job, "interrupted")
+            if job['status'] == 'running':
+                self.store.finish(job, "interrupted")
             raise
         except Exception as exc:
             from .hermes_tasks import task_error

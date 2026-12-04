@@ -120,3 +120,24 @@ async def test_cancelled_incoming_call_does_not_ring_back():
     assert not bridge.ever_connected
     calls.play.assert_not_awaited()
     calls.leave_call.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_owner_call_task_is_durable_and_duplicate_delivery_is_ignored(tmp_path):
+    from personal_agent.agent_store import Store
+
+    store = Store(tmp_path / 'scheduler.sqlite3')
+    service = Service.__new__(Service)
+    service.agent = SimpleNamespace(store=store)
+    bridge = CallBridge(None, 111, submit_task=service.submit_call_task)
+    bridge.session = SimpleNamespace(send_tool_response=AsyncMock())
+    call = SimpleNamespace(name='hermes_task', id='owner-tool-1', args={'task': 'Word hisobot tayyorla'})
+    await bridge.tool(call)
+    await bridge.tool(call)
+    bridge.stopped.set()
+    other = CallBridge(None, 222, is_owner=False, submit_task=service.submit_call_task)
+    await other.tool(call)
+    job, = Store(store.path).data['jobs']
+    assert job['text'] == 'Word hisobot tayyorla'
+    assert job['status'] == 'scheduled' and job['channel'] == 'telegram-call'
+    assert bridge.session.send_tool_response.await_args.kwargs['function_responses'][0].response['task_id'] == job['id']

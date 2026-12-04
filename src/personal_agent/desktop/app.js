@@ -186,17 +186,28 @@ function rulePanel() {
     ${button('To‘xtatish','stop-rule',{class:'small',extra:`data-id="${esc(r.id)}"`})}</div>`).join('')}
     ${runs.map(r=>`<details class="mission"><summary>${esc(statuses[r.status] || r.status)} · ${esc(r.slot)}</summary><p>${esc(r.detail)}</p></details>`).join('')}</section>`;
 }
+function jobFiles(job, showDelivery=false){
+  if(!job.files?.length)return '';
+  const delivery={account:'Telegram akkauntdan yuborildi',bot:'Telegram botdan yuborildi',unconfirmed:'Telegram yetkazilishi tasdiqlanmadi'};
+  return `<ul class="job-files">${job.files.map(file=>`<li>
+    ${state.env==='local'
+      ?button(esc(file.name),'open-job-file',{class:'small',icon:'file',extra:`data-path="${esc(file.path)}" title="Faylni ochish"`})
+      :`<span>${esc(file.name)}</span>`}
+    ${showDelivery&&delivery[file.telegram]?`<small>${delivery[file.telegram]}</small>`:''}
+  </li>`).join('')}</ul>`;
+}
 function tasksPage(){
   const selected=jobs().find(j=>j.id===state.job);
   const missions=(snap().missions||[]).filter(m=>m.status==='active');
   const columns=[['Rejalangan',['scheduled']],['Bajarilmoqda',['running']],['Bajarildi',['done']],['To‘xtagan',['failed','missed','cancelled','interrupted']]];
   return `<section class="panel"><header class="panel-head"><h2>Vazifalar doskasi</h2>${button('', 'new-task',{icon:'plus',extra:'aria-label="Vazifa qo‘shish" title="Vazifa qo‘shish"'})}</header>
-    ${selected?`<div class="job-detail"><button class="icon-button" data-act="close-job" aria-label="Tafsilotlarni yopish">${icon('close')}</button><strong>${esc(selected.text||'Qo‘ng‘iroq')}</strong><p class="kanban-result">${esc(selected.result || selected.error || 'Vazifa natijasi hali tayyor emas.')}</p></div>`:''}
+    ${selected?`<div class="job-detail"><button class="icon-button" data-act="close-job" aria-label="Tafsilotlarni yopish">${icon('close')}</button><strong>${esc(selected.text||'Qo‘ng‘iroq')}</strong><p class="kanban-result">${esc(selected.result || selected.error || (selected.files?.length?'Vazifa fayllari tayyor.':'Vazifa natijasi hali tayyor emas.'))}</p>${jobFiles(selected,true)}</div>`:''}
     <div class="kanban">${columns.map(([label,statuses])=>{
       const list=jobs().filter(j=>statuses.includes(j.status));
       return `<section class="kanban-column"><header><h3>${label}</h3><span>${list.length}</span></header>${list.map(j=>`<article class="kanban-card">
         <button type="button" class="text-link" data-act="job-detail" data-id="${esc(j.id)}">${esc(j.text||'Qo‘ng‘iroq')}</button>
-        <small>${esc(j.agent?.name || kindLabel[j.kind] || j.kind)} · ${formatDate(j.at)} ${formatTime(j.at)}</small>
+        <small>${esc(j.agent?.name || (j.channel==='telegram-call'?'Telegram qo‘ng‘irog‘i':kindLabel[j.kind] || j.kind))} · ${formatDate(j.at)} ${formatTime(j.at)}</small>
+        ${jobFiles(j)}
         ${j.status==='scheduled'?button('Bekor qilish','cancel-job',{class:'small',extra:`data-id="${esc(j.id)}"`}):''}
       </article>`).join('') || '<p class="subtle-note">Vazifa yo‘q</p>'}</section>`;
     }).join('')}</div></section>${missions.length?`<details class="panel panel-body"><summary>Davomiy Telegram kuzatuvlari (${missions.length})</summary>${missions.map(m=>`
@@ -475,6 +486,7 @@ document.addEventListener('click',async event=>{
     }
     if(action==='job-detail'){state.job=node.dataset.id;navigate('tasks');return;}
     if(action==='close-job'){state.job=null;render();return;}
+    if(action==='open-job-file'){await rpc('office-open-file',{path:node.dataset.path});return;}
     if(action==='cancel-job'){await mutate('desktop-job',{op:'cancel',id:node.dataset.id},'Vazifa bekor qilindi');return;}
     if(action==='stop-rule'){await mutate('workflow-stop',{id:node.dataset.id},'Qoida to‘xtatildi');return;}
     if(action==='stop-mission'){await mutate('agent',{op:'unwatch',id:node.dataset.id},'Kuzatish to‘xtatildi');return;}

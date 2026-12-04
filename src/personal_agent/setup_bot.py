@@ -3,6 +3,7 @@ import asyncio
 import base64
 import io
 import hashlib
+import logging
 import os
 import re
 import secrets
@@ -16,15 +17,39 @@ import aiohttp
 from filelock import FileLock
 
 from .setup_wizard import private_json, save_secret
-from .voice_common import STATE
+from .voice_common import CONFIG, CONFIG_PATH, STATE, configured_secret
 
 STATE_FILE = STATE / 'telegram-bot.json'
 PID_FILE = STATE / 'telegram-bot.pid.json'
+LOG = logging.getLogger(__name__)
+
+
+class BotRequestError(ValueError):
+    def __init__(self, message, status):
+        super().__init__(message)
+        self.status = status
 
 
 def record():
     import json
     return json.loads(STATE_FILE.read_text(encoding='utf-8')) if STATE_FILE.exists() else {}
+
+
+def owner_chat(state):
+    import json
+    config = json.loads(CONFIG_PATH.read_text(encoding='utf-8')) if CONFIG_PATH.exists() else CONFIG
+    return config.get('owner_id') or state.get('chat_id')
+
+
+async def send_document(client, token, chat, path):
+    form = aiohttp.FormData()
+    form.add_field('chat_id', str(chat))
+    with path.open('rb') as stream:
+        form.add_field('document', stream, filename=path.name)
+        receipt = await call(client, token, 'sendDocument', _form=form)
+    if not isinstance(receipt, dict) or not receipt.get('message_id'):
+        raise ValueError('Telegram fayl yuborilganini tasdiqlamadi.')
+    return receipt['message_id']
 
 
 async def call(client, token, method, _form=None, **data):
@@ -35,14 +60,16 @@ async def call(client, token, method, _form=None, **data):
         async with client.post(f'https://api.telegram.org/bot{token}/{method}', **payload) as response:
             result = await response.json()
             if response.status == 409:
-                raise ValueError('Bot boshqa joyda ishlayapti. Avval o‘sha nusxani to‘xtating.')
+                raise BotRequestError('Bot boshqa joyda ishlayapti. Avval o‘sha nusxani to‘xtating.', 409)
             if not result.get('ok'):
                 from .knowledge import scrub
                 reason = scrub(str(result.get('description') or ''))[:240]
-                raise ValueError('Telegram so‘rovni rad etdi.' + (' ' + reason if reason else ''))
+                raise BotRequestError('Telegram so‘rovni rad etdi.' + (' ' + reason if reason else ''), response.status)
             return result['result']
-    except (aiohttp.ClientError, TimeoutError):
-        raise ValueError('Telegram bilan bog‘lanib bo‘lmadi.') from None
+    except TimeoutError:
+        raise BotRequestError('Telegram javobi vaqtida kelmadi.', 'timeout') from None
+    except aiohttp.ClientError:
+        raise BotRequestError('Telegram bilan bog‘lanib bo‘lmadi.', 'connection') from None
 
 
 async def prepare(token):
@@ -146,7 +173,7 @@ async def handle_message(client, token, state, msg, run_task):
     from .office import read_file
 
     chat = msg.get('chat', {})
-    owner = state['chat_id']
+    owner = owner_chat(state)
     chat_id = chat.get('id')
     group = chat.get('type') in ('group', 'supergroup')
     private = chat.get('type') == 'private' and chat_id == owner
@@ -155,17 +182,38 @@ async def handle_message(client, token, state, msg, run_task):
     text = (msg.get('text') or msg.get('caption') or '').strip()
     command, body = command_for(text, state.get('username', ''))
 
+    destination = chat_id if private else owner
+
     async def send(reply):
-        await call(client, token, 'sendMessage', chat_id=owner, text=reply[:4000],
-                   link_preview_options={'is_disabled': True})
+        while reply:
+            end = len(reply)
+            if end > 3500:
+                end = max(reply.rfind('\n', 0, 3500), 0) or max(reply.rfind(' ', 0, 3500), 0) or 3500
+            await call(client, token, 'sendMessage', chat_id=destination, text=reply[:end],
+                       link_preview_options={'is_disabled': True})
+            reply = reply[end:].lstrip()
 
     async def respond(task, path=None, fallback='AI javobi olinmadi.', *, voice=False):
-        from .office import export_path
+        from .office import export_path, result_text
 
         options = {'attachments': (path,)} if path else {}
-        result = await run_task(task, session_key='telegram-bot', **options)
+        try:
+            result = await run_task(task, session_key='telegram-bot', telegram_transport='bot',
+                                    auto_deliver=True, **options)
+        except Exception as error:
+            LOG.warning('Bot task failed: %s', type(error).__name__)
+            return await send(fallback)
         files = result.get('files', ())
-        reply = result.get('text') or result.get('error') or ('Fayllar tayyor.' if files else fallback)
+        reply = result_text(result.get('text'), files) or result.get('error') or ('Fayllar tayyor.' if files else fallback)
+        unavailable = []
+        for file in files:
+            try:
+                await send_document(client, token, destination, export_path(file['path']))
+            except (ValueError, OSError) as error:
+                LOG.warning('Bot file delivery unconfirmed: %s', type(error).__name__)
+                unavailable.append(file['name'])
+        if unavailable:
+            reply += '\n\nTelegram orqali yetkazilishi tasdiqlanmadi: ' + ', '.join(unavailable)
         voice_sent = False
         if voice and result.get('ok') and result.get('text'):
             from .voice_notes import speech_chunks, speech_settings, synthesize
@@ -176,29 +224,17 @@ async def handle_message(client, token, state, msg, run_task):
                         voice_path = await synthesize(chunk)
                         try:
                             form = aiohttp.FormData()
-                            form.add_field('chat_id', str(owner))
+                            form.add_field('chat_id', str(destination))
                             with voice_path.open('rb') as voice_file:
                                 form.add_field('voice', voice_file, filename='javob.ogg', content_type='audio/ogg')
                                 await call(client, token, 'sendVoice', _form=form)
                         finally:
                             voice_path.unlink(missing_ok=True)
                     voice_sent = True
-                except (ValueError, OSError, RuntimeError):
-                    pass
+                except Exception as error:
+                    LOG.warning('Bot voice delivery unconfirmed: %s', type(error).__name__)
         if not voice_sent:
             await send(reply)
-        for file in files:
-            try:
-                output = export_path(file['path'])
-                form = aiohttp.FormData()
-                form.add_field('chat_id', str(owner))
-                with output.open('rb') as stream:
-                    form.add_field('document', stream, filename=output.name)
-                    receipt = await call(client, token, 'sendDocument', _form=form)
-                if not isinstance(receipt, dict) or not receipt.get('message_id'):
-                    raise ValueError('Telegram fayl yuborilganini tasdiqlamadi.')
-            except (ValueError, OSError):
-                await send(f"«{file['name']}» Telegram orqali yuborilmadi. Natija: {file['path']}")
 
     from .workflows import Workflows
     from .desktop_rpc import scheduler_snapshot
@@ -271,6 +307,8 @@ async def handle_message(client, token, state, msg, run_task):
         return
     elif command == '/start' and not msg.get('forward_origin'):
         return await send('Yordamchi ulandi. Savol yozing, fayl yuboring yoki /bilim matn orqali xotiraga ma’lumot qo‘shing.')
+    elif text.casefold().rstrip('!.') == 'salom' and not media_message(msg):
+        return await send('Salom! Qanday yordam bera olaman?')
     elif command == '/bilim' and not msg.get('forward_origin'):
         if not body:
             return await send('Saqlash uchun /bilim dan keyin ma’lumot yozing.')
@@ -338,37 +376,86 @@ async def handle_message(client, token, state, msg, run_task):
                           + (f'\n\n{link}' if link else ''))
 
 
+def media_message(msg):
+    return bool(attachment(msg)[0] or msg.get('forward_origin'))
+
+
+def quick_private(msg, state):
+    text = (msg.get('text') or '').strip()
+    command, _ = command_for(text, state.get('username', ''))
+    return not media_message(msg) and (command == '/start' or text.casefold().rstrip('!.') == 'salom')
+
+
+async def owner_worker(archive, state, ready, run_task):
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=150)) as client:
+        while True:
+            await ready.wait()
+            ready.clear()
+            while (message := archive.take_owner(state['bot_id'])) is not None:
+                try:
+                    await handle_message(client, configured_secret('TELEGRAM_BOT_TOKEN'), state, message, run_task)
+                except Exception as error:
+                    LOG.warning('Bot owner update failed: %s (%s)', type(error).__name__, getattr(error, 'status', '-'))
+
+
 async def serve(caught_up):
     from .hermes_tasks import run_task
 
     state = record()
-    token = os.environ.get('TELEGRAM_BOT_TOKEN', '')
-    if not state.get('chat_id') or not token:
+    if not state.get('bot_id') or not state.get('chat_id') or not configured_secret('TELEGRAM_BOT_TOKEN'):
         raise SystemExit('Telegram botni sozlash oynasida bog‘lang.')
     from .telegram_bot_messages import BotMessages, UPDATES
     archive = BotMessages()
+    ready = asyncio.Event()
+    ready.set()
+    worker = asyncio.create_task(owner_worker(archive, state, ready, run_task))
+    try:
+        await poll_updates(caught_up, state, archive, ready, run_task, UPDATES)
+    finally:
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
+
+
+async def poll_updates(caught_up, state, archive, ready, run_task, updates_types):
     failures = 0
     while True:
+        token = configured_secret('TELEGRAM_BOT_TOKEN')
         try:
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=34)) as client:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=55)) as client:
                 updates = await call(client, token, 'getUpdates', offset=state['offset'],
-                                     timeout=25 if caught_up.is_set() else 0, allowed_updates=list(UPDATES))
-                archive.capture(state.get('bot_id') or int(token.split(':',1)[0]), updates)
+                                     timeout=25 if caught_up.is_set() else 0, allowed_updates=list(updates_types))
+                if updates:
+                    archive.prune_owner(state['bot_id'], state['offset'])
+                archive.capture(state['bot_id'], updates)
                 if updates:
                     caught_up.clear()
                 failures = 0
                 for item in updates:
                     msg = item.get('message',{})
-                    owner_command = (msg.get('chat',{}).get('type')=='private' or
-                                     msg.get('from',{}).get('id')==state['chat_id'])
+                    chat = msg.get('chat', {})
+                    private = chat.get('type') == 'private'
+                    queued = private and chat.get('id') == owner_chat(state) and not quick_private(msg, state)
+                    if queued:
+                        archive.queue_owner(state['bot_id'], item)
+                    owner_command = (private or
+                                     msg.get('from',{}).get('id') == owner_chat(state))
                     if owner_command:
                         # An interrupted owner task may have already changed an external system.
                         state['offset'] = item['update_id']+1
                         private_json(STATE_FILE,state)
-                    if msg:
+                    if queued:
+                        ready.set()
+                        try:
+                            await asyncio.wait_for(call(client, token, 'sendMessage', chat_id=chat['id'],
+                                text='Xabaringizni oldim. Javob shu chatga keladi.',
+                                reply_parameters={'message_id':msg['message_id'], 'allow_sending_without_reply':True}), 8)
+                        except (ValueError, TimeoutError):
+                            LOG.warning('Bot could not confirm receipt of an owner update')
+                    elif msg:
                         try:
                             await handle_message(client,token,state,msg,run_task)
-                        except (ValueError,OSError):
+                        except Exception as error:
+                            LOG.warning('Bot update failed: %s', type(error).__name__)
                             if not owner_command:
                                 raise
                     if not owner_command:
@@ -377,13 +464,17 @@ async def serve(caught_up):
                         private_json(STATE_FILE,state)
                 if len(updates)<100:
                     caught_up.set()
-        except (OSError, ValueError):
+        except Exception as error:
+            if not failures:
+                LOG.warning('Bot polling failed: %s (%s)', type(error).__name__, getattr(error, 'status', '-'))
             failures += 1
             await asyncio.sleep(min(30, failures * 3))
 
 
 def main():
     import psutil
+    logging.basicConfig(filename=STATE / 'telegram-bot.log', level=logging.WARNING,
+                        format='%(asctime)s %(levelname)s %(name)s %(message)s')
     with FileLock(str(STATE / 'telegram-bot.lock'), timeout=0):
         private_json(PID_FILE, {'pid':os.getpid(), 'created':psutil.Process().create_time()})
         try:
@@ -403,8 +494,8 @@ async def serve_with_memory():
     async def send(chat, text):
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as client:
             for start in range(0,len(text),3500):
-                await call(client,os.environ['TELEGRAM_BOT_TOKEN'],'sendMessage',
-                           chat_id=chat or state['chat_id'],text=text[start:start+3500])
+                await call(client,configured_secret('TELEGRAM_BOT_TOKEN'),'sendMessage',
+                           chat_id=chat or owner_chat(state),text=text[start:start+3500])
     caught_up = asyncio.Event()
     rules = asyncio.create_task(rule_worker(Workflows(),f"bot:{state.get('bot_id')}",send,
                                     lambda: scheduler_snapshot().get('paused',False), caught_up.is_set))

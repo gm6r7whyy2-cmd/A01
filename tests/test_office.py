@@ -8,7 +8,7 @@ from PIL import Image
 from pptx import Presentation
 from reportlab.pdfgen.canvas import Canvas
 
-from personal_agent import hermes_tasks, media_knowledge, office, setup_bot, telegram_bot_messages, telegram_task_tools
+from personal_agent import hermes_tasks, media_knowledge, office, setup_bot, task_delivery, telegram_bot_messages, telegram_task_tools
 
 
 @pytest.mark.asyncio
@@ -128,7 +128,94 @@ async def test_task_output_is_collected_and_returned_as_a_telegram_document(tmp_
         return await hermes_tasks.run_task(task, **kwargs, delegation={'id': 'a' * 32})
 
     state = {'bot_id': 77, 'chat_id': 14}
+    monkeypatch.setattr(setup_bot, 'CONFIG', {'owner_id': 15})
     await setup_bot.handle_message(None, 'fixture', state, {
-        'message_id': 51, 'chat': {'id': 14, 'type': 'private'}, 'text': 'Hisobotni Word fayl qilib tayyorla',
+        'message_id': 50, 'chat': {'id': 14, 'type': 'private'}, 'text': 'Boshqa akkauntdan topshiriq',
     }, run)
-    assert telegram_calls == ['sendMessage', 'sendDocument']
+    assert telegram_calls == []
+    await setup_bot.handle_message(None, 'fixture', state, {
+        'message_id': 51, 'chat': {'id': 15, 'type': 'private'}, 'text': 'Hisobotni Word fayl qilib tayyorla',
+    }, run)
+    assert telegram_calls == ['sendDocument', 'sendMessage']
+
+
+@pytest.mark.asyncio
+async def test_legacy_result_file_and_telegram_delivery_receipts(tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock
+    from telethon.errors import FloodWaitError
+
+    monkeypatch.setattr(office, 'ROOT', tmp_path)
+    folder = office.export_root() / ('a' * 32)
+    folder.mkdir(parents=True)
+    output = folder / 'hisobot.txt'
+    output.write_text('Sinov')
+    (folder / 'draft.txt').write_text('Draft')
+    result = f'Natija: `{output}`'
+    files = office.job_files({'result': result})
+    assert [file['name'] for file in files] == ['hisobot.txt']
+    assert office.result_text(result, files) == 'Natija: hisobot.txt'
+
+    monkeypatch.setattr(task_delivery, 'record', lambda: {'bot_id': 77, 'chat_id': 14})
+    monkeypatch.setattr(task_delivery, 'configured_secret', lambda _: 'fixture')
+    monkeypatch.setattr(task_delivery, 'owner_chat', lambda _: 15)
+    bot_send = AsyncMock(return_value=88)
+    monkeypatch.setattr(task_delivery, 'send_document', bot_send)
+    status, = await task_delivery.deliver_to_owner(files, AsyncMock(return_value=77))
+    assert (status['telegram'], status['message_id']) == ('account', 77)
+    bot_send.assert_not_awaited()
+    status, = await task_delivery.deliver_to_owner(files, AsyncMock(side_effect=TimeoutError()))
+    assert status['telegram'] == 'unconfirmed'
+    bot_send.assert_not_awaited()
+    status, = await task_delivery.deliver_to_owner(files, AsyncMock(side_effect=FloodWaitError(None, 30)))
+    assert (status['telegram'], status['message_id']) == ('bot', 88)
+    assert bot_send.await_args.args[2:] == (15, output)
+
+
+@pytest.mark.asyncio
+async def test_bot_acknowledges_a_task_and_answers_greeting_while_ai_is_busy(tmp_path, monkeypatch):
+    import asyncio
+
+    monkeypatch.setattr(setup_bot, 'STATE_FILE', tmp_path / 'bot.json')
+    monkeypatch.setattr(setup_bot, 'STATE', tmp_path)
+    monkeypatch.setattr(setup_bot, 'CONFIG_PATH', tmp_path / 'config.json')
+    monkeypatch.setattr(setup_bot, 'configured_secret', lambda _: 'fixture')
+    monkeypatch.setattr(telegram_bot_messages, 'STATE', tmp_path)
+    archive = telegram_bot_messages.BotMessages()
+    state = {'offset': 10, 'bot_id': 7, 'chat_id': 15}
+    chat = {'type': 'private', 'id': 15}
+    updates = [
+        {'update_id': 10, 'message': {'message_id': 1, 'chat': chat, 'text': 'Hisobot tayyorla'}},
+        {'update_id': 11, 'message': {'message_id': 2, 'chat': chat, 'text': 'salom'}},
+    ]
+    occupied, greeting, ready, release = (asyncio.Event() for _ in range(4))
+    replies = []
+
+    async def api(client, token, method, **data):
+        if method == 'getUpdates':
+            if data['offset'] == 10:
+                return updates
+            await release.wait()
+            return []
+        replies.append(data['text'])
+        if data['text'].startswith('Salom'):
+            greeting.set()
+        return {'message_id': 88}
+
+    async def busy_task(*args, **kwargs):
+        occupied.set()
+        await release.wait()
+
+    monkeypatch.setattr(setup_bot, 'call', api)
+    worker = asyncio.create_task(setup_bot.owner_worker(archive, state, ready, busy_task))
+    polling = asyncio.create_task(setup_bot.poll_updates(asyncio.Event(), state, archive, ready, busy_task, ('message',)))
+    try:
+        await asyncio.wait_for(occupied.wait(), 3)
+        await asyncio.wait_for(greeting.wait(), 3)
+        assert state['offset'] == 12
+        assert replies == ['Xabaringizni oldim. Javob shu chatga keladi.', 'Salom! Qanday yordam bera olaman?']
+        archive.queue_owner(7, updates[0])
+        assert archive.take_owner(7) is None
+    finally:
+        worker.cancel()
+        polling.cancel()
+        await asyncio.gather(worker, polling, return_exceptions=True)

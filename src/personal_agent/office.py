@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -81,6 +82,34 @@ def task_files(directory):
             continue
         files.append({'name': result.name, 'path': str(result), 'size': result.stat().st_size})
     return files[:10]
+
+
+def result_text(text, files):
+    text = text or ''
+    for file in files:
+        path = file['path']
+        for spelling in {path, path.replace('\\', '/')}:
+            text = text.replace(f'`{spelling}`', file['name']).replace(spelling, file['name'])
+    return text.strip()
+
+
+def job_files(job):
+    if 'files' in job:
+        return job['files']
+    # Older jobs saved only the response. Match paths under the export root
+    # and expose only published files actually named in that response.
+    root = export_root()
+    text = (job.get('result') or '').replace('\\', '/')
+    prefix = root.as_posix().rstrip('/') + '/'
+    ids = re.findall(re.escape(prefix) + r'([0-9a-f]{32})/', text, re.IGNORECASE)
+    files = []
+    for identifier in dict.fromkeys(ids):
+        try:
+            files.extend(file for file in task_files(root / identifier)
+                         if (root / identifier / file['name']).as_posix() in text)
+        except OSError:
+            continue
+    return files
 
 
 def node_path():

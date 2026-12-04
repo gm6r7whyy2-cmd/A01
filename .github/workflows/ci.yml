@@ -59,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15-intel]
+        os: [windows-2025, macos-15-intel, macos-15]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -94,7 +94,7 @@ jobs:
             dist/A01-Setup.exe
             dist/A01-Windows.zip
           if-no-files-found: error
-      - if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v')
+      - if: matrix.os == 'macos-15-intel' && startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:
           name: a01-release-macos

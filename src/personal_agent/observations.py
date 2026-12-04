@@ -31,6 +31,31 @@ CAMERAS = [
 STATIONS = [('davis', -68.58, 77.97), ('mawson', -67.60, 62.87),
             ('casey', -66.28, 110.53)]
 
+# Panoramic feeds published in the resort's official camera gallery.
+OI_QARAGAI_URL = 'https://oiqaragai.com/ru/live'
+OI_QARAGAI_CAMERAS = (
+    ('6870f9f94a5f3', 'Aqtas · F yuqori stansiya', 43.18, 77.16),
+    ('689f50e8384aa', 'Aqtas · Osmon arg‘imchog‘i', 43.18, 77.16),
+    ('69e4874e35a64', 'Aqtas · Birlik ko‘prigi', 43.18, 77.16),
+    ('67d3bf2f1365e', 'Aqtas · G yuqori stansiya', 43.18, 77.16),
+    ('67d2e7928082f', 'Aqtas · G quyi stansiya', 43.18, 77.16),
+    ('6480555a49df5', 'Oi-Qaragai · Irbis yonbag‘ri', 43.18, 77.16),
+    ('5eea136cb1259', 'Oi-Qaragai · 1820 panoramasi', 43.18, 77.16),
+    ('5eea13b9a2033', 'Oi-Qaragai · Aport Alatau', 43.18, 77.16),
+    ('618a37bca3032', 'Oi-Qaragai · C kanat yo‘li', 43.18, 77.16),
+)
+
+
+def oi_qaragai():
+    # IPCamLive's public preview endpoint refreshes about every two minutes.
+    version = int(datetime.now(timezone.utc).timestamp()) // 120
+    return [dict(id='kz:oi-qaragai:'+alias, kind='camera', topic='Tog‘ kamerasi', title=title,
+                 source='Oi-Qaragai', place='Olmaota viloyati', lat=lat, lon=lon, url=OI_QARAGAI_URL,
+                 image_url=f'https://ipcamlive.com/player/snapshot.php?alias={alias}&v={version}',
+                 player_url=f'https://g2.ipcamlive.com/player/player.php?alias={alias}&autoplay=1',
+                 detail='Kurort e’lon qilgan jonli efir va so‘nggi kamera kadri.')
+            for alias, title, lat, lon in OI_QARAGAI_CAMERAS]
+
 
 def request(url, method='GET'):
     headers = {'User-Agent': 'Yordamchi-HUD/0.8 (+https://github.com/xamidjonovk/A01)'}
@@ -153,7 +178,8 @@ def capture_stream(item,live):
     listing=camera_bytes(live,90000).decode()
     segments=[line.strip() for line in listing.splitlines() if line.strip() and not line.startswith('#')]
     if not listing.startswith('#EXTM3U') or not segments:return
-    item['live_url']=live
+    if '#EXT-X-ENDLIST' not in listing:
+        item['live_url']=live
     segment=urljoin(live,segments[-1])
     if urlsplit(segment).netloc!=urlsplit(live).netloc or urlsplit(segment).scheme!='https':return
     raw=camera_bytes(segment,10_000_000)
@@ -169,13 +195,20 @@ def capture_stream(item,live):
                     detail='Kamera oqimidan olingan so‘nggi kadr. Vaqt kadrni olish paytini bildiradi.')
 
 
-def tashkent_camera(view):
+def tashkent_camera(view, *, require_frame=True):
     name,page,lat,lon,path=view
     item=dict(id='uz:nrg:'+path,kind='camera',topic='Shahar kamerasi',title='Toshkent · '+name,
               source='NRG-BI',place='Toshkent',lat=lat,lon=lon,url='https://nrg-bi.uz'+page)
-    capture_stream(item,f'https://hls.datateam.kz:8456/hls/{path}/stream.m3u8')
-    if not item.get('captured'):
+    try:
+        capture_stream(item,f'https://hls.datateam.kz:8456/hls/{path}/stream.m3u8')
+    except (OSError, ValueError, subprocess.SubprocessError, ImportError):
+        if require_frame:
+            raise
+    if require_frame and not item.get('captured'):
         raise ValueError('Kamera kadri kelmadi')
+    # NRG-BI plays these streams on its own site, which the CDN allows as the browser origin.
+    if item.pop('live_url', None):
+        item['source_live']=True
     return [item]
 
 
@@ -234,7 +267,7 @@ def observations():
         jobs.update({region: pool.submit(flights, region) for region in REGIONS})
         jobs['Open-Meteo'] = pool.submit(regional_weather)
         for city in CITY_CAMERAS:
-            jobs['Toshkent · '+city[0]]=pool.submit(tashkent_camera,city)
+            jobs['Toshkent · '+city[0]]=pool.submit(tashkent_camera,city,require_frame=False)
         for view in AMIRSOY:
             jobs['Amirsoy · '+view[1]]=pool.submit(amirsoy,view)
         jobs['LTA'] = pool.submit(singapore)
@@ -242,7 +275,7 @@ def observations():
             jobs[source] = pool.submit(camera, *args)
         for station, lat, lon in STATIONS:
             jobs[station] = pool.submit(antarctic, station, lat, lon)
-        items, unavailable = [], []
+        items, unavailable = oi_qaragai(), []
         for source, future in jobs.items():
             try:
                 items.extend(dict(item, feed=source) for item in future.result())

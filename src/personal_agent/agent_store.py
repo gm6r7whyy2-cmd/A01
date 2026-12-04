@@ -46,7 +46,11 @@ class Store:
             db.execute("INSERT OR REPLACE INTO runtime_state VALUES(1,?,?)",(self.revision+1,json.dumps(self.data,ensure_ascii=False)))
         self.revision+=1
 
-    def schedule(self, kind, at, text="", repeat="once"):
+    def schedule(self, kind, at, text="", repeat="once", *, call_request=None):
+        if call_request:
+            existing = next((job for job in self.data['jobs'] if job.get('call_request') == call_request), None)
+            if existing:
+                return existing
         when = parse_at(at)
         if when <= now():
             raise ValueError("Scheduled time must be in the future")
@@ -56,6 +60,8 @@ class Store:
             raise ValueError("Task/message text is required")
         job = {"id": uuid.uuid4().hex[:12], "kind": kind, "at": when.isoformat(),
                "text": text[:24000], "repeat": repeat, "status": "scheduled"}
+        if call_request:
+            job.update(channel='telegram-call', call_request=call_request)
         self.data["jobs"].append(job)
         self.save()
         return job

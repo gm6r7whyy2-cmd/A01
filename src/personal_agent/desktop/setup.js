@@ -97,7 +97,7 @@
         Object.entries(providers).map(([id,label]) =>
           '<option value="' + id + '" ' + (provider===id?'selected':'') + '>' + label + '</option>').join('') +
         '</select></label>' + (provider==='openai-codex'
-          ? '<p>ChatGPT’ga brauzer orqali kiring va shu oynada AI javobini sinang. Gemini Live kaliti jonli ovoz uchun ishlatiladi.</p>'
+          ? '<p>Brauzerda ChatGPT’ga kiring. A01 hisobni ulab, javobni avtomatik tekshiradi.</p>'
           : provider==='anthropic-subscription'
             ? '<p>Hermes orqali kirish uchun Claude Max va qo‘shimcha foydalanish krediti kerak.</p>' +
               '<label class="setup-check"><input name="claude-consent" type="checkbox"> Claude Max va qo‘shimcha kreditdan foydalanishni tasdiqlayman</label>'
@@ -159,11 +159,13 @@
       if(status.telegram_connected) return '<p id="setup-telegram-state"></p>' +
         (mode!=='wizard' ? action('Telegram xizmatini ishga tushirish','telegram-service-start') : '');
       if(phase==='owner') return '<p>A01’ni qaysi Telegram akkauntidan boshqarishni tanlang.</p>' + action('Shu akkauntdan foydalanish','telegram-self') +
-        field('Boshqa akkauntdan boshqarish uchun @username','username') + action('Boshqa egani ulash','telegram-owner');
+        field('Boshqa akkauntdan boshqarish uchun @username','username') + action('Boshqa egani ulash','telegram-owner') +
+        action('Ulanishni bekor qilish','telegram-cancel');
       if(phase==='code' || phase==='password') return (phase==='code'
         ? '<p>Telegram yuborgan tasdiqlash kodini kiriting.</p>' + field('Telegram tasdiqlash kodi','code','','password')
         : '<p>Telegram’da yoqqan ikki bosqichli parolingizni kiriting.</p>' +
-          field('Telegram ikki bosqichli paroli','password','','password')) + action('Tasdiqlash','telegram-verify');
+          field('Telegram ikki bosqichli paroli','password','','password')) + action('Tasdiqlash','telegram-verify') +
+          action('Ulanishni bekor qilish','telegram-cancel');
       if(repairTelegram) return '<p>Mavjud Telegram sessiyasi topildi. API ID va API Hash’ni kiritib, shu sessiyani tekshiring.</p>' +
         link('Telegram API development tools','https://my.telegram.org/apps') + field('Telegram API ID','api_id') +
         field('Telegram API Hash','api_hash','','password') + action('Sessiyani tiklash','telegram-repair') +
@@ -182,7 +184,7 @@
         '<label class="setup-check"><input type="checkbox" value="gmail" name="google-service" checked> Gmail</label>' +
         '<label class="setup-check"><input type="checkbox" value="calendar" name="google-service" checked> Google Calendar</label>' +
         '<label class="setup-check"><input type="checkbox" value="sheets" name="google-service"> Google Sheets · hisobot yozish</label>' +
-        action('Google hisobini ulash','google') + action('Gmailni tekshirish','google-gmail') +
+        action('Google hisobini ulash','google') + '<div id="setup-google" aria-live="polite"></div>' + action('Gmailni tekshirish','google-gmail') +
         action('Kalendarni tekshirish','google-calendar') + '</details><pre id="setup-account-result" hidden></pre>';
     case 'server':
       return '<p>Ixtiyoriy. Linux VPS’da Docker va Docker Compose tayyor bo‘lsa, Telegram bot kompyuter o‘chiq bo‘lganda ham ishlaydi.</p>' +
@@ -276,38 +278,49 @@
       const waiting = aiWaiting();
       const url = login.urls?.at(-1);
       const claude = login.provider === 'anthropic';
+      const loginSelected = provider === (claude ? 'anthropic-subscription' : 'openai-codex');
+      const checking = status.ai_check?.phase === 'running';
       const connected = status.ai_connected && selectedProvider() === provider;
       const account = panel.querySelector('[data-ai-status]');
       const connection = waiting ? 'Brauzerda kirish tasdig‘i kutilmoqda.' :
         aiVerified() ? 'Ulangan. AI javobi tekshirildi.' :
-        connected ? 'Ulangan. Vazifalarni boshlash uchun AI javobini sinang.' :
+        connected ? (checking ? 'Ulangan. AI javobi tekshirilmoqda…' : 'Ulangan. Vazifalarni boshlash uchun AI javobini sinang.') :
         'Ulanmagan. Vazifalarni bajarish uchun hisobga kiring.';
       account.textContent = providers[provider] + ' · ' + connection;
-      panel.querySelector('[name=provider]').disabled = waiting || pending;
-      panel.querySelector('[name=model]').disabled = waiting || pending;
+      panel.querySelector('[name=provider]').disabled = waiting || checking || pending;
+      panel.querySelector('[name=model]').disabled = waiting || checking || pending;
       const connect = panel.querySelector('[data-setup-action=connect-ai]');
       const test = panel.querySelector('[data-setup-action=ai-test]');
       const save = panel.querySelector('[data-setup-action=ai-model]');
       const changed = read('model') !== status.ai_model;
-      save.hidden = waiting || !connected || !changed;
+      save.hidden = waiting || checking || !connected || !changed;
       save.disabled = !status.hermes_ready || pending;
-      connect.hidden = waiting;
+      connect.hidden = waiting || checking;
       connect.disabled = !status.hermes_ready || pending;
       connect.classList.toggle('primary', !connected);
-      test.hidden = waiting || !connected || changed;
+      test.hidden = waiting || checking || !connected || changed;
       test.disabled = !status.hermes_ready || pending;
       test.classList.toggle('primary', !aiVerified());
       const service = claude ? 'Claude' : 'ChatGPT';
-      const markup = waiting ? (url ? '<p>' + service + ' sahifasini ochib kirishni yakunlang.</p>' :
-        '<p>' + service + ' sahifasi tayyorlanmoqda…</p>') +
-        (login.code ? '<p>Sahifa so‘rasa, shu kodni kiriting <strong>' + esc(login.code) + '</strong></p>' : '') +
+      const markup = waiting ? '<p>' + esc(login.message || (url ? 'Brauzerda ' + service + ' hisobiga kirishni tasdiqlang.' :
+        service + ' sahifasi tayyorlanmoqda…')) + '</p>' +
+        (login.code ? '<p>Sahifa so‘rasa, shu kodni kiriting <strong id="setup-device-code">' + esc(login.code) + '</strong></p>' +
+          action('Kodni nusxalash','copy-auth-code') : '') +
         (url ? action(service + ' sahifasini ochish','open-auth','data-url="' + esc(url) + '"') : '') +
         (url && claude ? field('Claude tasdiqlash kodi','claude-code','','password') +
           action('Kodni tasdiqlash','ai-auth-code') : '') +
         action('Kirishni bekor qilish','ai-cancel') :
-        (login.phase==='error' ? '<p>Kirish tugamadi. Hisobga kirishni qayta boshlang.</p>' :
-          connected && !aiVerified() ? '<p>Hisob ulandi. Davom etish uchun AI javobini sinang.</p>' : '');
+        (loginSelected && login.phase==='error' && status.hermes_ready ? '<p>' + esc(login.message || 'Kirish tugamadi. Qayta urinib ko‘ring.') + '</p>' :
+          connected && status.ai_check?.phase==='error' ? '<p>' + esc(status.ai_check.message) + '</p>' : '');
       if(auth.dataset.markup !== markup) {auth.innerHTML=markup;auth.dataset.markup=markup;}
+    }
+    const google = panel.querySelector('#setup-google');
+    if (google) {
+      const waiting = status.google.phase === 'waiting';
+      panel.querySelector('[data-setup-action=google]').disabled = waiting || pending;
+      const markup = waiting ? (status.google.url ? link('Google kirish sahifasini ochish',status.google.url) : '') +
+        action('Google kirishini bekor qilish','google-cancel') : '';
+      if (google.dataset.markup !== markup) {google.innerHTML=markup;google.dataset.markup=markup;}
     }
     let note = '';
     if(view==='ai' && !aiVerified() && provider==='openrouter' && status.router) note = 'Kalit saqlangan.';
@@ -338,7 +351,7 @@
       ' · ' + (runtime.transferred / 1048576).toLocaleString('uz', {maximumFractionDigits:1}) + ' MB yuklandi' : '';
     const checks = !ready && phase === 'running' && runtime.checks > 0 ?
       ' · ' + runtime.check + '/' + runtime.checks + ' CLI tekshiruvi' : '';
-    const steps = ready ? '100% · ' + (snapshot.ai_verified ? 'Vazifalar tayyor' :
+    const steps = ready ? '100% · ' + (snapshot.ai_check?.phase==='running' ? 'AI javobi tekshirilmoqda' : snapshot.ai_verified ? 'Vazifalar tayyor' :
       snapshot.ai_connected ? 'AI sinovi kerak' : 'AI hisobi ulanmagan') :
       percent + '%' + (total ? ' · ' + completed + '/' + total + ' bosqich' : '') + bytes + checks + timer;
     for (const bar of runtimeBars) {
@@ -357,6 +370,7 @@
 
   async function refresh() {
     status = await rpc('setup-status');
+    runtimeStatus = status;
     const first = document.querySelector('#first-setup');
     first.hidden = Boolean(status.desktop_completed && !runtimeError);
     first.textContent = status.ai_verified || aiWaiting() ? 'Sozlashni davom ettirish' : 'Sozlashni boshlash';
@@ -407,7 +421,12 @@
     message(working);
     refreshLabels();
     try { const result=await work(); message(result); await refresh(); }
-    catch(error) { message(error.message,true); }
+    catch(error) {
+      const telegramPhase = status.telegram_phase;
+      await refresh().catch(()=>{});
+      if (view==='telegram' && status.telegram_phase !== telegramPhase) render(true);
+      message(error.message,true);
+    }
     finally { pending=false; panel.removeAttribute('aria-busy'); if(dialog.open) refreshLabels(); }
   }
   const call = (name,args={}) => rpc('setup-'+name,args);
@@ -460,7 +479,7 @@
       refreshRuntimeBars();
     }
   }
-  dialog.addEventListener('click', event => {
+  dialog.addEventListener('click', async event => {
     if(pending) return;
     const target = event.target.closest('button');
     if(!target) return;
@@ -483,8 +502,23 @@
     }
     const operation = target.dataset.setupAction;
     if(!operation) return;
-    if(operation==='retry-runtime') {prepareRuntime();return;}
+    if(operation==='retry-runtime') {message();prepareRuntime();return;}
     if(operation==='install-log') {call(operation).catch(error=>message(error.message,true));return;}
+    if(operation==='copy-auth-code') {
+      const code = panel.querySelector('#setup-device-code');
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        message('Kod nusxalandi.');
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        message('Tanlangan kodni klaviaturadan nusxalang.');
+      }
+      return;
+    }
     if(operation==='show-connections') {mode='connections';navigate('connections');return;}
     if(operation==='router-catalog') {loadRouterCatalog(true);return;}
     if(operation==='show-permissions') {navigate('permissions');return;}
@@ -494,9 +528,9 @@
       if(operation==='connect-ai') {
         const data={provider,model:read('model'),key:read('key'),
           consent:panel.querySelector('[name=claude-consent]')?.checked === true};
-        await call('ai-connect',data);
+        const result = await call('ai-connect',data);
         clear('key');
-        return;
+        return result.text;
       }
       if(operation==='ai-auth-code') {
         const code=read('claude-code');

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.amirsoy.com https://www.gazeta.uz https://global.unitednations.entermediadb.net https://images.data.gov.sg https://weathercam.digitraffic.fi https://volcanoes.usgs.gov https://images.antarctica.gov.au https://images.geonet.org.nz https://www.nps.gov https://cdn.pixelcaster.com https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; media-src 'self' blob: https://assemblee-nationale.akamaized.net https://hls.datateam.kz:8456 https://streams.prd.commavservices.eu https://*.a01.azurefd.net https://tv.mtrk.my https://stream.utrk.kg https://*.qazcdn.com https://*.ipeye.ru https://tv-trtworld.medya.trt.com.tr https://dwamdstream103.akamaized.net https://amdlive-ch01-ctnd-com.akamaized.net https://tvbrasil-stream.ebc.com.br; connect-src 'self' blob: https://assemblee-nationale.akamaized.net https://hls.datateam.kz:8456 https://streams.prd.commavservices.eu https://*.a01.azurefd.net https://tv.mtrk.my https://stream.utrk.kg https://*.qazcdn.com https://*.ipeye.ru https://tv-trtworld.medya.trt.com.tr https://dwamdstream103.akamaized.net https://amdlive-ch01-ctnd-com.akamaized.net https://tvbrasil-stream.ebc.com.br">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.amirsoy.com https://www.gazeta.uz https://global.unitednations.entermediadb.net https://images.data.gov.sg https://weathercam.digitraffic.fi https://volcanoes.usgs.gov https://images.antarctica.gov.au https://images.geonet.org.nz https://www.nps.gov https://cdn.pixelcaster.com https://i.ytimg.com https://ipcamlive.com https://*.ipcamlive.com; frame-src https://www.youtube-nocookie.com https://g2.ipcamlive.com; media-src 'self' blob: https://assemblee-nationale.akamaized.net https://hls.datateam.kz:8456 https://streams.prd.commavservices.eu https://*.a01.azurefd.net https://tv.mtrk.my https://stream.utrk.kg https://*.qazcdn.com https://*.ipeye.ru https://tv-trtworld.medya.trt.com.tr https://dwamdstream103.akamaized.net https://amdlive-ch01-ctnd-com.akamaized.net https://tvbrasil-stream.ebc.com.br; connect-src 'self' blob: https://assemblee-nationale.akamaized.net https://hls.datateam.kz:8456 https://streams.prd.commavservices.eu https://*.a01.azurefd.net https://tv.mtrk.my https://stream.utrk.kg https://*.qazcdn.com https://*.ipeye.ru https://tv-trtworld.medya.trt.com.tr https://dwamdstream103.akamaized.net https://amdlive-ch01-ctnd-com.akamaized.net https://tvbrasil-stream.ebc.com.br">
   <title>A01</title>
   <link rel="icon" type="image/png" href="brand-mark.png">
   <link rel="stylesheet" href="app.css">
@@ -201,9 +201,7 @@
                 <label><input type="checkbox" data-layer="disaster" checked><span>Ofat ogohlantirishlari</span><b>—</b></label>
                 <label><input type="checkbox" data-layer="news" checked><span>Yangiliklar</span><b>—</b></label>
               </div>
-              <header class="instrument-head"><span data-symbol="camera"></span><h2>Kamera kadrlari</h2></header>
               <button id="hud-home-camera-add" class="atlas-action" type="button" aria-controls="home-cameras">Uy kamerasi qo‘shish</button>
-              <div id="camera-shelf"><p class="rail-empty">Kameralardan kadrlar kutilmoqda…</p></div>
             </aside>
             <section class="atlas-panel instrument" aria-labelledby="atlas-title">
               <header class="instrument-head"><span data-symbol="globe"></span><h2 id="atlas-title">Dunyo xaritasi</h2><time id="atlas-clock"></time><button class="atlas-action" id="map-expand" type="button" aria-pressed="false">Kengaytirish</button></header>
@@ -257,7 +255,7 @@
                 <button type="button" class="button" id="hud-world">Dunyo</button><button type="button" class="button" id="hud-region">O‘zbekiston</button>
                 <button type="button" class="button" id="map-in" aria-label="Xaritani kattalashtirish">+</button><button type="button" class="button" id="map-out" aria-label="Xaritani kichraytirish">−</button><button type="button" class="button" id="hud-locate">Mening joyim</button>
                 <button type="button" class="button" id="hud-street" hidden>Ko‘cha xaritasi</button>
-                <button id="atlas-cameras" class="button" type="button">Kameralar</button><button id="atlas-broadcasts" class="button" type="button">Videolar</button>
+                <button id="atlas-cameras" class="button" type="button" aria-controls="atlas-camera-shelf">Kameralar</button><button id="atlas-broadcasts" class="button" type="button">Videolar</button>
               </div>
             </div>
               <section class="story-network" aria-label="Siyosiy xabarlar aloqalari">
@@ -276,6 +274,10 @@
               </details>
             </section>
           </div>
+          <section class="camera-gallery instrument" id="atlas-camera-shelf" aria-labelledby="atlas-camera-title">
+            <header class="instrument-head"><span data-symbol="camera"></span><h2 id="atlas-camera-title" tabindex="-1">Ochiq kameralar</h2></header>
+            <div id="camera-shelf"><p class="rail-empty" role="status">Kameralar yuklanmoqda…</p></div>
+          </section>
           <section class="channel-rail instrument" id="atlas-video-shelf" aria-labelledby="atlas-video-title">
             <header class="instrument-head">
               <span data-symbol="broadcast"></span><h2 id="atlas-video-title">Kanallar va videolar</h2>
@@ -335,7 +337,16 @@
             <dialog id="media-dialog" aria-labelledby="media-title">
               <header class="media-dialog-head"><h2 id="media-title"></h2><button class="atlas-action" id="monitor-close" type="button" autofocus>Yopish</button></header>
               <section class="broadcast"><video id="world-video" muted playsinline controls preload="none" aria-label="Yangiliklar jonli efiri"></video><div id="broadcast-embed" hidden></div><div class="media-actions"><select id="broadcast-channel" aria-label="Yangiliklar kanali"></select><button id="broadcast-toggle" class="atlas-action" type="button">Efirni ochish</button></div><small id="broadcast-state" role="status"></small><small id="broadcast-caption"></small><button id="official-tv" class="atlas-action" type="button" hidden>Asl manbani ochish ↗</button></section>
-              <section id="camera-monitor"><div class="camera-frame"><img id="camera-image" alt="Tanlangan ochiq kameraning kadri" hidden></div><label for="camera-choice">Kamera</label><select id="camera-choice"><option>Kadrlar kutilmoqda</option></select><video id="regional-camera-video" playsinline muted controls hidden></video><small id="camera-time"></small><button id="official-camera" class="atlas-action" type="button" hidden>Kamera sahifasini ochish ↗</button></section>
+              <section id="camera-monitor" hidden>
+                <div class="camera-frame"><img id="camera-image" alt="" hidden></div>
+                <video id="regional-camera-video" playsinline muted controls hidden></video>
+                <div id="camera-embed" hidden></div>
+                <div class="media-actions">
+                  <label for="camera-choice">Kamera</label><select id="camera-choice"></select>
+                  <button id="official-camera" class="atlas-action" type="button" hidden>Kamera sahifasini ochish ↗</button>
+                </div>
+                <small id="camera-time" role="status"></small>
+              </section>
               <section id="home-camera-monitor" hidden><img id="home-camera-image" alt="" hidden><small id="home-camera-frame-status" role="status"></small><button id="home-camera-manage" class="atlas-action" type="button">Kamerani boshqarish</button></section>
             </dialog>
   <dialog id="agent-connection-dialog" class="agent-utility" aria-labelledby="agent-connection-title">

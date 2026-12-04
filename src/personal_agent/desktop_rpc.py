@@ -180,13 +180,19 @@ def dispatch(action, args=None):
                 lines = (tail[1:] if start else tail)[-80:]
         from .desktop_tasks import DesktopTasks
         local_tasks = DesktopTasks().rows() if (STATE/'desktop-tasks.sqlite3').is_file() else []
+        from .office import job_files, result_text
+        jobs = [*schedule['jobs'], *local_tasks]
+        for job in jobs:
+            job['files'] = job_files(job)
+            if job.get('result') and job['files']:
+                job['result'] = result_text(job['result'], job['files'])
         from .inbox import folders
         from .workflows import Workflows
         workflows = Workflows() if (STATE/'telegram-workflows.sqlite3').exists() else None
         from .projects import all_projects
         from .hindsight_memory import status as hindsight_status
         return {'projects':all_projects(),'hindsight':hindsight_status(STATE),'rules':workflows.rules() if workflows else [],'rule_runs':workflows.recent(8) if workflows else [],
-                'folders':folders(),'runtime': runtime(), 'jobs': [*schedule['jobs'], *local_tasks], 'missions': schedule['missions'],
+                'folders':folders(),'runtime': runtime(), 'jobs': jobs, 'missions': schedule['missions'],
                 'paused': schedule.get('paused', False), 'memory': kb.stats(), 'sources': sources,
                 'settings': {key: CONFIG.get(key) for key in SETTING_KEYS},
                 'owner': CONFIG['owner_username'], 'agent': CONFIG['agent_username'],

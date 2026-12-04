@@ -17,7 +17,7 @@ from tempfile import TemporaryDirectory
 import aiohttp
 from telethon import TelegramClient, utils
 from telethon.crypto import AuthKey
-from telethon.errors import RPCError
+from telethon.errors import FloodWaitError, RPCError
 from telethon.sessions import StringSession
 
 from .database import connect
@@ -60,14 +60,15 @@ def user_record(agent):
 
 
 def bot_record(agent):
-    import os
     if agent:
         path = STATE / 'subagents' / agent / 'bot.json'
         return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
-    from .setup_bot import record
+    from .setup_bot import owner_chat, record
+    from .voice_common import configured_secret
     info = record()
-    if info.get('bot_id') and os.environ.get('TELEGRAM_BOT_TOKEN'):
-        return {**info, 'token':os.environ['TELEGRAM_BOT_TOKEN']}
+    token = configured_secret('TELEGRAM_BOT_TOKEN')
+    if info.get('bot_id') and token:
+        return {**info, 'token':token, 'chat_id':owner_chat(info)}
     return {}
 
 
@@ -365,7 +366,13 @@ async def run(scope, operation, data):
                 return {**json.loads(existing['result']),'repeated_request':True}
             raise ValueError('Amal yuborilgan bo‘lishi mumkin. Qayta yuborishdan oldin chatni tekshiring.')
         db.execute('INSERT INTO action_receipts VALUES (?,NULL)',(key,))
-    result = await handler(record,operation,data)
+    try:
+        result = await handler(record,operation,data)
+    except FloodWaitError:
+        # Telegram explicitly declined the write. A later retry can reuse the key.
+        with connect(db_path) as db:
+            db.execute('DELETE FROM action_receipts WHERE key=? AND result IS NULL', (key,))
+        raise
     with connect(db_path) as db:
         db.execute('UPDATE action_receipts SET result=? WHERE key=?',(json.dumps(result),key))
     return result
@@ -382,5 +389,7 @@ def command(argv):
         raise ValueError('Buyruq parametrlari JSON obyekti bo‘lsin.')
     try:
         return {'ok':True,**asyncio.run(run(args.scope,args.operation,data))}
+    except FloodWaitError as error:
+        return {'ok': False, 'error': 'TelegramFloodWait', 'retry_after_seconds': error.seconds}
     except RPCError as error:
         raise ValueError('Telegram amali rad etildi: ' + type(error).__name__) from None

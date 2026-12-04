@@ -5,7 +5,6 @@ from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
-from contextlib import asynccontextmanager
 
 from personal_agent.agent_store import Store, now, parse_at
 from personal_agent.telegram_agent import TelegramAgent
@@ -103,7 +102,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
             event.message.fwd_from = True
             self.agent.knowledge = SimpleNamespace(add_text=lambda *a,**k: None)
             await self.agent.personal_command(event)
-            task.assert_awaited_once_with("Hisobot tuz")
+            task.assert_awaited_once_with("Hisobot tuz", auto_deliver=True)
 
     async def test_other_people_cannot_create_owner_tasks(self):
         await self.agent.on_message(self.event(sender=222, chat=222))
@@ -146,13 +145,10 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(job["status"], "missed")
 
     async def exercise_owner_voice(self, transcript="Salom", speech_error=None):
-        @asynccontextmanager
-        async def action(*args):
-            yield
-        self.client.action = action
         self.agent.download = AsyncMock(return_value={"path": "test.ogg"})
         self.agent.transcribe = AsyncMock(return_value=transcript)
-        self.agent.send_voice = AsyncMock(side_effect=speech_error)
+        self.agent.send_voice = AsyncMock(return_value={"ok": True, "voice_message_ids": [26]},
+                                          side_effect=speech_error)
         message = SimpleNamespace(raw_text="", voice=True, audio=False, media=True, chat_id=111, id=25)
         worker = asyncio.create_task(self.agent.owner_worker())
         with patch("personal_agent.telegram_agent.run_task", new_callable=AsyncMock,

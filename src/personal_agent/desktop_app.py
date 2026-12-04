@@ -486,14 +486,22 @@ class DesktopApi:
                 if action == 'project-save':
                     self._refresh(environment)
                 return {'ok':True,'result':result}
-            if action == 'office-save-file':
+            if action in ('office-open-file', 'office-save-file'):
                 if environment != 'local':
                     raise ValueError('Fayl saqlangan muhitni tanlang.')
-                import shutil
-                import webview
                 from .office import export_path
 
                 path = export_path(args.get('path', ''))
+                if action == 'office-open-file':
+                    if sys.platform == 'win32':
+                        os.startfile(str(path))
+                    else:
+                        command = '/usr/bin/open' if sys.platform == 'darwin' else 'xdg-open'
+                        subprocess.run([command, str(path)], check=True, timeout=15)
+                    return {'ok': True}
+                import shutil
+                import webview
+
                 files = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=path.name)
                 if not files:
                     return {'ok':True,'cancelled':True}

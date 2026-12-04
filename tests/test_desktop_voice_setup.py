@@ -1,7 +1,7 @@
 import asyncio
 from io import BytesIO
 from contextlib import asynccontextmanager
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from google import genai
@@ -28,6 +28,7 @@ async def test_hermes_progress_uses_completed_stages_and_retries(monkeypatch):
     desktop.install_task = None
     desktop.install_stages_done = set()
     desktop.hermes_ready = False
+    desktop.wizard = setup.SetupWizard()
     reached = asyncio.Event()
     resume = asyncio.Event()
 
@@ -59,6 +60,25 @@ async def test_hermes_progress_uses_completed_stages_and_retries(monkeypatch):
     await desktop.prepare_hermes()
     assert desktop.hermes_ready
     assert desktop.install_progress['completed'] == len(setup.HERMES_STAGES)
+
+
+async def test_rejected_api_key_does_not_replace_working_account(monkeypatch):
+    desktop = object.__new__(setup.DesktopSetup)
+    desktop.wizard = setup.SetupWizard()
+    desktop.wizard.ensure_stopped = AsyncMock()
+    desktop.wizard.configure = AsyncMock()
+    desktop.ai_check = {}
+    desktop.test_ai = AsyncMock(side_effect=ValueError('Model sinovi rad etildi.'))
+    saved_secret = Mock()
+    saved_config = Mock()
+    monkeypatch.setattr(setup, 'save_secret', saved_secret)
+    monkeypatch.setattr(setup, 'save_config', saved_config)
+    with pytest.raises(ValueError, match='sinovi rad etildi'):
+        await desktop.choose_ai('anthropic', 'claude-sonnet-4-6', 'sk-ant-api03-fixture-key')
+    desktop.test_ai.assert_awaited_once_with(model='claude-sonnet-4-6', api=('anthropic','sk-ant-api03-fixture-key'))
+    assert ('model.provider', 'anthropic') not in [call.args for call in desktop.wizard.configure.call_args_list]
+    saved_secret.assert_not_called()
+    saved_config.assert_not_called()
 
 
 @pytest.mark.asyncio

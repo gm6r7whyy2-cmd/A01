@@ -33,6 +33,7 @@ def check(browser, name):
     map_data = io.BytesIO()
     Image.new('RGB', (256, 256), '#23415c').save(map_data, format='PNG')
     camera_image = 'data:image/png;base64,' + base64.b64encode(map_data.getvalue()).decode('ascii')
+    camera_player = 'https://g2.ipcamlive.com/player/player.php?alias=fixture&autoplay=1'
 
     def invoke(action, args):
         nonlocal phase, voiced, location
@@ -133,6 +134,7 @@ def check(browser, name):
                  'at': now.isoformat()}
                 for identifier, title in [('gate', 'Darvoza kamerasi'), ('yard', 'Hovli kamerasi')]
             ]
+            cameras[1]['player_url'] = camera_player
             tech = {'id':'tech:fixture', 'kind':'broadcast', 'title':'Robototexnika yangiligi', 'topic':'Texnologiya',
                     'source':'Sinov nashri', 'place':'Berlin', 'lat':52.52, 'lon':13.39, 'recent':True,
                     'video_id':'M7lc1UVf-VE', 'at':(now - timedelta(hours=55)).isoformat()}
@@ -153,6 +155,8 @@ def check(browser, name):
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
     page.route('https://www.youtube-nocookie.com/embed/**', lambda route: route.fulfill(body='Video test'))
+    page.route(re.compile(r'^https://g2\.ipcamlive\.com/player/player\.php\?'),
+               lambda route: route.fulfill(content_type='text/html', body='<body>Kamera testi</body>'))
     page.expose_function('invokeTest', invoke)
     page.add_init_script('window.pywebview={api:{invoke:(a,b)=>window.invokeTest(a,b)}}')
     page.goto(UI)
@@ -230,9 +234,23 @@ def check(browser, name):
     page.locator('#map-in').click()
     page.wait_for_function("""x => Math.abs(document.querySelector('#hud-markers button[aria-label="AI investitsiyasi"]').getBoundingClientRect().x-x)>8""",arg=anchor['x'])
     page.locator('#atlas-cameras').click()
+    expect(page.locator('#atlas-camera-title')).to_be_focused()
+    frames = page.locator('#camera-shelf .public-camera-picture')
+    expect(frames).to_have_count(2)
+    for frame in frames.all():
+        dimensions = frame.bounding_box()
+        assert abs(dimensions['width'] / dimensions['height'] - 16 / 9) < .02
+    page.locator('#camera-shelf [data-camera=yard]').click()
+    expect(page.locator('#camera-embed iframe')).to_have_attribute('src', camera_player)
+    expect(page.frame_locator('#camera-embed iframe').locator('body')).to_have_text('Kamera testi')
+    page.locator('#camera-choice').select_option('gate')
+    expect(page.locator('#camera-embed iframe')).to_have_count(0)
+    expect(page.locator('#camera-image')).to_be_visible()
     page.locator('#camera-choice').select_option('yard')
+    expect(page.locator('#camera-embed iframe')).to_have_attribute('src', camera_player)
     assert page.locator('#media-title').text_content() == 'Hovli kamerasi'
     page.locator('#monitor-close').click()
+    expect(page.locator('#camera-embed iframe')).to_have_count(0)
     page.locator('#atlas-broadcasts').click()
     assert page.locator('#broadcast-channel').is_visible()
     page.locator('#monitor-close').click()

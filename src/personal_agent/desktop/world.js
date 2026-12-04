@@ -129,7 +129,7 @@
     m.player?.destroy();m.player=null;
     m.video.pause();m.video.removeAttribute('src');m.video.load();
   }
-  async function start(m){
+  async function start(m, onFailure){
     if(!m.stream || m.started || m.paused || Date.now()<m.retryAt)return;
     m.started=true;
     const request=Symbol();
@@ -137,6 +137,7 @@
     const failed=()=>{
       if(m.request!==request)return;
       m.retryAt=Date.now()+90000;release(m);
+      onFailure?.();
     };
     const begin=()=>{if(m.request===request)m.video.play().catch(error=>{if(error.name!=='AbortError')failed();});};
     m.video.onerror=failed;
@@ -233,11 +234,17 @@
     if(!m?.stream)return;
     if(m.started){m.paused=true;release(m);}else{m.paused=false;m.retryAt=0;start(m);}
   };
-  let cameraMedia;
+  const camera=$('#camera-choice'), img=$('#camera-image'), flights=$('#flight-list');
+  const cameraVideo=$('#regional-camera-video'), cameraEmbed=$('#camera-embed');
+  const cameraStatus=$('#camera-time'), cameraFrame=cameraMonitor.querySelector('.camera-frame');
+  let items=[], busy=false, next=0, cameraMedia, cameraKey;
   function clearCameraPlayer(){
+    cameraVideo.onplaying=null;
     if(cameraMedia){release(cameraMedia);cameraMedia=null;}
-    $('#regional-camera-video').hidden=true;
-    $('.camera-frame').hidden=false;
+    cameraVideo.hidden=true;
+    cameraEmbed.hidden=true;
+    cameraEmbed.replaceChildren();
+    cameraFrame.hidden=false;
   }
   $('#monitor-close').onclick=()=>wall.close();
   wall.addEventListener('close', () => {
@@ -286,43 +293,76 @@
     });
   },350);
 
-  const camera=$('#camera-choice'), img=$('#camera-image'), flights=$('#flight-list');
-  let items=[],busy=false,next=0;
   function timeLabel(item){
-    if(item.preview)return 'Kurort surati · efirni tekshirish';
+    if(item.preview)return 'Kurort surati';
     const time=Date.parse(item.at);
     if(!Number.isFinite(time))return '';
     const age=Math.max(0,Math.floor((Date.now()-time)/60000));
     return (item.captured?'Kadr olindi ':'')+new Date(time).toLocaleTimeString('uz-UZ',{hour:'2-digit',minute:'2-digit'})+
       (age>=5?' · '+age+' daqiqa oldin':'');
   }
+  function cameraLabel(item){
+    return timeLabel(item) || (item.image_url ? 'So‘nggi kadr' : 'Kadr mavjud emas');
+  }
+  function cameraPlayerUrl(item){
+    if(!item.player_url)return '';
+    const url=new URL(item.player_url);
+    return url.origin==='https://g2.ipcamlive.com' && url.pathname==='/player/player.php' ? url.href : '';
+  }
   function showCamera(){
+    if(!wall.open || cameraMonitor.hidden)return;
     const item=items.find(row=>row.id===camera.value);
-    const stream=item?.live_url, video=$('#regional-camera-video');
-    const showPlayer=!!stream && wall.open && !cameraMonitor.hidden;
-    if(cameraMedia && (!showPlayer || cameraMedia.stream!==stream))clearCameraPlayer();
-    if(showPlayer && !cameraMedia){
-      cameraMedia={video,stream,started:false,paused:false,retryAt:0};
-      video.hidden=false;start(cameraMedia);
+    const official=$('#official-camera');
+    official.hidden=!item?.url;
+    official.textContent=item?.source_live?'Jonli efirni manbada ochish ↗':'Kamera sahifasini ochish ↗';
+    official.onclick=item?.url ? ()=>rpc('hud-open-source',{url:item.url}).catch(e=>toast(e.message,true)) : null;
+    if(!item){
+      clearCameraPlayer();img.hidden=true;img.removeAttribute('src');
+      cameraStatus.textContent='Kamera mavjud emas';return;
     }
-    const ready=showPlayer && video.readyState>=2;
-    $('.camera-frame').hidden=ready;
-    video.hidden=!ready;
-    video.onemptied=()=>{video.hidden=true;$('.camera-frame').hidden=false;};
-    video.onloadeddata=()=>{if(cameraMedia && wall.open){$('.camera-frame').hidden=true;video.hidden=false;}};
-    $('#official-camera').hidden=!item?.url;
-    $('#official-camera').onclick=()=>rpc('hud-open-source',{url:item.url}).catch(e=>toast(e.message,true));
-    img.hidden=!item;
-    if(!item){img.removeAttribute('src');$('#camera-time').textContent='Kadr mavjud emas';return;}
-    if (wall.open && !cameraMonitor.hidden) $('#media-title').textContent = item.title;
-    if(img.getAttribute('src')!==item.image_url)img.src=item.image_url;
+    $('#media-title').textContent=item.title;
     img.alt=item.title;
-    $('#camera-time').textContent=item.source+' · '+timeLabel(item);
+    if(!item.image_url){img.hidden=true;img.removeAttribute('src');}
+    else if(img.getAttribute('src')!==item.image_url){img.hidden=false;img.src=item.image_url;}
+
+    const stream=item.live_url, embedUrl=cameraPlayerUrl(item);
+    if(cameraMedia?.stream!==stream || (cameraEmbed.firstChild && cameraEmbed.firstChild.src!==embedUrl))clearCameraPlayer();
+    const showStatus=text=>{cameraStatus.textContent=item.source+' · '+text;};
+    if(embedUrl){
+      if(!cameraEmbed.firstChild){
+        const iframe=document.createElement('iframe');
+        iframe.title=item.title+' jonli efiri';
+        iframe.allow='autoplay; picture-in-picture; fullscreen';
+        iframe.allowFullscreen=true;
+        iframe.sandbox='allow-scripts allow-same-origin allow-presentation';
+        iframe.src=embedUrl;
+        cameraEmbed.append(iframe);
+      }
+      cameraFrame.hidden=true;cameraEmbed.hidden=false;
+      showStatus('Jonli efir pleyeri');
+    }else if(stream){
+      if(!cameraMedia){
+        cameraMedia={video:cameraVideo,stream,started:false,paused:false,retryAt:0};
+        cameraVideo.setAttribute('aria-label',item.title+' jonli efiri');
+        cameraVideo.onplaying=()=>{
+          cameraFrame.hidden=true;cameraVideo.hidden=false;showStatus('Jonli efir');
+        };
+        start(cameraMedia,()=>{
+          cameraVideo.hidden=true;cameraFrame.hidden=false;
+          showStatus('Efirga ulanib bo‘lmadi · '+cameraLabel(item));
+        });
+      }
+      showStatus(cameraMedia.retryAt ? 'Efirga ulanib bo‘lmadi · '+cameraLabel(item) :
+        cameraVideo.hidden ? 'Efirga ulanmoqda…' : 'Jonli efir');
+    }else showStatus(cameraLabel(item));
   }
   camera.onchange=showCamera;
-  img.onerror=()=>{img.hidden=true;$('#camera-time').textContent='Kadrni yuklab bo‘lmadi';};
-  $('#atlas-cameras').onclick = () => openMonitor(items.find(row => row.id === camera.value) ||
-    {kind:'camera', id:'', title:'Ochiq kameralar'});
+  img.onerror=()=>{img.hidden=true;};
+  $('#atlas-cameras').onclick=()=>{
+    if($('.atlas-panel').classList.contains('expanded'))$('#map-expand').click();
+    $('#atlas-camera-shelf').scrollIntoView({block:'start'});
+    $('#atlas-camera-title').focus({preventScroll:true});
+  };
   $('#atlas-broadcasts').onclick = () => {
     const selected = selector.selectedIndex;
     const playable = media.findIndex(item => item.stream);
@@ -339,6 +379,7 @@
   });
   window.addEventListener('home-camera-preview', event => {
     slot.hidden = cameraMonitor.hidden = true;
+    clearCameraPlayer();
     clearEmbed();
     homeMonitor.hidden = false;
     $('#media-title').textContent = event.detail.name;
@@ -347,26 +388,36 @@
   });
   function renderCameras(cameras){
     const shelf=$('#camera-shelf');
+    const key=JSON.stringify(cameras.map(item=>[item.id,item.image_url,item.live_url,item.player_url,item.source_live,item.at]));
+    if(key===cameraKey)return;
+    cameraKey=key;
     const focusId=shelf.contains(document.activeElement) && document.activeElement.dataset.camera;
-    const scroll=shelf.scrollTop;
     shelf.replaceChildren();
     if(!cameras.length){
       const empty=document.createElement('p');empty.className='rail-empty';
-      empty.textContent='Kamera manbalaridan kadr olinmadi.';shelf.append(empty);
+      empty.textContent='Ochiq kameralar ro‘yxati yuklanmadi.';shelf.append(empty);
     }
     for(const item of cameras){
-      const card=document.createElement('button'), frame=document.createElement('img');
-      const title=document.createElement('strong'),caption=document.createElement('small');
-      card.type='button';card.dataset.camera=item.id;
-      frame.loading='lazy';frame.alt='';frame.referrerPolicy='no-referrer';
-      frame.onerror=()=>{frame.hidden=true;caption.textContent=item.source+' · Kadr ochilmadi';};
-      frame.src=item.image_url;title.textContent=item.title;
-      caption.textContent=item.source+' · '+timeLabel(item);
-      card.append(frame,title,caption);card.onclick=()=>openMonitor(item);
+      const card=document.createElement('button'), picture=document.createElement('span');
+      const title=document.createElement('strong'), caption=document.createElement('small');
+      card.type='button';card.className='public-camera-card';card.dataset.camera=item.id;
+      picture.className='public-camera-picture';
+      if(item.image_url){
+        const frame=document.createElement('img');
+        frame.loading='lazy';frame.alt='';frame.referrerPolicy='no-referrer';
+        frame.onerror=()=>{frame.remove();caption.textContent=item.source+' · Kadr ochilmadi';};
+        frame.src=item.image_url;picture.append(frame);
+      }
+      const mode=document.createElement('span');mode.className='public-camera-mode';
+      if(item.live_url || item.player_url){
+        mode.innerHTML=icon('play');mode.append('Jonli efir');
+      }else mode.textContent=item.source_live?'Efir manbada':item.image_url?'Kadr':'Efir mavjud emas';
+      picture.append(mode);
+      title.textContent=item.title;caption.textContent=item.source+' · '+cameraLabel(item);
+      card.append(picture,title,caption);card.onclick=()=>openMonitor(item);
       shelf.append(card);
       if(focusId===item.id)card.focus({preventScroll:true});
     }
-    shelf.scrollTop=scroll;
   }
   function paint(result){
     const liveSelection=wall.open && !slot.hidden && selector.value;

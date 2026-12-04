@@ -202,6 +202,9 @@
 .kanban-card .text-link { text-align: left; overflow-wrap: anywhere; }
 .kanban-card .button { justify-self: start; }
 .kanban-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+.job-files { list-style: none; display: grid; gap: 6px; margin: 8px 0 0; padding: 0; white-space: normal; }
+.job-files li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
+.job-files .button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .constellation-controls, .constellation-controls form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 #constellation { margin-bottom: 16px; }
 #constellation-status { font-variant-numeric: tabular-nums; }

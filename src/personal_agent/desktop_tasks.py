@@ -92,6 +92,7 @@ class DesktopTasks:
 
     def _execute(self, identifier):
         from .hermes_tasks import run_task, task_error
+        from .office import result_text
         with connect(self.path) as db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute("SELECT * FROM tasks WHERE id=?", (identifier,)).fetchone()
@@ -105,7 +106,7 @@ class DesktopTasks:
             self._write(db, job, deadline)
         try:
             agent = job.get('agent')
-            options = {'delegation': agent} if agent else {}
+            options = {'delegation': agent} if agent else {'auto_deliver': True}
             if job.get('channel') == 'telegram-bot':
                 options['telegram_transport'] = 'bot'
             if agent and agent.get('folder'):
@@ -116,11 +117,20 @@ class DesktopTasks:
                                       'context': agent['context']}
             session_key = 'subagent:' + agent['id'] if agent else identifier
             result = asyncio.run(run_task(job['text'], session_key=session_key, **options))
+            files = result.get('files', [])
             job.update(status='done' if result.get('ok') else 'failed',
-                       result=scrub(result.get('text') or '')[:24000],
+                       result=scrub(result_text(result.get('text'), files))[:24000], files=files,
                        error=scrub(result.get('error') or '')[:800])
         except Exception as error:
             job.update(status='failed',error=task_error(error))
         with connect(self.path) as db:
             self._write(db, job, deadline)
+        if job['status'] == 'done' and job['files'] and not agent:
+            from .task_delivery import deliver_to_owner
+            try:
+                job['files'] = asyncio.run(deliver_to_owner(job['files'], account_fallback=True))
+            except Exception:
+                job['files'] = [dict(file, telegram='unconfirmed') for file in job['files']]
+            with connect(self.path) as db:
+                self._write(db, job, deadline)
         return job

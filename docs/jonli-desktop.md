@@ -58,7 +58,9 @@ Kamerani tanlang va **A01’dan so‘rash** maydoniga «Darvoza ochiqmi?» kabi 
 
 Toshkent uchun HUD bilan ishlaydigan ochiq ATTO yoki 3TM API manzili tasdiqlanmagan. **ATTO**, **3TM** va **Jonli xaritani ochish** tegishli yo‘lovchi xizmatlarini ochadi. Operator GTFS Realtime VehiclePositions oqimini taqdim etsa, desktop jarayoniga `HPA_TASHKENT_VEHICLES_URL` (HTTPS manzili) beriladi. Oqim Bearer tokenidan foydalansa, token `HPA_TASHKENT_GPS_TOKEN` orqali beriladi. `HPA_TASHKENT_GTFS_ZIP` ayni provayder jadvalining mahalliy ZIP fayliga ishora qiladi. Jadval marshrut raqami va oxirgi manzilni dasturga bog‘laydi. Avtobusni tanlaganda sariq chiziq HUD kuzatgan GPS nuqtalaridan chiziladi. [GTFS Realtime](https://gtfs.org/documentation/realtime/reference/)
 
-Toshkentdagi Yangi Baxt, Voha, Jomiy, San’at, 4U Tashkent va Botanika Saroyi qurilish kameralarining rasmiy oqimlari tekshiriladi. Kadr bergan kamera xaritada ko‘rinadi. [NRG-BI kameralari](https://nrg-bi.uz/uz-ru/live/1185)
+**Dunyo → Kameralar** tugmasi xarita ostidagi ochiq kameralar ro‘yxatiga olib boradi. Kameralar 16:9 kartalarda ko‘rinadi. Jonli efir mavjud kartani bosing. Oi-Qaragai va Aqtas kurortlarining to‘qqizta ochiq kamerasi ilova ichidagi pleyerda ochiladi. [Oi-Qaragai kameralari](https://oiqaragai.com/ru/live)
+
+Toshkentdagi Yangi Baxt, Voha, Jomiy, San’at, 4U Tashkent va Botanika Saroyi qurilish kameralarining so‘nggi kadrlari olinadi. NRG-BI jonli efirini kamera kartasidagi **Jonli efirni manbada ochish** tugmasidan ko‘ring. [NRG-BI kameralari](https://nrg-bi.uz/uz-ru/live/1185)
 
 Siyosiy videolar Oliy Majlis palatalari, AQSH Vakillar palatasi, Fransiya Milliy majlisi, Yevrokomissiya, Bundestag, BMT va PBS siyosat tahririyatidan. Kanal majlis vaqtida oqim uzatsa, HUD uning holatini ko‘rsatadi. Rasmiy sahifa tugmasi majlis yozuvlarini yoki tashqi pleyerni ochadi. Siyosiy sarlavhalar mintaqaviy nashrlar, Prezident matbuot xizmati, BBC Politics, PBS, TASS va BMT manbalaridan olinadi.
 
@@ -74,7 +76,7 @@ Xaritada NASA Blue Marble relyefi, 2016-yilgi Black Marble tungi chiroqlari va N
 
 Windows’da `A01-Setup.exe`ni oching. O‘rnatish tugagach, **A01’ni ochish** tugmasini bosing. Keyingi safar Start menyusidagi **A01** orqali kirasiz. macOS’da arxivdagi `A01.app`ni Applications papkasiga ko‘chiring. Paketlar imzolanmagan. Birinchi ishga tushirishda kerakli kutubxonalar avtomatik yuklanadi. Windows jurnali `%LOCALAPPDATA%\Yordamchi-Desktop\setup.log`, Mac jurnali `~/Library/Application Support/Yordamchi Desktop/launch.log` manzilida.
 
-Birinchi ochilishda **Ilovani sozlash** oynasi chiqadi. AI hisobini ulang va **AI javobini sinash** tugmasi orqali tekshiring. Mikrofon, ekran va boshqaruv uchun kerakli tizim ruxsatlarini belgilang.
+Birinchi ochilishda **Sozlashni boshlash** tugmasini bosing. Hisobga kirishni brauzerda tasdiqlaganingizdan so‘ng A01 javobni tekshiradi. AI javobi kelmasa, **AI javobini sinash** orqali qayta tekshiring. Mikrofon, ekran va boshqaruv ruxsatlarini kerak bo‘lganda berishingiz mumkin.
 
 **Ulanishlar → Ovoz** bo‘limida OpenRouter, Gemini Live yoki OpenAI Realtime xizmatini tanlang. OpenRouter’da bitta kalit bilan jonli suhbat modeli, STT, TTS va gapiruvchi ovozni sozlang. **Chat ovozi → OpenRouter** orqali shu STT, TTS va ovozni chatlarga ham qo‘llang. Gemini Live uchun Google AI Studio, OpenAI Realtime uchun OpenAI Platform kaliti ishlatiladi.
 

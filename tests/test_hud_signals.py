@@ -31,8 +31,9 @@ def test_hud_uses_current_vault_evidence_and_news_preferences(local):
 
 
 def test_desktop_task_progress_is_durable_without_a_telegram_runtime(local, monkeypatch):
-    async def task(text, session_key):
+    async def task(text, session_key, *, auto_deliver):
         assert session_key.startswith('desktop-')
+        assert auto_deliver
         assert text == 'Draft an outline'
         assert desktop_tasks.DesktopTasks().rows()[0]['status'] == 'running'
         return {'ok':True,'text':'Outline completed'}
