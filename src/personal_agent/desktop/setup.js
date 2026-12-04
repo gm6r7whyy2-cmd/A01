@@ -10,13 +10,7 @@
   const runtimeBars = [...document.querySelectorAll('[data-runtime-bar]')];
   const sections = {
     ai: ['AI hisobini ulang', 'A01’ga yozish va topshiriq berish'],
-    connections: ['Ovoz va Telegram'],
-    voice: ['Ovoz', 'Jonli suhbat, chat, STT va TTS'],
-    permissions: ['Kompyuter ruxsatlari', 'Mikrofon, ekran va boshqaruv'],
-    telegram: ['Telegram akkaunt', 'Xabarlar va qo‘ng‘iroqlar'],
-    bot: ['Telegram bot', 'Bot orqali topshiriq berish'],
-    accounts: ['Google va Instagram', 'Pochta, kalendar, jadvallar va profil'],
-    server: ['VPS server', 'Telegram botni serverda ishlatish'],
+    connections: ['Ulanishlar'],
   };
   const providers = {'openai-codex':'ChatGPT obunasi', 'anthropic-subscription':'Claude Max obunasi',
     anthropic:'Claude API kaliti', openrouter:'OpenRouter'};
@@ -69,26 +63,23 @@
   const aiWaiting = () => status.auth.phase === 'waiting';
   const routerVoiceOptions = model => routerSpeech?.tts.find(row=>row.id===model)?.voices || [];
   const permissionCheck = ([name,label,description]) =>
-    '<label class="setup-check"><input type="checkbox" data-permission="' + name + '" ' +
-    (status.permissions[name]?'checked':'') + ' aria-label="' + label + '"><span>' + label +
-    '<small>' + description + '</small></span></label>';
-  const tile = name => '<li><button type="button" class="setup-connection" data-setup-view="' + name +
-    '"><span><strong>' + (name==='ai' ? 'AI hisobi' : sections[name][0]) + '</strong><small>' + sections[name][1] +
-    '</small><small data-setup-detail></small></span><span class="setup-connection-state"><span aria-hidden="true"></span>' +
-    '<span data-setup-state="' + name + '"></span></span></button></li>';
+    '<label class="setup-check setup-permission"><input type="checkbox" data-permission="' + name + '" ' +
+    (status.permissions[name]?'checked':'') + ' aria-label="' + label + '" aria-describedby="permission-desc-' + name + '">' +
+    '<span class="setup-permission-copy"><strong>' + label + '</strong><small id="permission-desc-' + name +
+    '">' + description + '</small></span>' + setupStateMarker('permission-' + name) + '</label>';
 
   function content() {
     switch(view) {
     case 'connections':
-      return '<p>' + (mode==='wizard'
-        ? 'Matnli suhbat tayyor. Ovoz xizmatini va Telegram ulanishlarini shu yerda sozlashingiz mumkin.'
-        : 'Kerakli xizmatni tanlang.') + '</p><ul id="setup-connections">' +
-        (mode==='wizard' ? [] : ['ai']).concat(['voice','telegram','bot','permissions','accounts','server']).map(tile).join('') +
-        '</ul><div id="setup-start-services" hidden></div>';
+      return (mode==='wizard' ? '<p>Matnli suhbat tayyor. Kerakli ulanishlarni tanlang.</p>' : '') +
+        desktopConnectionRows(mode==='wizard' ? Object.keys(desktopConnections).filter(name => name !== 'ai') :
+          Object.keys(desktopConnections)) + '<div id="setup-start-services" hidden></div>';
     case 'permissions':
       return '<p>Ovoz orqali kompyuterni boshqarish uchun mikrofon, ekran, kursor va klaviaturaga ruxsat bering.</p>' +
-        action('Kompyuter ruxsatlarini tekshirish','permission-all') +
-        permissions.concat(optionalPermissions).map(permissionCheck).join('') +
+        action('Kompyuter ruxsatlarini tekshirish','permission-all','data-primary') +
+        '<div class="setup-permission-list">' + permissions.map(permissionCheck).join('') + '</div>' +
+        '<h3>Qo‘shimcha boshqaruv</h3><div class="setup-permission-list">' +
+        optionalPermissions.map(permissionCheck).join('') + '</div>' +
         (status.platform==='darwin'
           ? '<p>Mac ruxsat so‘rasa, Privacy &amp; Security bo‘limida Microphone, Screen Recording yoki Accessibility’ni oching.</p>' +
             action('Tizim sozlamalarini ochish','permission-settings')
@@ -181,17 +172,16 @@
         field('Telegram API Hash','api_hash','','password') + field('Yordamchi akkauntining telefoni','phone','+998', 'tel') +
         action('Telegram kodini olish','telegram-code');
     }
+    case 'instagram':
+      return instagramStudio.markup();
     case 'accounts':
-      return '<details><summary>Instagram</summary><p>Professional Creator yoki Business akkaunt uchun Meta tokeni. A01 profil va obunachilar sonini o‘qiy oladi.</p>' +
-        link('Meta ilova sozlamalari','https://developers.facebook.com/apps/') + field('Instagram access token','key','','password') +
-        action('Instagramni tekshirish','instagram') + '</details><details><summary>Gmail, Google Calendar va Sheets</summary>' +
-        '<p>Google Cloud’dagi Desktop app OAuth JSON faylini tanlang. A01 xat mavzulari va yaqin tadbirlarni o‘qiy oladi.</p>' +
+      return '<p>Google Cloud’dagi Desktop app OAuth JSON faylini tanlang va ulanadigan xizmatlarni belgilang.</p>' +
         link('Google Cloud OAuth sozlamalari','https://console.cloud.google.com/auth/clients') +
         '<label class="setup-check"><input type="checkbox" value="gmail" name="google-service" checked> Gmail</label>' +
         '<label class="setup-check"><input type="checkbox" value="calendar" name="google-service" checked> Google Calendar</label>' +
         '<label class="setup-check"><input type="checkbox" value="sheets" name="google-service"> Google Sheets · hisobot yozish</label>' +
         action('Google hisobini ulash','google') + '<div id="setup-google" aria-live="polite"></div>' + action('Gmailni tekshirish','google-gmail') +
-        action('Kalendarni tekshirish','google-calendar') + '</details><pre id="setup-account-result" hidden></pre>';
+        action('Kalendarni tekshirish','google-calendar') + '<pre id="setup-account-result" hidden></pre>';
     case 'server':
       return '<p>Ixtiyoriy. Linux VPS’da Docker va Docker Compose tayyor bo‘lsa, Telegram bot kompyuter o‘chiq bo‘lganda ham ishlaydi.</p>' +
         '<details><summary>VPS’ga o‘rnatish</summary><p>Bot sozlamalari va OpenRouter yoki Claude API kaliti VPS’ga uzatiladi. VPS panelidagi SSH fingerprint’ni solishtiring.</p>' +
@@ -208,7 +198,8 @@
   function render(focus = false) {
     const overview = view === 'connections';
     const wizard = mode === 'wizard';
-    title.textContent = overview && !wizard ? 'Ulanishlar' : view === 'ai' && !wizard ? 'AI hisobi' : sections[view][0];
+    title.textContent = overview && !wizard ? 'Ulanishlar' : view === 'ai' && !wizard ? 'AI hisobi' :
+      (sections[view] || desktopConnections[view])[0];
     close.textContent = wizard ? 'Keyinroq' : 'Yopish';
     progress.hidden = !wizard;
     [...progress.children].forEach((item, index) => {
@@ -221,6 +212,7 @@
     next.textContent = overview ? 'A01’ni ochish' : 'Davom etish';
     dialog.querySelector('footer').hidden = back.hidden && next.hidden;
     panel.innerHTML = content();
+    if (view === 'instagram') instagramStudio.mount(panel.querySelector('.instagram-studio'), status.instagram);
     dialog.querySelector('#setup-scroll').scrollTop = 0;
     refreshLabels();
     if (view==='ai' && provider==='openrouter') loadRouterCatalog(false);
@@ -228,18 +220,18 @@
     if(focus) title.focus();
   }
 
-  function refreshConnections() {
+  function updateConnectionStatuses() {
+    if (!status) return;
     const ai = providers[selectedProvider()] || status.provider;
     const voiceName = voiceProviders[status.voice_provider] || status.voice_provider;
     const allowed = permissions.filter(([name]) => status.permissions[name]).map(([, label]) => label);
     const linked = status.google_services.map(name => googleServices[name] || name);
-    if (status.instagram) linked.push('Instagram');
     const states = {
       ai: status.ai_verified && status.hermes_ready ? ['ready','Ulangan', [ai, status.ai_model].filter(Boolean).join(' · ')] :
         status.ai_connected ? ['pending','Sinov kerak', ai] : ['off','Ulanmagan', 'Yozish va vazifalar uchun hisobni ulang.'],
       voice: status.voice_ready ? ['ready','Ulangan', voiceName] :
         status.voice_key_present ? ['pending','Sinov kerak', voiceName + ' · Kalit saqlangan'] : ['off','Ulanmagan', voiceName],
-      permissions: allowed.length === permissions.length ? ['ready','Berilgan', allowed.join(' · ')] :
+      permissions: allowed.length === permissions.length ? ['ready','Berilgan',''] :
         allowed.length ? ['pending','Qisman berilgan', allowed.join(' · ')] : ['off','Berilmagan',''],
       telegram: status.telegram_connected ? ['ready','Ulangan', [status.telegram_username ? '@' + status.telegram_username : '',
         status.telegram_ready ? 'Xizmat ishlayapti' : status.telegram_running ? 'Xizmat ishga tushmoqda' : 'Xizmat to‘xtagan'].filter(Boolean).join(' · ')] :
@@ -247,15 +239,24 @@
       bot: status.bot ? ['ready','Ulangan', '@' + status.bot + ' · ' + (status.bot_vps ? 'VPS’ga sozlangan' :
         status.bot_running ? 'Ishlayapti' : 'To‘xtagan')] : ['off','Ulanmagan',''],
       accounts: linked.length ? ['ready','Ulangan', linked.join(' · ')] : ['off','Ulanmagan',''],
+      instagram: status.instagram ? ['ready','Ulangan',''] : ['off','Ulanmagan',''],
       server: status.bot_vps ? ['ready','Sozlangan',status.bot_vps] : ['off','Sozlanmagan',''],
     };
-    panel.querySelectorAll('[data-setup-state]').forEach(label => {
+    for (const [name] of permissions.concat(optionalPermissions)) {
+      const enabled = Boolean(status.permissions[name]);
+      states['permission-' + name] = [enabled ? 'ready' : 'off', enabled ? 'Yoqilgan' : 'O‘chiq'];
+    }
+    document.querySelectorAll('[data-setup-state]').forEach(label => {
       const [state, text, detail] = states[label.dataset.setupState];
       if (label.textContent !== text) label.textContent = text;
-      label.parentElement.dataset.state = state;
-      label.previousElementSibling.textContent = state === 'ready' ? '✓' : state === 'pending' ? '◷' : '';
-      label.closest('button').querySelector('[data-setup-detail]').textContent = detail;
+      label.parentElement.dataset.state = state === 'ready' ? 'ready' : 'attention';
+      const info = label.closest('.setup-connection')?.querySelector('[data-setup-detail]');
+      if (info && info.textContent !== detail) info.textContent = detail;
     });
+  }
+  window.updateDesktopConnectionStatuses = updateConnectionStatuses;
+
+  function refreshStartServices() {
     const services = panel.querySelector('#setup-start-services');
     if (mode !== 'wizard') return;
     const options = [];
@@ -271,7 +272,8 @@
     next.disabled = pending || (view === 'ai' && (!aiVerified() || aiWaiting())) ||
       (view === 'connections' && (!status.ai_verified || !status.hermes_ready || status.deploy.phase==='working'));
     back.disabled = close.disabled = pending;
-    if (view === 'connections') refreshConnections();
+    updateConnectionStatuses();
+    if (view === 'connections') refreshStartServices();
     if (view === 'permissions' && !pending) {
       panel.querySelectorAll('[data-permission]').forEach(input => {
         input.checked = !!status.permissions[input.dataset.permission];
@@ -339,7 +341,7 @@
     if(view==='voice' && status.voice_ready && status.voice_provider===voice) note = 'Jonli ovoz ulangan.';
     if(view==='bot' && status.bot) note = 'Bot ulangan · @' + status.bot;
     if(view==='accounts') note = status.google.message || (status.google.phase==='waiting' ? 'Google tasdig‘i kutilmoqda.' :
-      [status.instagram?'Instagram ulangan':'', ...status.google_services].filter(Boolean).join(' · '));
+      status.google_services.map(name => googleServices[name] || name).join(' · '));
     if(view==='server' || view==='connections') note = status.deploy.message || (status.bot_vps && view==='server' ? 'Bot VPS’da · ' + status.bot_vps : '');
     const saved = dialog.querySelector('#setup-saved');
     if (saved.textContent !== note) saved.textContent = note;
@@ -387,6 +389,7 @@
     first.hidden = Boolean(status.desktop_completed && !runtimeError);
     first.textContent = status.ai_verified || aiWaiting() ? 'Sozlashni davom ettirish' : 'Sozlashni boshlash';
     if(dialog.open) refreshLabels();
+    else updateConnectionStatuses();
     refreshRuntimeBars();
   }
   async function refreshRuntime() {
@@ -616,9 +619,8 @@
         await call(operation==='telegram-self'?'telegram-owner':operation,data);clear('api_hash','code','password');
         await refresh();render(true);return;
       }
-      if(operation==='instagram' || operation==='google-gmail' || operation==='google-calendar') {
-        const key=read('key');clear('key');
-        const result=await call(operation==='instagram'?operation:'google-read',{key,name:operation.slice(7)});
+      if(operation==='google-gmail' || operation==='google-calendar') {
+        const result=await call('google-read',{name:operation.slice(7)});
         const output=panel.querySelector('#setup-account-result');
         output.hidden=false;output.textContent=JSON.stringify(result,null,2);
       } else if(operation==='google') {
@@ -706,6 +708,10 @@
   addEventListener('setup-permissions', () => open('connections','permissions'));
   addEventListener('setup-telegram-account', () => open('single','telegram'));
   addEventListener('setup-telegram-bot', () => open('single','bot'));
+  document.addEventListener('click', event => {
+    const connection = event.target.closest('[data-desktop-connection]');
+    if (connection) open('single', connection.dataset.desktopConnection);
+  });
   window.requireDesktopSetup = async section => {
     await refresh();
     if (section === 'voice') {
@@ -743,7 +749,8 @@
     try { await refreshRuntime(); } catch {} finally { pollingRuntime = false; }
   }, 850);
   setInterval(async () => {
-    if(!started || document.hidden || pollingSetup || pending || !dialog.open && status?.hermes_ready) return;
+    if(!started || document.hidden || pollingSetup || pending ||
+       (!dialog.open && state.page !== 'settings' && status?.hermes_ready)) return;
     pollingSetup = true;
     try { await refresh(); } catch {} finally { pollingSetup = false; }
   }, 1100);

@@ -86,7 +86,7 @@ async def main():
                 await page.get_by_role('button',name='Loyihani saqlash').click()
                 await page.locator('#project-work').wait_for(timeout=20000)
                 await page.get_by_role('link', name='Sozlamalar', exact=True).click()
-                await page.get_by_role('button',name='AI hisobini almashtirish').click()
+                await page.locator('[data-desktop-connection=ai]').click()
                 await page.locator('#desktop-setup[open] select[name=provider]').wait_for()
                 await page.locator('#setup-close').click()
             await page.locator('#settings-max').fill('25')

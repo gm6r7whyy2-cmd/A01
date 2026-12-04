@@ -32,6 +32,8 @@ def verify(browser, url, width, height, device):
     news = page.get_by_role('region', name='A01 yangiliklari')
     assert news.get_by_text('Ovoz orqali kompyuterni boshqarish', exact=True).is_visible()
     assert news.get_by_text('Qarsak bilan jonli suhbat', exact=True).is_visible()
+    assert news.get_by_text('Instagram studiyasi', exact=True).is_visible()
+    assert news.get_by_text('Yangilangan sozlamalar', exact=True).is_visible()
     assert news.get_by_text('Telegram orqali ish stoli', exact=True).is_visible()
     assert news.get_by_role('link').get_attribute('href').endswith('/releases/latest')
     assert page.get_by_role('link', name='macOS Intel va Apple Silicon · DMG').get_attribute('href').endswith('A01-macOS.dmg')

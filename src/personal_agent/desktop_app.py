@@ -282,6 +282,8 @@ class DesktopApi:
                     raise ValueError('Noma’lum kamera amali.')
                 return {'ok': True, 'result': result}
             if action.startswith('setup-'):
+                if action.startswith('setup-instagram-') and args.get('environment', 'local') != 'local':
+                    raise ValueError('Instagram studiyasi shu kompyuterda ishlaydi.')
                 with self._lock:
                     if self._setup is None:
                         from .desktop_setup import DesktopSetup

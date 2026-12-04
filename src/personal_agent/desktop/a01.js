@@ -23,26 +23,51 @@ function projectForm(p = {}) {
   <label>Agent uchun ko‘rsatmalar<textarea name="instructions" maxlength="16000" placeholder="Qaysi fayl va qoidalarga amal qilish kerak?">${esc(p.instructions || '')}</textarea></label>
   <button class="button primary">Loyihani saqlash</button></form>`;
 }
+const desktopConnections = {
+  ai: ['AI hisobi', 'Suhbat va topshiriqlar'],
+  voice: ['Ovoz', 'Jonli suhbat va ovozli xabarlar'],
+  permissions: ['Kompyuter ruxsatlari', 'Mikrofon, ekran va boshqaruv'],
+  telegram: ['Telegram akkaunt', 'Xabarlar va qo‘ng‘iroqlar'],
+  bot: ['Telegram bot', 'Bot orqali topshiriqlar'],
+  accounts: ['Google', 'Gmail, Calendar va Sheets'],
+  instagram: ['Instagram studiyasi', 'Nashr, izohlar, tahlil va montaj'],
+  server: ['VPS server', 'Kompyuter o‘chiq bo‘lsa ham bot ishlaydi'],
+};
+const coreConnections = ['ai', 'voice', 'permissions', 'telegram', 'bot', 'instagram'];
+
+function setupStateMarker(name) {
+  return `<span class="setup-connection-state" data-state="loading">
+    <span class="setup-state-mark" aria-hidden="true">
+      <span data-icon="ready">${icon('check')}</span>
+      <span data-icon="attention">${icon('alert')}</span>
+      <span data-icon="loading">${icon('clock')}</span>
+    </span>
+    <span data-setup-state="${name}">Tekshirilmoqda</span>
+  </span>`;
+}
+
+function desktopConnectionRows(names, shortcut = false) {
+  const route = shortcut ? 'data-desktop-connection' : 'data-setup-view';
+  return `<ul class="setup-connections${shortcut ? ' setup-connections-compact' : ''}">${names.map(name => {
+    const [title, description] = desktopConnections[name];
+    return `<li><button type="button" class="setup-connection" ${route}="${name}">
+      <span class="setup-connection-copy"><strong>${title}</strong>
+        ${shortcut ? '' : '<small>' + description + '</small>'}<small data-setup-detail></small>
+      </span>${setupStateMarker(name)}<span class="setup-connection-arrow">${icon('chevron')}</span>
+    </button></li>`;
+  }).join('')}</ul>`;
+}
+
 function settingsConnections() {
   if (state.env !== 'local') return '';
   return `<section class="panel settings-panel" aria-labelledby="settings-connections">
     <header class="panel-head"><h2 id="settings-connections">Ulanishlar</h2></header>
+    ${desktopConnectionRows(coreConnections, true)}
     <div class="settings-service">
-      <h3>AI hisobi</h3>
-      <p>ChatGPT obunasi, Claude Max va qo‘shimcha kredit, Claude API yoki OpenRouter.</p>
-      <div class="settings-actions">
-        <button type="button" class="button" data-os="provider">AI hisobini almashtirish</button>
-        <button type="button" class="button" data-os="setup-connections">Barcha ulanishlar</button>
-        <button type="button" class="button" data-os="claude">Claude Code</button>
-      </div>
+      <button type="button" class="button" data-os="setup-connections">Barcha ulanishlar ${icon('arrow')}</button>
     </div>
-    <div class="settings-service">
-      <h3>Telegram</h3>
-      <div class="settings-actions">
-        <button type="button" class="button" data-os="telegram-account">Akkauntni ulash</button>
-        <button type="button" class="button" data-os="telegram-bot">Botni ulash</button>
-      </div>
-    </div>
+    <details class="settings-service settings-disclosure" id="settings-extra-connections">
+      <summary>Qo‘shimcha vositalar ${icon('down')}</summary>
     <div class="settings-service">
       <h3>Android va iPhone</h3>
       <div class="settings-actions">
@@ -62,6 +87,10 @@ function settingsConnections() {
         <button type="submit" class="button">Kalitni saqlash</button>
         <p role="status"></p>
       </form>
+    </details>
+    <div class="settings-service">
+      <button type="button" class="button" data-os="claude">Claude Code’ni ochish</button>
+    </div>
     </details>
   </section>`;
 }

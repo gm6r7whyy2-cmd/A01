@@ -115,6 +115,26 @@ def check(browser, platform):
             state['google'] = {'phase':'waiting', 'url':'https://accounts.google.com/o/oauth2/v2/auth'}
         elif action == 'setup-google-cancel':
             state['google'] = {}
+        elif action == 'setup-instagram-connect':
+            assert data['login'] == 'instagram' and data['key'] == 'fixture-token'
+            state['instagram'] = True
+        elif action == 'setup-instagram-profile':
+            result = {'profile': {'username': 'fixture_brand', 'followers_count': 240},
+                      'posts': {'items': [{'id': '123', 'caption': 'Sinov posti'}]}, 'login': 'instagram'}
+        elif action == 'setup-instagram-prepare':
+            assert data['url'] == 'https://example.com/photo.jpg'
+            result = {'username':'fixture_brand', 'container':'987', 'kind':'photo', 'caption': data['caption'],
+                      'label':'example.com/photo.jpg', 'phase':'prepared'}
+        elif action == 'setup-instagram-finish':
+            assert data['container'] == '987' and data['publish'] is True
+            result = {'username':'fixture_brand', 'container':'987', 'kind':'photo', 'label':'example.com/photo.jpg',
+                      'phase':'published', 'permalink':'https://www.instagram.com/p/fixture/'}
+        elif action == 'setup-instagram-comments':
+            assert data['media'] == '123'
+            result = {'items': [{'id':'42', 'text':'Narx qancha?', 'from':{'username':'visitor'}}]}
+        elif action == 'setup-instagram-rule':
+            assert data['media'] == '123' and data['keyword'] == 'narx'
+            result = {'enabled': True, 'keyword': data['keyword'], 'sent': 0}
         elif action == 'setup-finish':
             finished.append({name:data[name] for name in ('start_bot','start_telegram')})
             state['desktop_completed'] = True
@@ -167,8 +187,9 @@ def check(browser, platform):
     page.locator('.workspace > [data-runtime-bar]').get_by_text('22% · 2/9 bosqich').wait_for()
     background.get_by_role('button', name='Ulanishlar').click()
     dialog.locator('[data-setup-view=voice]').get_by_text('Gemini Live').wait_for()
-    assert dialog.locator('[data-setup-view=voice] [aria-hidden=true]').inner_text() == '✓'
+    assert dialog.locator('[data-setup-view=voice] [data-icon=ready]').is_visible()
     assert dialog.locator('[data-setup-state=ai]').inner_text() == 'Ulanmagan'
+    assert dialog.locator('[data-setup-view=ai] [data-icon=attention]').is_visible()
     dialog.locator('[data-setup-view=voice]').click()
     state['hermes_install'] = {'phase':'running','completed':3,'total':9,'message':'Python muhitini tayyorlash'}
     dialog.get_by_text('33% · 3/9 bosqich').wait_for()
@@ -207,8 +228,8 @@ def check(browser, platform):
     page.get_by_text('Ruxsatlar tekshirildi.').wait_for()
     assert dialog.get_by_role('checkbox',name='Kursor va klaviatura').is_checked()
     next_step.click()
-    page.get_by_role('heading',name='Ovoz va Telegram').wait_for()
-    assert page.locator('#setup-progress [aria-current=step]').inner_text() == '3. Ovoz va Telegram'
+    dialog.get_by_role('heading',name='Ulanishlar').wait_for()
+    assert page.locator('#setup-progress [aria-current=step]').inner_text() == '3. Ulanishlar'
     assert next_step.is_enabled()
     page.screenshot(path=SCREEN.with_stem(f'connections-{platform}'))
     page.set_viewport_size({'width':360,'height':560})
@@ -237,7 +258,7 @@ def check(browser, platform):
     assert key.input_value() == ''
     back.click()
     assert dialog.locator('[data-setup-state=voice]').inner_text() == 'Ulangan'
-    assert dialog.locator('[data-setup-view=voice] [aria-hidden=true]').inner_text() == '✓'
+    assert dialog.locator('[data-setup-view=voice] [data-icon=ready]').is_visible()
     dialog.locator('[data-setup-view=bot]').click()
     page.get_by_label('Bot tokeni',exact=True).fill('fixture-only')
     page.get_by_role('button',name='Bot tokenini tekshirish').click()
@@ -259,8 +280,11 @@ def check(browser, platform):
     telegram = dialog.get_by_role('checkbox',name='Telegram akkaunt xizmatini shu kompyuterda ishga tushirish')
     assert telegram.is_checked()
     telegram.uncheck()
+    state['google_services'] = ['gmail']
+    page.wait_for_function("document.querySelector('[data-setup-state=accounts]').textContent === 'Ulangan'")
+    assert dialog.locator('[data-setup-view=accounts] [data-icon=ready]').is_visible()
+    assert dialog.locator('[data-setup-view=instagram] [data-icon=attention]').is_visible()
     dialog.locator('[data-setup-view=accounts]').click()
-    dialog.get_by_text('Gmail, Google Calendar va Sheets').click()
     dialog.get_by_role('button',name='Google hisobini ulash').click()
     dialog.get_by_role('button',name='Google kirish sahifasini ochish').wait_for()
     dialog.get_by_role('button',name='Google kirishini bekor qilish').click()
@@ -276,6 +300,21 @@ def check(browser, platform):
     page.reload()
     page.wait_for_function("document.body.dataset.setupReady === 'true'")
     assert not dialog.is_visible()
+    page.locator('#navigation a[href="#settings"]').click()
+    permission = page.locator('[data-desktop-connection=permissions]')
+    permission.locator('[data-icon=ready]').wait_for()
+    assert permission.locator('strong').evaluate("(node) => parseFloat(getComputedStyle(node).fontSize) >= 16")
+    assert permission.evaluate('(node) => node.closest(".setup-connection").offsetHeight >= 44')
+    page.screenshot(path=SCREEN.with_stem(f'settings-{platform}'))
+    page.set_viewport_size({'width':360,'height':560})
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    permission.focus()
+    page.keyboard.press('Enter')
+    dialog.get_by_role('heading', name='Kompyuter ruxsatlari').wait_for()
+    page.keyboard.press('Escape')
+    assert permission.evaluate('(node) => node === document.activeElement')
+    page.set_viewport_size({'width':1280,'height':850})
+    page.locator('#navigation a[href="#agent"]').click()
     page.evaluate("window.dispatchEvent(new Event('setup-telegram-account'))")
     dialog.get_by_role('button',name='Telegram xizmatini ishga tushirish').click()
     dialog.wait_for(state='hidden')
@@ -333,6 +372,37 @@ def check(browser, platform):
     answer.get_by_role('button',name='Tinglash').click()
     answer.get_by_role('button',name='To‘xtatish').click()
     assert 'chat-speak' in events and 'chat-voice-finish' in events
+    page.set_viewport_size({'width':1280,'height':850})
+    page.locator('#navigation a[href="#settings"]').click()
+    page.locator('[data-desktop-connection=instagram]').click()
+    dialog.get_by_role('heading', name='Instagram studiyasi').wait_for()
+    dialog.get_by_label('Meta tokeni').fill('fixture-token')
+    dialog.get_by_role('button',name='Ulanishni tekshirish va saqlash').click()
+    dialog.get_by_text('@fixture_brand', exact=True).wait_for()
+    dialog.get_by_role('button',name='Nashr',exact=True).click()
+    dialog.get_by_label('Media havolasi').fill('https://example.com/photo.jpg')
+    dialog.get_by_label('Post yoki Reel matni').fill('Tasdiqlanadigan matn')
+    dialog.get_by_role('button',name='Nashr uchun tayyorlash').click()
+    dialog.get_by_text('Qoralama tayyorlandi',exact=False).wait_for()
+    assert 'setup-instagram-finish' not in events
+    dialog.get_by_role('button',name='Instagram’da e’lon qilish').click()
+    dialog.get_by_role('button',name='Instagram’dagi nashrni ochish').wait_for()
+    dialog.get_by_role('button',name='Izohlar',exact=True).click()
+    dialog.locator('[name=comment-media]').select_option('123')
+    dialog.get_by_role('button',name='Izohlarni ko‘rish').click()
+    dialog.get_by_text('Narx qancha?').wait_for()
+    dialog.get_by_text('Avtomatik javob',exact=True).click()
+    dialog.get_by_label('Kalit so‘z yoki ibora').fill('narx')
+    dialog.get_by_label('Ommaviy javob matni',exact=True).fill('Narxlar saytimizda.')
+    dialog.get_by_role('button',name='Shu post uchun avtojavobni yoqish',exact=True).click()
+    dialog.get_by_text('Avtojavob yangi izohlar uchun yoqildi.',exact=True).wait_for()
+    page.screenshot(path=SCREEN.with_stem(f'instagram-{platform}'))
+    dialog.get_by_role('button',name='Montaj',exact=True).click()
+    assert dialog.get_by_role('button',name='Montaj',exact=True).get_attribute('aria-pressed') == 'true'
+    assert not dialog.locator('[data-ig-feedback]').is_visible()
+    page.set_viewport_size({'width':360,'height':560})
+    assert dialog.evaluate('(el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight')
+    page.screenshot(path=SCREEN.with_stem(f'instagram-{platform}-compact'))
     assert not errors, errors
     page.close()
 

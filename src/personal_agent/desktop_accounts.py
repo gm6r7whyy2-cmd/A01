@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 import aiohttp
 from aiohttp import web
 
-from .setup_wizard import private_json, save_secret
+from .setup_wizard import private_json
 from .voice_common import STATE
 
 GOOGLE_SCOPES = {
@@ -38,17 +38,8 @@ async def request(url, *, key=None, data=None, params=None, service):
 
 
 async def instagram(key=None):
-    candidate = key or os.environ.get('INSTAGRAM_ACCESS_TOKEN')
-    if not candidate:
-        raise ValueError('Professional Instagram tokenini kiriting.')
-    data = await request('https://graph.instagram.com/v25.0/me', key=candidate,
-        params={'fields': 'user_id,username,followers_count,follows_count,media_count'}, service='Instagram')
-    media = await request('https://graph.instagram.com/v25.0/me/media', key=candidate,
-        params={'fields':'media_type,timestamp,like_count,comments_count,permalink','limit':5}, service='Instagram')
-    data['recent_posts'] = media.get('data', [])
-    if key:
-        save_secret('INSTAGRAM_ACCESS_TOKEN', key)
-    return data
+    from .instagram import profile_snapshot
+    return await profile_snapshot(key)
 
 
 def google_record():

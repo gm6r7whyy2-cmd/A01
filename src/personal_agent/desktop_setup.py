@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .desktop_accounts import google_connect, google_read, google_record, instagram, request
+from .desktop_accounts import google_connect, google_read, google_record, request
 from . import openrouter_audio
 from .setup_wizard import AUTH_HOSTS, HermesConfigurationError, SetupWizard, save_secret
 from .voice_common import (APP_HOME, CONFIG, HERMES_HOME, configured_secret, find_hermes,
@@ -102,7 +102,10 @@ def gemini_connection_error(error):
 
 class DesktopSetup:
     def __init__(self, window):
+        from .instagram_studio import Studio
+
         self.window = window
+        self.instagram = Studio(window)
         self.wizard = SetupWizard()
         self.pending_bot = None
         self.google = {}
@@ -119,11 +122,14 @@ class DesktopSetup:
         self.ai_lock = asyncio.Lock()
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self.loop.run_forever, daemon=True).start()
+        asyncio.run_coroutine_threadsafe(self.instagram.begin(), self.loop)
 
     def invoke(self, action, data):
         call = asyncio.run_coroutine_threadsafe(self.handle(action, data), self.loop)
         try:
-            return call.result({'ai-install':1650, 'ai-connect':300, 'ai-model':120, 'google':300}.get(action, 80))
+            return call.result({'ai-install':1650, 'ai-connect':300, 'ai-model':120, 'google':300,
+                                'instagram-render': 490, 'instagram-prepare': 285,
+                                'instagram-plan': 270}.get(action, 80))
         except TimeoutError:
             call.cancel()
             raise ValueError('Amal uchun ajratilgan vaqt tugadi. Qayta urinib ko‘ring.') from None
@@ -136,6 +142,7 @@ class DesktopSetup:
             self.loop.call_soon_threadsafe(self.loop.stop)
 
     async def cleanup(self):
+        await self.instagram.close()
         if self.ai_check_task and not self.ai_check_task.done():
             self.ai_check_task.cancel()
             await asyncio.gather(self.ai_check_task, return_exceptions=True)
@@ -188,7 +195,7 @@ class DesktopSetup:
             'voice_ready':bool(CONFIG.get('desktop_voice_verified') and voice_key),
             'telegram_voice_ready':bool(os.environ.get('OPENROUTER_API_KEY' if chat_provider == 'openrouter' else 'GEMINI_API_KEY')),
             'bot':record().get('username', ''), 'bot_running':running, 'bot_vps':CONFIG.get('desktop_bot_on_vps'),
-            'instagram':bool(os.environ.get('INSTAGRAM_ACCESS_TOKEN')),
+            'instagram':bool(configured_secret('INSTAGRAM_ACCESS_TOKEN')),
             'google_services':google_record().get('services', []), 'google':self.google,
             'deploy':self.deploy}
 
@@ -794,7 +801,8 @@ class DesktopSetup:
         if action == 'telegram-verify': return await self.wizard.telegram_verify(data)
         if action == 'telegram-owner': return await self.wizard.telegram_owner(data['username'])
         if action == 'telegram-cancel': await self.wizard.disconnect_telegram(); return {}
-        if action == 'instagram': return await instagram(key)
+        if action.startswith('instagram-'):
+            return await self.instagram.handle(action.removeprefix('instagram-'), data)
         if action == 'google': return await self.google_start(data['services'])
         if action == 'google-cancel':
             if self.google_task and not self.google_task.done():

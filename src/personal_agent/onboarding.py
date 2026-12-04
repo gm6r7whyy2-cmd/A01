@@ -28,6 +28,7 @@ def command_prefix():
 
 def install_skill():
     install_office_skill()
+    install_instagram_skills()
     skill=HERMES_HOME/'skills/hpa-personal-agent/SKILL.md';skill.parent.mkdir(parents=True,exist_ok=True)
     prefix = command_prefix()
     body=f'''---
@@ -137,6 +138,17 @@ Payments, destructive actions, security changes and sensitive disclosures requir
         from .wiki_store import atomic
         atomic(skill,body)
     return str(skill)
+
+
+def install_instagram_skills():
+    from .wiki_store import atomic
+
+    source = Path(__file__).with_name('instagram_skills')
+    for name in ('instagram-smm', 'instagram-reel-editor'):
+        folder = HERMES_HOME / 'skills' / name
+        folder.mkdir(parents=True, exist_ok=True)
+        instructions = (source / name / 'SKILL.md').read_text(encoding='utf-8')
+        atomic(folder / 'SKILL.md', instructions.replace('{{A01}}', command_prefix()))
 
 
 def install_office_skill():

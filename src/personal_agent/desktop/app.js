@@ -17,6 +17,7 @@ const paths = {
   refresh:'M20 10a8 8 0 0 0-14-5L3 8 M3 3v5h5 M4 14a8 8 0 0 0 14 5l3-3 M21 21v-5h-5',
   chevron:'m9 5 7 7-7 7', left:'m15 5-7 7 7 7', down:'m6 9 6 6 6-6',
   check:'m5 12 4 4L19 6', close:'m6 6 12 12 M6 18 18 6',
+  alert:'M12 5v9 M12 19h.01',
   clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M12 7v5l3 2',
   search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z m5 12 6 6',
   info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M12 11v6 M12 7h.01',
@@ -369,7 +370,7 @@ function settingsPage(){
 function settingsSidebar(){
   const profile = snap();
   return `<aside class="settings-sidebar" aria-label="Qo‘shimcha sozlamalar">
-    ${profile ? settingsConnections() : ''}
+    ${settingsConnections()}
     <section class="panel settings-panel" aria-labelledby="settings-shortcuts">
       <header class="panel-head"><h2 id="settings-shortcuts">Qisqa yo‘llar</h2></header>
       <nav class="settings-shortcuts" aria-labelledby="settings-shortcuts">
@@ -391,7 +392,7 @@ function settingsSidebar(){
 }
 
 function settingsLayout(main){
-  return `<div class="settings-layout">${main}${settingsSidebar()}</div>`;
+  return `<div class="settings-layout">${settingsSidebar()}${main}</div>`;
 }
 
 function logsPage(){const logs=(snap().logs||[]).filter(line=>state.logFilter!=='errors'||/ERROR|WARNING/.test(line));return `<section class="panel"><div class="panel-head"><div><h2>Xizmat qaydlari</h2><p>Oxirgi 80 ta qayd · ${state.env==='local'?'shu kompyuter':'VPS server'}</p></div><div><label class="screenreader" for="log-filter">Jurnal filtri</label><select class="search-input" style="padding:8px 12px" id="log-filter"><option value="all">Barcha qaydlar</option><option value="errors" ${state.logFilter==='errors'?'selected':''}>Xato va ogohlantirishlar</option></select></div></div><div class="panel-body">${logs.length?`<div class="log-view">${esc(logs.join('\n'))}</div>`:empty('Bu filtrda qayd yo‘q','Xizmat ishlaganida uning qaydlari shu yerda ko‘rinadi.',null,null,'log',true)}</div></section>`;}
@@ -422,6 +423,7 @@ function render(){
     setMarkup(page, settings ? settingsLayout(record?.configured===false
       ? empty('VPS server sozlanmagan','Sozlamalarni ko‘rish uchun “Shu kompyuter” muhitini tanlang.',null,null,'server')
       : fallback) : fallback);
+    if(settings) window.updateDesktopConnectionStatuses?.();
     delete page.dataset.view;
     return;
   }
@@ -439,7 +441,10 @@ function render(){
     const html=({overview,projects:projectPage,tasks:tasksPage,calendar:calendarPage,memory:memoryPage,calls:callsPage,settings:()=>settingsLayout(settingsPage()),logs:logsPage})[state.page]();
     setMarkup(page,html,settings&&page.dataset.view===view);
     page.dataset.view = view;
-    if(settings) updateHindsightStatus();
+    if(settings) {
+      updateHindsightStatus();
+      window.updateDesktopConnectionStatuses?.();
+    }
   } catch (error) {
     delete page.dataset.view;
     setMarkup(page, empty('Sahifa ochilmadi','Ma’lumotni yangilab qayta urinib ko‘ring.','refresh','Yangilash','info'));
