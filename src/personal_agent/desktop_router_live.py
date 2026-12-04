@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from . import openrouter_audio as router
+from .desktop_wake import GREETING, is_farewell
 from .voice_notes import convert_audio, speech_audio, speech_chunks, wav_bytes
 
 
@@ -103,7 +104,13 @@ class RouterConversation:
         if not text:
             return
         self.live.log('user', text)
+        if is_farewell(text):
+            self.live.log('action', 'Suhbat ovozli buyruq bilan yakunlandi')
+            return False
         reply = await self.answer(text)
+        await self.speak(reply)
+
+    async def speak(self, reply):
         self.live.log('assistant', reply)
         for chunk in speech_chunks(reply, maximum=320):
             content, mime = await speech_audio(chunk, router=True, config=self.settings, key=self.key)
@@ -118,6 +125,9 @@ class RouterConversation:
         buffer = UtteranceBuffer()
         turn = None
         try:
+            if self.live.greeting:
+                self.live.log('user', GREETING)
+                turn = asyncio.create_task(self.speak('Salom! Eshityapman.'))
             while True:
                 data = self.audio.pop_audio()
                 if self.audio.barge_in:
@@ -129,7 +139,8 @@ class RouterConversation:
                         turn.cancel()
                         self.audio.interrupt()
                     try:
-                        await turn
+                        if await turn is False:
+                            return
                     except asyncio.CancelledError:
                         if asyncio.current_task().cancelling():
                             raise

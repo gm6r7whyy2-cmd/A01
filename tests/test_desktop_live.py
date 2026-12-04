@@ -157,11 +157,13 @@ def test_model_permissions(mode):
     assert ('desktop_action' in names) == (mode == 'control')
     assert ('open_url' in names) == (mode == 'control')
     assert ('open_app' in names) == (mode == 'control')
+    assert ('play_youtube' in names) == (mode == 'control')
     assert ('show_screen' in names) == (mode != 'voice')
 
 
 @pytest.mark.asyncio
 async def test_browser_and_program_launch_tools_respect_control_mode(monkeypatch):
+    monkeypatch.setitem(live.CONFIG, 'desktop_permissions', {'screen': True, 'control': True})
     agent = live.DesktopLive(Mock())
     open_site = Mock(return_value={'sent':'open_url'})
     open_program = Mock(return_value={'sent':'open_app'})
@@ -196,8 +198,40 @@ def test_browser_and_named_windows_apps_are_launched_without_shell_arguments(mon
     assert start.call_count == 2
 
 
+def test_youtube_search_and_watch_link(monkeypatch):
+    search = Mock(return_value=SimpleNamespace(stdout='Olu07fLkfpo\n'))
+    browser = Mock(return_value={'sent': 'open_url'})
+    monkeypatch.setattr(controls.subprocess, 'run', search)
+    monkeypatch.setattr(controls, 'open_url', browser)
+    assert controls.play_youtube('O‘zbek musiqa')['sent'] == 'play_youtube'
+    assert search.call_args.args[0][-1] == 'ytsearch1:O‘zbek musiqa'
+    browser.assert_called_once_with('https://www.youtube.com/watch?v=Olu07fLkfpo&autoplay=1')
+    controls.play_youtube('https://youtu.be/Olu07fLkfpo')
+    search.assert_called_once()
+    with pytest.raises(ValueError, match='video havolasini'):
+        controls.play_youtube('https://unrelated.example/watch?v=Olu07fLkfpo')
+
+
+async def test_spoken_farewell_ends_realtime_stream():
+    agent = live.DesktopLive(Mock())
+    audio = Mock()
+
+    class Connection:
+        async def receive(self):
+            for word in ('Suhbatni', ' yakunla.'):
+                yield types.LiveServerMessage(server_content=types.LiveServerContent(
+                    input_transcription={'text': word}))
+            yield types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True))
+            raise AssertionError('The socket should have stopped reading after the farewell.')
+
+    await agent._receive(Connection(), audio, asyncio.Queue())
+    audio.interrupt.assert_called_once()
+    assert 'yakunlandi' in agent.events[-1]['text']
+
+
 @pytest.mark.asyncio
 async def test_named_controls_keep_the_selected_window_between_read_and_press(monkeypatch):
+    monkeypatch.setitem(live.CONFIG, 'desktop_permissions', {'screen': True, 'control': True})
     from personal_agent import desktop_accessibility
     agent = live.DesktopLive(Mock())
     agent.mode = 'control'
@@ -217,6 +251,7 @@ async def test_named_controls_keep_the_selected_window_between_read_and_press(mo
 
 @pytest.mark.asyncio
 async def test_dispatch_checks_permission_screen_freshness_and_stop(monkeypatch):
+    monkeypatch.setitem(live.CONFIG, 'desktop_permissions', {'screen': True, 'control': True})
     agent = live.DesktopLive(Mock())
     action = types.FunctionCall(id='click1', name='desktop_action', args={'action': 'click', 'x': 100, 'y': 100})
     execute = Mock(return_value={'sent': 'click'})
@@ -228,6 +263,10 @@ async def test_dispatch_checks_permission_screen_freshness_and_stop(monkeypatch)
             await agent._tool(action)
     agent.mode = 'control'
     assert await agent._tool(action) == {'sent': 'click'}
+    monkeypatch.setitem(live.CONFIG, 'desktop_permissions', {'screen': True, 'control': False})
+    with pytest.raises(ValueError, match='ruxsatlarini'):
+        await agent._tool(action)
+    monkeypatch.setitem(live.CONFIG, 'desktop_permissions', {'screen': True, 'control': True})
     with pytest.raises(ValueError):
         await agent._tool(action)
     agent.stop()
@@ -238,6 +277,7 @@ async def test_dispatch_checks_permission_screen_freshness_and_stop(monkeypatch)
 
 @pytest.mark.asyncio
 async def test_live_stream_keeps_audio_and_tools_on_one_connection(monkeypatch):
+    monkeypatch.setitem(live.CONFIG, 'desktop_permissions', {'screen': True, 'control': True})
     agent = live.DesktopLive(Mock())
     agent.mode = 'control'
     microphone = b'\x01\x00' * 160

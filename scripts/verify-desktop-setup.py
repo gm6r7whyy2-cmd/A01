@@ -45,6 +45,8 @@ def check(browser, platform):
                              hermes_install={'phase':'ready','completed':9,'total':9})
         elif action == 'setup-permission':
             state['permissions'][data['name']] = True
+        elif action == 'setup-permission-all':
+            state['permissions'].update(microphone=True, screen=True, control=True)
             result = state
         elif action == 'setup-ai-connect':
             if data['provider'] == 'openrouter':
@@ -199,8 +201,14 @@ def check(browser, platform):
     dialog.get_by_role('button',name='Modelni saqlash').click()
     page.get_by_text('Standart model saqlandi.').wait_for()
     next_step.click()
+    page.get_by_role('heading',name='Kompyuter ruxsatlari').wait_for()
+    assert page.locator('#setup-progress [aria-current=step]').inner_text() == '2. Kompyuter ruxsatlari'
+    dialog.get_by_role('button',name='Kompyuter ruxsatlarini tekshirish').click()
+    page.get_by_text('Ruxsatlar tekshirildi.').wait_for()
+    assert dialog.get_by_role('checkbox',name='Kursor va klaviatura').is_checked()
+    next_step.click()
     page.get_by_role('heading',name='Ovoz va Telegram').wait_for()
-    assert page.locator('#setup-progress [aria-current=step]').inner_text() == '2. Ovoz va Telegram'
+    assert page.locator('#setup-progress [aria-current=step]').inner_text() == '3. Ovoz va Telegram'
     assert next_step.is_enabled()
     page.screenshot(path=SCREEN.with_stem(f'connections-{platform}'))
     page.set_viewport_size({'width':360,'height':560})
@@ -212,8 +220,10 @@ def check(browser, platform):
     dialog.get_by_role('button',name=settings).click()
     page.wait_for_function("!document.querySelector('#setup-panel').hasAttribute('aria-busy')")
     assert 'setup-permission-settings' in events
-    page.get_by_role('checkbox',name='Mikrofon',exact=True).check()
+    wake = page.get_by_role('checkbox',name='Qarsak bilan uyg‘otish',exact=True)
+    wake.click()
     page.get_by_text('Ruxsat tekshirildi.').wait_for()
+    assert wake.is_checked()
     back.click()
     dialog.locator('[data-setup-view=voice]').click()
     key = dialog.get_by_label('Jonli ovoz API kaliti',exact=True)
@@ -333,6 +343,7 @@ def check(browser, platform):
     page.add_init_script('window.pywebview={api:{invoke:(a,b)=>window.fixtureBridge(a,b)}}')
     page.goto(URL)
     page.locator('#first-setup').click()
+    page.get_by_role('button',name='Davom etish').click()
     page.get_by_role('button',name='A01’ni ochish').click()
     page.locator('#desktop-setup').wait_for(state='hidden')
     assert finished[-1] == {'start_bot': False, 'start_telegram': False}

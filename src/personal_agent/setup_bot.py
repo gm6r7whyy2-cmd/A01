@@ -238,6 +238,15 @@ async def handle_message(client, token, state, msg, run_task):
 
     from .workflows import Workflows
     from .desktop_rpc import scheduler_snapshot
+    from . import telegram_desktop
+
+    desktop = private and msg.get('from', {}).get('id') == owner and not msg.get('forward_origin')
+    if desktop and msg.get('text'):
+        request = body if command == '/kompyuter' else telegram_desktop.command(text)
+        if request is not None:
+            if scheduler_snapshot().get('paused'):
+                return await send('Agent pauzada.')
+            return await send(await telegram_desktop.submit(request, sent_at=msg.get('date', 0)))
     rules = []
     if group and state.get('bot_id') and not msg.get('from', {}).get('is_bot'):
         store = Workflows()
@@ -306,7 +315,7 @@ async def handle_message(client, token, state, msg, run_task):
             return await send('Yo‘naltirilgan xabar manba sifatida saqlandi.')
         return
     elif command == '/start' and not msg.get('forward_origin'):
-        return await send('Yordamchi ulandi. Savol yozing, fayl yuboring yoki /bilim matn orqali xotiraga ma’lumot qo‘shing.')
+        return await send('Yordamchi ulandi. Savol yozing, /bilim bilan ma’lumot saqlang yoki /kompyuter buyrug‘ini yuboring.')
     elif text.casefold().rstrip('!.') == 'salom' and not media_message(msg):
         return await send('Salom! Qanday yordam bera olaman?')
     elif command == '/bilim' and not msg.get('forward_origin'):
@@ -333,6 +342,9 @@ async def handle_message(client, token, state, msg, run_task):
                     text = await transcribe(path)
                     if not text:
                         return await send('Ovozli xabardagi gap aniqlanmadi.')
+                    request = telegram_desktop.command(text) if desktop else None
+                    if request is not None and not scheduler_snapshot().get('paused'):
+                        return await send(await telegram_desktop.submit(request, sent_at=msg.get('date', 0)))
                     return await respond(text, voice=True)
                 if private:
                     if text and not msg.get('forward_origin'):

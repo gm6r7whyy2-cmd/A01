@@ -30,8 +30,9 @@ def verify(browser, url, width, height, device):
     assert page.locator('link[rel="icon"]').get_attribute('href') == './assets/mark.png'
     assert not page.locator('html').evaluate("(html) => html.classList.contains('scroll-ready')")
     news = page.get_by_role('region', name='A01 yangiliklari')
-    assert news.get_by_text('Telegram bot va qo‘ng‘iroqlar', exact=True).is_visible()
-    assert news.get_by_text('Vazifa fayllari', exact=True).is_visible()
+    assert news.get_by_text('Ovoz orqali kompyuterni boshqarish', exact=True).is_visible()
+    assert news.get_by_text('Qarsak bilan jonli suhbat', exact=True).is_visible()
+    assert news.get_by_text('Telegram orqali ish stoli', exact=True).is_visible()
     assert news.get_by_role('link').get_attribute('href').endswith('/releases/latest')
     assert page.get_by_role('link', name='macOS Intel va Apple Silicon · DMG').get_attribute('href').endswith('A01-macOS.dmg')
     first_download = page.locator('.hero .actions a').first

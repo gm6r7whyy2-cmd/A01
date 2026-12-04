@@ -44,9 +44,13 @@ class RealtimeSession:
         self.pending_image = None
         self.pending_calls = set()
 
-    async def send_realtime_input(self, *, audio=None, video=None):
+    async def send_realtime_input(self, *, audio=None, video=None, text=None):
         if video is not None:
             self.pending_image = video.data
+        elif text is not None:
+            await self.socket.send_json({'type': 'conversation.item.create', 'item': {
+                'type': 'message', 'role': 'user', 'content': [{'type': 'input_text', 'text': text}]}})
+            await self.socket.send_json({'type': 'response.create'})
         else:
             await self.socket.send_json({'type': 'input_audio_buffer.append',
                                          'audio': base64.b64encode(audio.data).decode('ascii')})
@@ -93,7 +97,7 @@ class RealtimeSession:
                 elif kind == 'response.output_audio_transcript.delta':
                     msg.server_content.output_transcription = NS(text=event['delta'])
                 elif kind == 'conversation.item.input_audio_transcription.completed':
-                    msg.server_content.input_transcription = NS(text=event.get('transcript', ''))
+                    msg.server_content.input_transcription = NS(text=event.get('transcript', ''), finished=True)
             else:
                 continue
             yield msg

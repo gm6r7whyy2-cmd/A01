@@ -345,6 +345,12 @@
     active = ['connecting','live','stopping'].includes(result.phase);
     displayMark(result.mark_id || 0);
     restingLabel = (labels[result.phase] || labels.idle) + (active ? (result.environment === 'server' ? ' · VPS' : ' · Shu kompyuter') : '');
+    const mode = active ? result.mode : result.suggested_mode;
+    document.querySelector('#live-detail').textContent = result.wake_listening && !active
+      ? 'Qarsak chaling va «Salom, Agent 01» deng.'
+      : mode === 'control' ? 'Kompyuter boshqaruvi yoqilgan.'
+      : mode === 'screen' ? 'Ekran ko‘rinadi. Boshqaruvni ruxsatlardan yoqing.'
+      : 'Ovoz rejimi. Kompyuterni boshqarish uchun ruxsat bering.';
     stage.dataset.phase = result.phase;
     if (streamActive && result.muted) restingLabel = 'Mikrofon o‘chiq';
     else if (streamActive && result.echo_blocked) restingLabel = 'Mikrofon vaqtincha pauzada';
@@ -360,8 +366,8 @@
     mic.textContent = result.muted ? 'Mikrofonni yoqish' : 'Mikrofonni o‘chirish';
     toggle.disabled = busy || result.phase === 'stopping';
     toggle.textContent = active ? 'Suhbatni yakunlash' : 'Suhbatni boshlash';
-    error.hidden = !result.error;
-    error.textContent = result.error || '';
+    error.hidden = !(result.error || result.wake_error);
+    error.textContent = result.error || result.wake_error || '';
     const transcript = result.events || [];
     const snapshot = JSON.stringify(transcript);
     if (snapshot !== lastEvents) {
@@ -408,6 +414,9 @@
   }
   toggle.addEventListener('click', () => change(active));
   stop.addEventListener('click', () => change(true));
+  document.querySelector('#live-control-setup').addEventListener('click', () => {
+    dispatchEvent(new Event('setup-permissions'));
+  });
   setInterval(async () => {
     if (!window.pywebview?.api || busy || polling || (!active && state.page !== 'agent')) return;
     const version = revision;

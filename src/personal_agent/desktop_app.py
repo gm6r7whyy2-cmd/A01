@@ -287,6 +287,9 @@ class DesktopApi:
                         from .desktop_setup import DesktopSetup
                         self._setup = DesktopSetup(lambda: self._window)
                 result = self._setup.invoke(action[6:], args)
+                if (action == 'setup-permission-off' and args.get('name') in ('microphone', 'screen', 'control')
+                        and self._live.phase in ('live', 'connecting')):
+                    self._live.stop()
                 if action == 'setup-finish' and args.get('start_telegram') is True:
                     return self.invoke('runtime-start', {'environment':'local'})
                 return {'ok':True,'result':result}
@@ -617,6 +620,9 @@ def main():
             time.sleep(.5)
     threading.Thread(target=focus_listener, daemon=True).start()
     closed = threading.Event()
+    from .telegram_desktop import serve
+    api._live.wake.thread.start()
+    threading.Thread(target=serve, args=(closed, api._live), name='a01-telegram-desktop', daemon=True).start()
     def index_local():
         while not closed.is_set():
             try:
@@ -641,6 +647,7 @@ def main():
                       icon=str(icon) if sys.platform in ('win32', 'darwin') else None)
     finally:
         closed.set()
+        api._live.wake.closed.set()
         with api._lock:
             api._closing = True
         api._stop_observations()

@@ -584,19 +584,21 @@ class DesktopSetup:
             with sounddevice.RawInputStream(channels=1, dtype='int16'):
                 pass
         elif name == 'screen':
-            if sys.platform == 'darwin':
-                from Quartz import CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess
-                if not CGPreflightScreenCaptureAccess() and not CGRequestScreenCaptureAccess():
-                    raise ValueError('System Settings’da Screen Recording ruxsatini bering. Ilovani qayta ochish kerak bo‘lishi mumkin.')
-            from .desktop_controls import capture
+            from .desktop_controls import capture, require_desktop_permission
+            require_desktop_permission(name, prompt=True)
             capture()
         elif name == 'control':
-            if sys.platform == 'darwin':
-                from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
-                if not AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt:True}):
-                    raise ValueError('System Settings’da Accessibility ruxsatini bering.')
-            from pynput.keyboard import Controller
-            Controller()
+            from .desktop_controls import require_desktop_permission
+            require_desktop_permission(name, prompt=True)
+            from pynput import keyboard, mouse
+            keyboard.Controller()
+            mouse.Controller()
+        elif name in ('wake', 'telegram_control'):
+            permissions = CONFIG.get('desktop_permissions', {})
+            if name == 'wake' and not permissions.get('microphone'):
+                raise ValueError('Avval mikrofonga ruxsat bering.')
+            if name == 'telegram_control' and not all(permissions.get(key) for key in ('screen', 'control')):
+                raise ValueError('Avval ekran, kursor va klaviaturaga ruxsat bering.')
         else:
             raise ValueError('Noma’lum ruxsat.')
         permissions = dict(CONFIG.get('desktop_permissions', {}))
@@ -691,9 +693,31 @@ class DesktopSetup:
             except ValueError: raise
             except Exception: raise ValueError('Qurilma yoki tizim ruxsati tekshirilmadi. Tizim sozlamalarini oching.') from None
             return self.status()
+        if action == 'permission-all':
+            errors = []
+            for name in ('microphone', 'screen', 'control'):
+                if CONFIG.get('desktop_permissions', {}).get(name):
+                    continue
+                try:
+                    await asyncio.to_thread(self.permission, name)
+                except ValueError as exc:
+                    errors.append(str(exc))
+                except Exception:
+                    labels = {'microphone': 'Mikrofon', 'screen': 'Ekran', 'control': 'Kursor va klaviatura'}
+                    errors.append(labels[name] + ' ruxsati tekshirilmadi.')
+            if errors:
+                raise ValueError(' '.join(errors))
+            return self.status()
         if action == 'permission-off':
             permissions = dict(CONFIG.get('desktop_permissions', {}))
-            permissions[data['name']] = False
+            name = data['name']
+            if name not in ('microphone', 'screen', 'control', 'wake', 'telegram_control'):
+                raise ValueError('Noma’lum ruxsat.')
+            permissions[name] = False
+            if name == 'microphone':
+                permissions['wake'] = False
+            if name in ('screen', 'control'):
+                permissions['telegram_control'] = False
             save_config({'desktop_permissions':permissions})
             return self.status()
         if action in {'permission-settings', 'microphone-settings'}:

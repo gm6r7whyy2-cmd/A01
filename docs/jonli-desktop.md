@@ -76,7 +76,7 @@ Xaritada NASA Blue Marble relyefi, 2016-yilgi Black Marble tungi chiroqlari va N
 
 Windows’da `A01-Setup.exe`ni oching. O‘rnatish tugagach, **A01’ni ochish** tugmasini bosing. Keyingi safar Start menyusidagi **A01** orqali kirasiz. macOS’da arxivdagi `A01.app`ni Applications papkasiga ko‘chiring. Paketlar imzolanmagan. Birinchi ishga tushirishda kerakli kutubxonalar avtomatik yuklanadi. Windows jurnali `%LOCALAPPDATA%\Yordamchi-Desktop\setup.log`, Mac jurnali `~/Library/Application Support/Yordamchi Desktop/launch.log` manzilida.
 
-Birinchi ochilishda **Sozlashni boshlash** tugmasini bosing. Hisobga kirishni brauzerda tasdiqlaganingizdan so‘ng A01 javobni tekshiradi. AI javobi kelmasa, **AI javobini sinash** orqali qayta tekshiring. Mikrofon, ekran va boshqaruv ruxsatlarini kerak bo‘lganda berishingiz mumkin.
+Birinchi ochilishda **Sozlashni boshlash** tugmasini bosing. Hisobga kirishni brauzerda tasdiqlaganingizdan so‘ng A01 javobni tekshiradi. **Kompyuter ruxsatlari** qadamida **Kompyuter ruxsatlarini tekshirish** tugmasi bilan mikrofon, ekran, kursor va klaviaturani tekshiring. Oldin o‘rnatgan bo‘lsangiz, shu bo‘limni A01 yuzi yonidan oching. Windows’da mikrofon uchun desktop ilovalarga ruxsat bering. Mac’da tizim so‘ragan Microphone, Screen Recording va Accessibility ruxsatlarini tasdiqlang. Ekran ruxsati o‘zgargach A01’ni qayta ochish talab qilinishi mumkin.
 
 **Ulanishlar → Ovoz** bo‘limida OpenRouter, Gemini Live yoki OpenAI Realtime xizmatini tanlang. OpenRouter’da bitta kalit bilan jonli suhbat modeli, STT, TTS va gapiruvchi ovozni sozlang. **Chat ovozi → OpenRouter** orqali shu STT, TTS va ovozni chatlarga ham qo‘llang. Gemini Live uchun Google AI Studio, OpenAI Realtime uchun OpenAI Platform kaliti ishlatiladi.
 
@@ -92,7 +92,11 @@ Ilovada VPS’ni tanlasangiz, Linux serverda Docker va Docker Compose tayyor bo�
 | Ekran bo‘yicha maslahat | Asosiy monitor tasvirini ulashish, ochiq oynalarni sanash, kerakli joyni suhbat panelidagi ekran nusxasida belgilatish. |
 | Kursor va klaviatura | Dastur va sayt ochish, brauzerda qidirish, oynani oldinga chiqarish, tugmalarni bosish, sudrash, aylantirish va matn kiritish. Ovoz bilan qayd, eslatma va fon ishini rejalashtirish. |
 
-A01 suhbatni ilovani sozlashda berilgan ruxsatlarga mos ravishda boshlaydi. Sinov uchun «Bloknotni och» yoki «Brauzerda example.com’ni och» deb aytishingiz mumkin.
+A01 suhbatni ilovani sozlashda berilgan ruxsatlarga mos ravishda boshlaydi. Sinov uchun «Bloknotni och», «Brauzerda example.com’ni och» yoki «YouTube’dan musiqa qo‘y» deng. Qo‘shiq nomi yoki YouTube havolasini aytsangiz, A01 shu videoni brauzerda ochadi. Pleyerning avtomatik boshlanishi brauzer sozlamalariga bog‘liq.
+
+**Qarsak bilan uyg‘otish**ni kompyuter ruxsatlaridan yoqing va mahalliy ovoz xizmatini ulang. A01 ochiq turganda bir marta qarsak chaling va uch soniya ichida «Salom, Agent 01» deng. Qarsak qurilmaning o‘zida aniqlanadi. Ibora tekshiruvi uchun qarsakdan keyingi qisqa yozuv ovoz provayderiga yuboriladi. «Xayr», «Ko‘rishguncha» yoki «Suhbatni yakunla» deganda A01 suhbatni yopadi.
+
+**Telegram orqali boshqarish**ni kompyuter ruxsatlaridan yoqing. Mahalliy bot yoki Telegram akkaunt xizmatini ishga tushiring. Buyruqni juftlangan egasining shaxsiy chatidan yuboring. Bitta Telegram akkaunti bilan **Saqlangan xabarlar**ga yozing. A01 ochiq va ish stoli qulfdan ochilgan bo‘lsin. Buyruqlar ro‘yxati uchun `/kompyuter` yuboring. Masalan, `/kompyuter dastur Chrome`, `/kompyuter sayt a01.uz`, `/kompyuter youtube musiqa`, `/kompyuter oynalar` yoki `/kompyuter tugmalar`. Jonli suhbat tugagach Telegram’dan navbatdagi kompyuter buyrug‘ini yuborishingiz mumkin.
 
 Jonli suhbat o‘zbekcha boshlanadi. A01 boshqa tilga faqat suhbatdosh aniq so‘raganda o‘tadi. «Shu javobni inglizcha ayt» deyilsa, keyingi javob yana o‘zbekcha bo‘ladi. «Inglizcha davom et» deyilsa, A01 shu suhbatda inglizcha davom etadi.
 

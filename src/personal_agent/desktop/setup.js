@@ -27,6 +27,11 @@
     ['screen', 'Ekranni ko‘rish', 'Ekrandagi savollarga javob berish'],
     ['control', 'Kursor va klaviatura', 'Ruxsat bergan amallaringizni bajarish'],
   ];
+  const optionalPermissions = [
+    ['wake', 'Qarsak bilan uyg‘otish', 'A01 ochiq turganda qarsak chaling va «Salom, Agent 01» deng. Faqat qarsakdan keyingi qisqa ovoz tanlangan xizmatga yuboriladi.'],
+    ['telegram_control', 'Telegram orqali boshqarish', 'Ulangan egasining shaxsiy Telegram chatidan yoki Saqlangan xabarlardan /kompyuter buyrug‘ini qabul qilish. A01 ochiq, ish stoli qulfdan ochilgan bo‘lsin.'],
+  ];
+  let permissionStep = false;
   let view = 'ai';
   let mode = 'wizard';
   let startServices = {};
@@ -81,8 +86,9 @@
         (mode==='wizard' ? [] : ['ai']).concat(['voice','telegram','bot','permissions','accounts','server']).map(tile).join('') +
         '</ul><div id="setup-start-services" hidden></div>';
     case 'permissions':
-      return '<p>A01 ishlatishi kerak bo‘lgan imkoniyatlarni belgilang.</p>' +
-        permissions.map(permissionCheck).join('') +
+      return '<p>Ovoz orqali kompyuterni boshqarish uchun mikrofon, ekran, kursor va klaviaturaga ruxsat bering.</p>' +
+        action('Kompyuter ruxsatlarini tekshirish','permission-all') +
+        permissions.concat(optionalPermissions).map(permissionCheck).join('') +
         (status.platform==='darwin'
           ? '<p>Mac ruxsat so‘rasa, Privacy &amp; Security bo‘limida Microphone, Screen Recording yoki Accessibility’ni oching.</p>' +
             action('Tizim sozlamalarini ochish','permission-settings')
@@ -206,12 +212,12 @@
     close.textContent = wizard ? 'Keyinroq' : 'Yopish';
     progress.hidden = !wizard;
     [...progress.children].forEach((item, index) => {
-      if (index === (view === 'ai' ? 0 : 1)) item.setAttribute('aria-current','step');
+      if (index === (view === 'ai' ? 0 : view === 'permissions' && permissionStep ? 1 : 2)) item.setAttribute('aria-current','step');
       else item.removeAttribute('aria-current');
     });
     back.hidden = mode === 'single' || (wizard ? view === 'ai' : overview);
-    back.textContent = wizard && overview ? 'AI hisobiga qaytish' : 'Ulanishlarga qaytish';
-    next.hidden = !wizard || (view !== 'ai' && !overview);
+    back.textContent = wizard && (overview || permissionStep) ? 'Oldingi qadam' : 'Ulanishlarga qaytish';
+    next.hidden = !wizard || (view !== 'ai' && !overview && !permissionStep);
     next.textContent = overview ? 'A01’ni ochish' : 'Davom etish';
     dialog.querySelector('footer').hidden = back.hidden && next.hidden;
     panel.innerHTML = content();
@@ -233,7 +239,8 @@
         status.ai_connected ? ['pending','Sinov kerak', ai] : ['off','Ulanmagan', 'Yozish va vazifalar uchun hisobni ulang.'],
       voice: status.voice_ready ? ['ready','Ulangan', voiceName] :
         status.voice_key_present ? ['pending','Sinov kerak', voiceName + ' · Kalit saqlangan'] : ['off','Ulanmagan', voiceName],
-      permissions: allowed.length ? ['ready','Berilgan', allowed.join(' · ')] : ['off','Berilmagan',''],
+      permissions: allowed.length === permissions.length ? ['ready','Berilgan', allowed.join(' · ')] :
+        allowed.length ? ['pending','Qisman berilgan', allowed.join(' · ')] : ['off','Berilmagan',''],
       telegram: status.telegram_connected ? ['ready','Ulangan', [status.telegram_username ? '@' + status.telegram_username : '',
         status.telegram_ready ? 'Xizmat ishlayapti' : status.telegram_running ? 'Xizmat ishga tushmoqda' : 'Xizmat to‘xtagan'].filter(Boolean).join(' · ')] :
         ['off','Ulanmagan',''],
@@ -265,6 +272,11 @@
       (view === 'connections' && (!status.ai_verified || !status.hermes_ready || status.deploy.phase==='working'));
     back.disabled = close.disabled = pending;
     if (view === 'connections') refreshConnections();
+    if (view === 'permissions' && !pending) {
+      panel.querySelectorAll('[data-permission]').forEach(input => {
+        input.checked = !!status.permissions[input.dataset.permission];
+      });
+    }
     const telegramState = panel.querySelector('#setup-telegram-state');
     if (telegramState) {
       telegramState.textContent = status.telegram_ready ? 'Telegram xizmati ishlayapti.' : status.telegram_running ?
@@ -385,8 +397,9 @@
     feedback.textContent = text;
     feedback.toggleAttribute('data-error', error);
   }
-  function navigate(section) {
+  function navigate(section, isPermissionStep = false) {
     view = section;
+    permissionStep = isPermissionStep;
     repairTelegram = section==='telegram' && status.telegram_repair_available && !status.telegram_connected;
     message();
     render(true);
@@ -398,7 +411,9 @@
     try {
       await refresh();
       mode = surface;
-      view = section || (mode==='wizard' && (!status.ai_verified || !status.hermes_ready || aiWaiting()) ? 'ai' : 'connections');
+      view = section || (mode==='wizard'
+        ? (!status.ai_verified || !status.hermes_ready || aiWaiting() ? 'ai' : 'permissions') : 'connections');
+      permissionStep = mode==='wizard' && view==='permissions';
       repairTelegram = view==='telegram' && status.telegram_repair_available && !status.telegram_connected;
       const chosen = aiWaiting() ? (status.auth.provider==='anthropic' ? 'anthropic-subscription' : 'openai-codex') :
         selectedProvider();
@@ -486,9 +501,15 @@
     if(target.dataset.url) {call('open-link',{url:target.dataset.url}).catch(e=>message(e.message,true));return;}
     if(target.dataset.setupView) {navigate(target.dataset.setupView);return;}
     if(target === close) {dialog.close();return;}
-    if(target === back) {navigate(view==='connections' ? 'ai' : 'connections');return;}
+    if(target === back) {
+      if(permissionStep) navigate('ai');
+      else if(view==='connections' && mode==='wizard') navigate('permissions', true);
+      else navigate('connections');
+      return;
+    }
     if(target === next) {
-      if(view==='ai') navigate('connections');
+      if(view==='ai') navigate('permissions', true);
+      else if(permissionStep) navigate('connections');
       else if(view==='connections') {
         const startBot = panel.querySelector('[name=start_bot]')?.checked || (status.bot_running && !status.bot_vps) || false;
         const startTelegram = panel.querySelector('[name=start_telegram]')?.checked || false;
@@ -617,6 +638,9 @@
         fields.media_analysis=panel.querySelector('[name=vps_media]').checked;
         fields.password=read('password');clear('password');
         await call(operation,fields);
+      } else if(operation==='permission-all') {
+        await call(operation);
+        return 'Ruxsatlar tekshirildi.';
       } else {
         await call(operation);
       }
@@ -679,6 +703,7 @@
   addEventListener('setup-connections', () => open('connections'));
   addEventListener('setup-ai-account', () => open('single','ai'));
   addEventListener('setup-voice', () => open('single','voice'));
+  addEventListener('setup-permissions', () => open('connections','permissions'));
   addEventListener('setup-telegram-account', () => open('single','telegram'));
   addEventListener('setup-telegram-bot', () => open('single','bot'));
   window.requireDesktopSetup = async section => {

@@ -2,13 +2,14 @@
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import webbrowser
 from contextlib import ExitStack
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 ACTIONS = ('point', 'click', 'double_click', 'right_click', 'drag', 'scroll', 'type', 'shortcut')
 COMMON_APPS = {'notes':('System32/notepad.exe','TextEdit'), 'calculator':('System32/calc.exe','Calculator'),
@@ -95,6 +96,51 @@ def search_web(query):
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 250:
         raise ValueError('Qidiruv matnini tekshiring.')
     return open_url('https://www.google.com/search?' + urlencode({'q': query.strip()}))
+
+
+def play_youtube(query):
+    if not isinstance(query, str) or not 1 <= len(query.strip()) <= 250:
+        raise ValueError('YouTube uchun qo‘shiq nomi yoki video havolasini kiriting.')
+    query = query.strip()
+    url = urlsplit(query)
+    if url.scheme:
+        if url.scheme not in ('http', 'https'):
+            raise ValueError('YouTube video havolasini tekshiring.')
+        if url.hostname == 'youtu.be':
+            video_id = url.path.lstrip('/')
+        elif url.hostname in ('www.youtube.com', 'youtube.com', 'm.youtube.com'):
+            video_id = parse_qs(url.query).get('v', [''])[0]
+        else:
+            raise ValueError('YouTube video havolasini tekshiring.')
+    else:
+        try:
+            result = subprocess.run([sys.executable, '-m', 'yt_dlp', '--ignore-config', '--no-playlist',
+                '--flat-playlist', '--skip-download', '--socket-timeout', '6', '--retries', '0',
+                '--print', 'id', '--', 'ytsearch1:' + query], capture_output=True, text=True,
+                encoding='utf-8', timeout=18, check=True,
+                creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0)
+        except (OSError, subprocess.SubprocessError):
+            raise ValueError('YouTube qidiruvi ishlamadi. Aniq video havolasini sinab ko‘ring.') from None
+        video_id = result.stdout.strip()
+    if not re.fullmatch(r'[A-Za-z0-9_-]{11}', video_id):
+        raise ValueError('YouTube videosi topilmadi. Aniqroq nom yoki havola yuboring.')
+    result = open_url('https://www.youtube.com/watch?' + urlencode({'v': video_id, 'autoplay': 1}))
+    return {**result, 'sent': 'play_youtube', 'verify': 'Check the player before saying playback started.'}
+
+
+def require_desktop_permission(name, *, prompt=False):
+    if sys.platform not in ('win32', 'darwin'):
+        raise ValueError('Kompyuter boshqaruvi Windows va macOS’da mavjud.')
+    if sys.platform == 'darwin' and name == 'screen':
+        from Quartz import CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess
+        if not CGPreflightScreenCaptureAccess():
+            if prompt:
+                CGRequestScreenCaptureAccess()
+            raise ValueError('System Settings → Privacy & Security → Screen Recording bo‘limida A01’ga ruxsat bering va ilovani qayta oching.')
+    if sys.platform == 'darwin' and name == 'control':
+        from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
+        if not AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: prompt}):
+            raise ValueError('System Settings → Privacy & Security → Accessibility bo‘limida A01’ga ruxsat bering.')
 
 
 def enable_physical_coordinates():

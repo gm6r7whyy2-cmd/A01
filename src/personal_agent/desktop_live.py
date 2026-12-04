@@ -14,6 +14,7 @@ from google import genai
 from google.genai import types
 
 from . import desktop_controls as controls
+from .desktop_wake import GREETING, WakeListener, is_farewell
 from .voice_common import CONFIG, LIVE_VOICE_LANGUAGE
 
 
@@ -84,6 +85,8 @@ def session_config(mode, voice, provider='gemini', *, cameras=False):
              'parameters_json_schema':{'type':'object','properties':{'url':{'type':'string'}}, 'required':['url']}},
             {'name':'search_web','description':'Open browser search results for a query the user asked you to look up. View the results before doing further work.',
              'parameters_json_schema':{'type':'object','properties':{'query':{'type':'string'}}, 'required':['query']}},
+            {'name':'play_youtube','description':'Open a YouTube video for playback when the speaker asks for music or a video. Use the supplied song title, artist, or link. If asked for unspecified music, use a general music query. Verify the player after opening.',
+             'parameters_json_schema':{'type':'object','properties':{'query':{'type':'string'}}, 'required':['query']}},
         ])
         declarations.append({'name': 'press_control', 'description': 'Activate a named button using its ID from read_controls.',
             'parameters_json_schema': {'type': 'object', 'properties': {'id': {'type': 'string'}}, 'required': ['id']}})
@@ -111,7 +114,9 @@ def session_config(mode, voice, provider='gemini', *, cameras=False):
                            'Positive scroll steps go up. Shortcut keys are in press order, e.g. ["ctrl","a"].',
             'parameters_json_schema': {'type': 'object', 'properties': properties, 'required': ['action']}})
     action_instruction = ('Kompyuter boshqaruvi yoqilgan. Sayt ochish uchun open_url, dastur ochish uchun open_app, '
-                          'qidirish uchun search_web amalini darhol chaqir. Buyruqni og‘zaki takrorlab qo‘yish bilan cheklanma. '
+                          'qidirish uchun search_web amalini darhol chaqir. «YouTube’dan musiqa qo‘y» uchun play_youtube ishlat. '
+                          'Pleyer pauzada bo‘lsa, ko‘rinadigan Play tugmasini bos va natijani tekshir. '
+                          'Buyruqni og‘zaki takrorlab qo‘yish bilan cheklanma. '
                           'Keyingi amalni bajarish uchun yangi ekran tasvirini yoki faol oynadagi elementlarni ol. '
                           'Brauzer kerakli tugmani elementlar ro‘yxatida bermasa, show_screen bilan sahifani ko‘r va '
                           'ko‘rinib turgan tugmani desktop_action orqali bos. Oyna fonda bo‘lsa avval uni oldinga chiqar. '
@@ -386,6 +391,9 @@ class DesktopLive:
         self.connected_at = 0.
         self.frame_lock = None
         self.sent_frame_at = 0.
+        self.greeting = False
+        self.desktop_busy = False
+        self.wake = WakeListener(self)
 
     def mouth(self):
         with self.lock:
@@ -409,7 +417,8 @@ class DesktopLive:
                     'speaking': bool(self.mouth()[0]), 'echo_blocked': blocked,
                     'input_peak': self.audio.input_peak if listening and not blocked else 0.,
                     'input_quiet': bool(listening and not blocked and not last_input and time.monotonic() - self.connected_at > 7),
-                    'mark_id': self.mark_id, 'suggested_mode': self.suggested_mode()}
+                    'mark_id': self.mark_id, 'suggested_mode': self.suggested_mode(),
+                    'wake_listening': self.wake.listening, 'wake_error': self.wake.error}
 
     def annotation(self):
         with self.lock:
@@ -422,7 +431,7 @@ class DesktopLive:
             else:
                 self.events.append({'kind': kind, 'text': text[:1400], 'open': continuation})
 
-    def start(self, mode, environment, headphones=False, *, input_device=None, output_device=None):
+    def start(self, mode, environment, headphones=False, *, input_device=None, output_device=None, greeting=False):
         if mode is None:
             mode = self.suggested_mode()
         if mode not in ('voice', 'screen', 'control') or environment not in ('local', 'server'):
@@ -431,9 +440,12 @@ class DesktopLive:
                for device in (input_device, output_device)):
             raise ValueError('Audio qurilmasini qayta tanlang.')
         with self.lock:
+            if self.desktop_busy:
+                raise ValueError('Telegram’dan yuborilgan kompyuter amali bajarilmoqda.')
             if self.thread and self.thread.is_alive():
                 raise ValueError('Oldingi suhbat hali yakunlanmoqda.')
             self.mode, self.environment = mode, environment
+            self.greeting = greeting
             self.headphones = headphones is True
             self.input_device, self.output_device = input_device, output_device
             self.response_in_progress = self.skip_response_audio = False
@@ -478,6 +490,9 @@ class DesktopLive:
 
     def _worker(self):
         try:
+            # The wake listener releases the input stream as soon as phase becomes connecting.
+            with self.wake.microphone:
+                pass
             asyncio.run(self._run())
         except asyncio.CancelledError:
             pass
@@ -499,13 +514,12 @@ class DesktopLive:
                 return
             self.loop, self.task = asyncio.get_running_loop(), asyncio.current_task()
         provider = CONFIG.get('desktop_voice_provider', 'gemini') if self.environment == 'local' else 'gemini'
-        if CONFIG.get('desktop_setup_completed'):
-            allowed = CONFIG.get('desktop_permissions', {})
-            required = {'microphone'} | ({'screen'} if self.mode != 'voice' else set())
-            if self.mode == 'control':
-                required.add('control')
-            if not all(allowed.get(name) for name in required):
-                raise ValueError('Tanlangan rejimga ruxsat berish uchun «Ilovani sozlash» oynasini oching.')
+        allowed = CONFIG.get('desktop_permissions', {})
+        required = {'microphone'} | ({'screen'} if self.mode != 'voice' else set())
+        if self.mode == 'control':
+            required.add('control')
+        if not all(allowed.get(name) for name in required):
+            raise ValueError('Tanlangan rejimga ruxsat berish uchun «Ilovani sozlash» oynasini oching.')
         input_rate = 24000 if provider == 'openai' else 16000
         if provider == 'openai':
             key = os.environ.get('OPENAI_API_KEY')
@@ -524,15 +538,10 @@ class DesktopLive:
             raise ValueError('Sozlash ustasida Gemini Live API kalitini kiriting.')
         audio = Audio(headphones=self.headphones, input_device=self.input_device, output_device=self.output_device)
         with ExitStack() as stack:
-            if sys.platform == 'darwin' and self.mode != 'voice':
-                import Quartz
-                if not Quartz.CGPreflightScreenCaptureAccess():
-                    Quartz.CGRequestScreenCaptureAccess()
-                    raise ValueError('System Settings → Privacy & Security → Screen Recording ruxsatini bering va ilovani qayta oching.')
+            if self.mode != 'voice':
+                controls.require_desktop_permission('screen', prompt=True)
                 if self.mode == 'control':
-                    from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
-                    if not AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True}):
-                        raise ValueError('System Settings → Privacy & Security → Accessibility ruxsatini bering.')
+                    controls.require_desktop_permission('control', prompt=True)
             audio.open(stack, input_rate)
             if self.mode == 'control':
                 from pynput.keyboard import GlobalHotKeys
@@ -562,6 +571,9 @@ class DesktopLive:
                     async with asyncio.timeout(max(1, int(CONFIG['max_call_minutes'])) * 60):
                         await session.run()
                 else:
+                    if self.greeting:
+                        self.log('user', GREETING)
+                        await session.send_realtime_input(text=GREETING)
                     await self._stream(session, audio, input_rate, gemini=provider == 'gemini')
 
     async def _stream(self, session, audio, input_rate=16000, *, gemini=True):
@@ -603,6 +615,8 @@ class DesktopLive:
                 await asyncio.sleep(.015)
 
     async def _frame(self, session, *, reuse_fresh=False):
+        if not CONFIG.get('desktop_permissions', {}).get('screen'):
+            raise ValueError('Ekran ruxsati o‘chirildi.')
         async with self.frame_lock:
             if reuse_fresh and self.frame_time and time.monotonic() - self.frame_time < .75:
                 return
@@ -628,7 +642,10 @@ class DesktopLive:
         if self.cancelled.is_set():
             raise asyncio.CancelledError
         launchers = {'open_app':(controls.open_app, 'app'), 'open_url':(controls.open_url, 'url'),
-                     'search_web':(controls.search_web, 'query')}
+                     'search_web':(controls.search_web, 'query'), 'play_youtube':(controls.play_youtube, 'query')}
+        if self.mode == 'control' and not all(CONFIG.get('desktop_permissions', {}).get(name)
+                                              for name in ('screen', 'control')):
+            raise ValueError('Ekran va boshqaruv ruxsatlarini tekshiring.')
         if call.name in launchers and self.mode == 'control':
             operation, field = launchers[call.name]
             result = await asyncio.to_thread(operation, args.get(field))
@@ -761,6 +778,7 @@ class DesktopLive:
                 types.FunctionResponse(id=call.id, name=call.name, response=result)])
 
     async def _receive(self, session, audio, requests):
+        user_text = ''
         while True:
             received = False
             async for message in session.receive():
@@ -769,6 +787,14 @@ class DesktopLive:
                     self.cancelled_calls.update(message.tool_call_cancellation.ids or [])
                 content = message.server_content
                 if content:
+                    if content.input_transcription and content.input_transcription.text:
+                        user_text = (user_text + content.input_transcription.text)[-400:]
+                    if content.turn_complete or getattr(content.input_transcription, 'finished', False):
+                        if is_farewell(user_text):
+                            audio.interrupt()
+                            self.log('action', 'Suhbat ovozli buyruq bilan yakunlandi')
+                            return
+                        user_text = ''
                     with self.lock:
                         if content.interrupted:
                             audio.interrupt()

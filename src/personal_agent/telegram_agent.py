@@ -187,8 +187,10 @@ class TelegramAgent:
         if event.is_private and event.chat_id != self.service.owner_id:
             return
         forwarded = bool(getattr(event.message,'fwd_from',None))
+        from . import telegram_desktop
+        desktop_request = telegram_desktop.command(event.raw_text or '') if event.is_private and not forwarded else None
         parts = (event.raw_text or '').strip().split(maxsplit=1)
-        if forwarded or len(parts) != 2 or parts[0].casefold() not in ('/yordamchi','/bilim'):
+        if desktop_request is None and (forwarded or len(parts) != 2 or parts[0].casefold() not in ('/yordamchi','/bilim')):
             if not event.is_private and not self.store.data['paused']:
                 await self.capture_group(event,not forwarded)
             elif event.is_private and (forwarded or getattr(event.message,'file',None)):
@@ -200,6 +202,11 @@ class TelegramAgent:
             return
         seen[chat] = event.id
         self.store.save()
+        if desktop_request is not None:
+            if not self.store.data['paused']:
+                result = await telegram_desktop.submit(desktop_request, sent_at=event.message.date.timestamp())
+                await self.notify(result)
+            return
         command, body = parts
         if command.casefold() == '/bilim':
             await asyncio.to_thread(self.knowledge.add_text,'Telegram',body,kind='note',trust='owner',
@@ -253,7 +260,7 @@ class TelegramAgent:
                 return
             if text == "/help":
                 await self.notify("Oddiy xabar yozing — Hermes vazifani bajaradi.\n"
-                    "/call /hangup /status /jobs /missions /memory /pause /resume /new\n"
+                    "/call /hangup /status /jobs /missions /memory /pause /resume /new /kompyuter\n"
                     "Misol: Ertaga 09:00 da menga qo'ng'iroq qil.\n"
                     "Misol: X guruhida uchrashuv vaqtini kelishib, javoblarini kuzat.", event.id)
                 return
@@ -267,6 +274,12 @@ class TelegramAgent:
                 return
             self.store.data["owner_seen_id"] = event.id
             self.store.save()
+            from . import telegram_desktop
+            request = telegram_desktop.command(text) if not getattr(event.message, 'file', None) else None
+            if request is not None:
+                result = await telegram_desktop.submit(request, sent_at=event.message.date.timestamp())
+                await self.notify(result, event.id)
+                return
             self.queue.put_nowait(event.message)
             return
         if not event.is_private and not self.store.data['paused'] and not getattr(event.message,'out',False):
@@ -357,6 +370,12 @@ class TelegramAgent:
                     attachment = await self.download(message.chat_id, message.id)
                     if voice_request:
                         transcript = await self.transcribe(attachment["path"])
+                        from . import telegram_desktop
+                        request = telegram_desktop.command(transcript)
+                        if request is not None:
+                            await self.notify(await telegram_desktop.submit(
+                                request, sent_at=message.date.timestamp()), message.id)
+                            continue
                         if not transcript and not task.strip():
                             await self.notify("Ovozli xabardagi gapni tushunolmadim. Qayta yuboring.", message.id)
                             continue
