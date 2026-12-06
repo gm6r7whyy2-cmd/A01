@@ -84,11 +84,12 @@ function offerTelegramRepair(){
   const issue = !runtime().ready && runtime().setup_issue;
   const requested = state.operation?.telegram_repair && state.operation?.target==='local'
     && state.operation.updated_at!==state.hiddenOperation;
-  if(state.env!=='local' || (!issue && !requested) || (state.page!=='calls' && !requested)){
+  if(state.env==='local' && !issue && !requested){
     offeredTelegramRepair = false;
     return;
   }
-  if(offeredTelegramRepair || document.querySelector('dialog[open]'))return;
+  if(state.env!=='local' || (!requested && (offeredTelegramRepair || state.page!=='calls' || issue?.recorded))
+      || document.querySelector('dialog[open]'))return;
   offeredTelegramRepair = true;
   if(requested){state.hiddenOperation=state.operation.updated_at;renderOperation();}
   window.dispatchEvent(new Event('setup-telegram-account'));

@@ -10,7 +10,8 @@ from urllib.parse import urlparse
 from filelock import FileLock, Timeout
 from telethon import TelegramClient
 from telethon.errors import FloodWaitError, PhoneCodeExpiredError, SessionPasswordNeededError
-from .voice_common import APP_HOME, STATE, CONFIG, TelegramSetupError, find_hermes, hermes_environment, save_config, telegram_api_credentials
+from .voice_common import (APP_HOME, STATE, CONFIG, TelegramSetupError, credentials, find_hermes,
+                           hermes_environment, save_config, telegram_api_credentials)
 
 PROVIDERS = {'openai-codex', 'anthropic'}
 AUTH_HOSTS = {'auth.openai.com', 'claude.ai', 'console.anthropic.com', 'platform.claude.com'}
@@ -70,10 +71,17 @@ class SetupWizard:
     def status(self):
         from .services import telegram_startup_issue
         telegram_issue = telegram_startup_issue(STATE)
+        try:
+            saved = credentials(STATE)
+        except TelegramSetupError:
+            saved = {}
         return {'hermes_installed':find_hermes().is_file(), 'auth':dict(self.auth),
                 'telegram_phase': self.telegram_phase,
                 'telegram_connected':bool(not self.client and CONFIG.get('owner_id') and CONFIG.get('agent_id') and not telegram_issue),
                 'telegram_repair_available':bool(CONFIG.get('owner_id') and CONFIG.get('agent_id') and (STATE/'telegram.session').is_file()),
+                'telegram_issue':telegram_issue,
+                'telegram_credentials_saved':bool(saved),
+                'telegram_phone_saved':bool(saved.get('phone')),
                 'voice_mode':CONFIG.get('setup_voice_mode', 'browser'),
                 'gemini_key_present':bool(os.environ.get('GEMINI_API_KEY')),
                 'completed':bool(CONFIG.get('setup_completed')), 'provider':CONFIG.get('hermes_provider','openai-codex'),
@@ -228,7 +236,7 @@ class SetupWizard:
             await self.ensure_stopped()
             if not self.status()['telegram_repair_available']:
                 raise TelegramSetupError('telegram_session')
-            settings = telegram_api_credentials(data.get('api_id'), data.get('api_hash'))
+            settings = self.telegram_credentials(data)
             from .services import clear_telegram_startup_issue
             try:
                 with FileLock(str(STATE/'runtime.lock'), timeout=0):
@@ -237,9 +245,9 @@ class SetupWizard:
                     try:
                         async with asyncio.timeout(25):
                             await client.connect()
-                            if not await client.is_user_authorized():
-                                raise TelegramSetupError('telegram_session')
                             me = await client.get_me()
+                            if not me:
+                                raise TelegramSetupError('telegram_session')
                             owner = me if me and me.id == CONFIG['owner_id'] else await client.get_entity(CONFIG.get('owner_username') or CONFIG['owner_id'])
                             if (not me or me.bot or owner.bot
                                     or me.id != CONFIG['agent_id'] or owner.id != CONFIG['owner_id']):
@@ -257,21 +265,30 @@ class SetupWizard:
                 raise ValueError('Telegram sessiyasi tekshirilmadi. API ma’lumotlari va internetni tekshiring.') from None
             return {'phase':'connected'}
 
+    def telegram_credentials(self, data):
+        if not data.get('api_id') and not data.get('api_hash'):
+            return credentials(STATE)
+        return telegram_api_credentials(data.get('api_id'), data.get('api_hash'))
+
     async def telegram_code(self, data):
         async with self.lock:
             await self.disconnect_telegram();await self.ensure_stopped()
-            api_id=str(data.get('api_id',''));api_hash=data.get('api_hash','');phone=data.get('phone','')
-            if not api_id.isdigit() or not 1<=int(api_id)<2**31 or not re.fullmatch(r'[a-fA-F0-9]{32}',api_hash) or not re.fullmatch(r'\+[0-9]{7,15}',phone):
-                raise ValueError('API ID, API Hash yoki xalqaro telefon raqamini tekshiring')
+            try:
+                settings = self.telegram_credentials(data)
+            except TelegramSetupError as exc:
+                raise ValueError(str(exc)) from None
+            phone = data.get('phone') or settings.get('phone', '')
+            if not isinstance(phone, str) or not re.fullmatch(r'\+[0-9]{7,15}', phone):
+                raise ValueError('Telefon raqamini +998 kabi xalqaro kod bilan kiriting.')
             self.telegram_lock=FileLock(str(STATE/'runtime.lock'),timeout=0)
             try:
                 self.telegram_lock.acquire()
-                self.client=self.client_factory(str(STATE/'telegram'),int(api_id),api_hash,
+                self.client=self.client_factory(str(STATE/'telegram'),settings['api_id'],settings['api_hash'],
                     device_model='Yordamchi Setup',flood_sleep_threshold=0)
                 await asyncio.wait_for(self.client.connect(),30)
                 self.phone=phone;self.expires=time.monotonic()+600
                 # Keep existing working credentials until login and owner validation both succeed.
-                self.pending_credentials={'api_id':int(api_id),'api_hash':api_hash,'phone':phone}
+                self.pending_credentials={**settings, 'phone':phone}
                 if await self.client.is_user_authorized():
                     me=await self.client.get_me()
                     if getattr(me,'phone',None) and str(me.phone).lstrip('+')!=phone.lstrip('+'):

@@ -10,6 +10,60 @@ from personal_agent import setup_bot, telegram_desktop
 from personal_agent.desktop_wake import ClapGate, is_farewell, is_wake_phrase
 
 
+def test_desktop_starts_only_a_saved_telegram_account(tmp_path, monkeypatch):
+    from personal_agent import voice_common
+    from personal_agent.desktop_app import DesktopApi
+
+    app = object.__new__(DesktopApi)
+    app._home = tmp_path
+    app._schedule_runtime = Mock()
+    state = tmp_path/'data'
+    state.mkdir()
+    config = {'owner_id': 3, 'agent_id': 7}
+    monkeypatch.setattr(voice_common, 'CONFIG', config)
+    app.start_linked_telegram()
+    app._schedule_runtime.assert_not_called()
+    (state/'telegram.session').touch()
+    (state/'telegram.json').touch()
+    app.start_linked_telegram()
+    app._schedule_runtime.assert_called_once_with('local', True, automatic=True)
+    config['desktop_start_telegram'] = False
+    app.start_linked_telegram()
+    assert app._schedule_runtime.call_count == 1
+
+
+def test_automatic_telegram_start_retries_saved_session_without_stopping_vps(tmp_path):
+    from personal_agent.desktop_app import DesktopApi
+
+    app = object.__new__(DesktopApi)
+    app._home = tmp_path
+    (tmp_path/'data').mkdir()
+    app._server_enabled = True
+    app._operation_lock = threading.Lock()
+    app._phase = Mock()
+    app._run = Mock()
+    app._wait = Mock()
+    app._stop = Mock()
+    app._refresh = Mock()
+    local = {'running': False, 'setup_issue': {'code': 'telegram_session', 'recorded': True}}
+    remote = {'running': True}
+
+    def rpc(target, action, *_args, **_kwargs):
+        if action == 'runtime':
+            return local if target == 'local' else remote
+
+    app._rpc = Mock(side_effect=rpc)
+    app._operation_lock.acquire()
+    app._activate('local', True, automatic=True)
+    app._run.assert_not_called()
+    remote['running'] = False
+    app._operation_lock.acquire()
+    app._activate('local', True, automatic=True)
+    app._run.assert_called_once()
+    assert app._run.call_args.args[0][-1] == 'start'
+    app._stop.assert_not_called()
+
+
 def test_clap_and_spoken_phrases():
     gate = ClapGate()
     assert not gate.heard(np.zeros(960, dtype='int16'))

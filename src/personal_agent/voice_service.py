@@ -731,13 +731,26 @@ class Service:
         # Bind before opening the session to prevent duplicate processes.
         await web.TCPSite(runner, "127.0.0.1", CONFIG["control_port"]).start()
         try:
-            await self.client.connect()
-            if not await self.client.is_user_authorized():
+            from telethon.errors import AuthKeyDuplicatedError, UnauthorizedError
+            try:
+                await self.client.connect()
+                me = await self.client.get_me()
+            except (AuthKeyDuplicatedError, UnauthorizedError):
+                raise TelegramSetupError('telegram_session') from None
+            if me is None:
                 raise TelegramSetupError('telegram_session')
-            me = await self.client.get_me()
-            if me is None or me.bot or (CONFIG.get("agent_id") and me.id != CONFIG["agent_id"]):
+            if me.bot or (CONFIG.get("agent_id") and me.id != CONFIG["agent_id"]):
                 raise TelegramSetupError('telegram_identity')
-            owner = await self.client.get_entity(CONFIG.get("owner_id") or CONFIG["owner_username"])
+            owner_id, owner_username = CONFIG.get('owner_id'), CONFIG.get('owner_username')
+            if owner_id == me.id:
+                owner = me
+            else:
+                try:
+                    owner = await self.client.get_entity(owner_id or owner_username)
+                except ValueError:
+                    if not owner_id or not owner_username:
+                        raise
+                    owner = await self.client.get_entity(owner_username)
             if owner.bot:
                 raise TelegramSetupError('telegram_identity')
             if CONFIG.get("owner_id") and owner.id != CONFIG["owner_id"]:

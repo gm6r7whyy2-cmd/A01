@@ -26,6 +26,7 @@ def check(browser, platform):
              'google_services':[],'deploy':{},'router_model':'openrouter/auto',
              'hermes_install':{'phase':'idle'}}
     events = []
+    opened_settings = []
     finished = []
     voice_attempts = 0
     install_attempts = 0
@@ -45,6 +46,8 @@ def check(browser, platform):
                              hermes_install={'phase':'ready','completed':9,'total':9})
         elif action == 'setup-permission':
             state['permissions'][data['name']] = True
+        elif action == 'setup-permission-settings':
+            opened_settings.append(data['name'])
         elif action == 'setup-permission-all':
             state['permissions'].update(microphone=True, screen=True, control=True)
             result = state
@@ -111,6 +114,8 @@ def check(browser, platform):
         elif action == 'setup-telegram-owner':
             assert data['username'] == 'me'
             state.update(telegram_connected=True, telegram_phase='idle')
+        elif action == 'setup-telegram-autostart':
+            state['telegram_autostart'] = data['enabled']
         elif action == 'setup-google':
             state['google'] = {'phase':'waiting', 'url':'https://accounts.google.com/o/oauth2/v2/auth'}
         elif action == 'setup-google-cancel':
@@ -237,10 +242,13 @@ def check(browser, platform):
     page.screenshot(path=SCREEN.with_stem(f'connections-{platform}-compact'))
     page.set_viewport_size({'width':1280,'height':850})
     dialog.locator('[data-setup-view=permissions]').click()
-    settings = 'Tizim sozlamalarini ochish' if platform == 'darwin' else 'Mikrofon sozlamalarini ochish'
-    dialog.get_by_role('button',name=settings).click()
-    page.wait_for_function("!document.querySelector('#setup-panel').hasAttribute('aria-busy')")
-    assert 'setup-permission-settings' in events
+    panes = {'Microphone sozlamalari': 'microphone', 'Screen & System Audio Recording sozlamalari': 'screen',
+             'Accessibility sozlamalari': 'control'} if platform == 'darwin' else {
+                 'Mikrofon sozlamalarini ochish': 'microphone', 'Ovoz qurilmalari sozlamalari': 'sound'}
+    for label in panes:
+        dialog.get_by_role('button', name=label, exact=True).click()
+        page.wait_for_function("!document.querySelector('#setup-panel').hasAttribute('aria-busy')")
+    assert opened_settings == list(panes.values())
     wake = page.get_by_role('checkbox',name='Qarsak bilan uyg‘otish',exact=True)
     wake.click()
     page.get_by_text('Ruxsat tekshirildi.').wait_for()
@@ -272,12 +280,17 @@ def check(browser, platform):
     dialog.get_by_text('Telegram kodi eskirgan. Yangi kod so‘rang.').wait_for()
     dialog.get_by_label('Telegram API ID').fill('12345')
     dialog.get_by_label('Telegram API Hash').fill('a' * 32)
-    dialog.get_by_label('Yordamchi akkauntining telefoni').fill('+15550001111')
+    dialog.get_by_label('Telegram akkauntining telefoni').fill('+15550001111')
     dialog.get_by_role('button',name='Telegram kodini olish').click()
     dialog.get_by_role('button',name='Shu akkauntdan foydalanish').click()
-    dialog.get_by_text('Akkaunt ulandi.',exact=False).wait_for()
+    dialog.get_by_text('Telegram akkaunti ulangan.', exact=False).wait_for()
+    auto = dialog.get_by_role('checkbox', name='A01 ochilganda Telegram akkauntini ishga tushirish')
+    assert auto.is_checked()
+    auto.uncheck()
+    dialog.get_by_text('Telegram ishga tushirish sozlamasi saqlandi.').wait_for()
+    assert state['telegram_autostart'] is False
     back.click()
-    telegram = dialog.get_by_role('checkbox',name='Telegram akkaunt xizmatini shu kompyuterda ishga tushirish')
+    telegram = dialog.get_by_role('checkbox',name='Telegram akkaunt xizmatini hozir ishga tushirish')
     assert telegram.is_checked()
     telegram.uncheck()
     state['google_services'] = ['gmail']
@@ -317,10 +330,8 @@ def check(browser, platform):
     page.locator('#navigation a[href="#agent"]').click()
     page.evaluate("window.dispatchEvent(new Event('setup-telegram-account'))")
     dialog.get_by_role('button',name='Telegram xizmatini ishga tushirish').click()
-    dialog.wait_for(state='hidden')
+    dialog.get_by_text('Telegram xabar va qo‘ng‘iroqlarni qabul qilyapti.').wait_for()
     assert 'runtime-start' in events
-    page.evaluate("window.dispatchEvent(new Event('setup-telegram-account'))")
-    dialog.get_by_text('Telegram xizmati ishlayapti.').wait_for()
     page.keyboard.press('Escape')
     page.evaluate("window.dispatchEvent(new Event('setup-connections'))")
     dialog.locator('[data-setup-view=ai]').click()

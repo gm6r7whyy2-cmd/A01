@@ -45,6 +45,8 @@
   const link = (text,url) => '<button type="button" class="setup-link" data-url="' + esc(url) + '">' + text + '</button>';
   const action = (text, operation, extra='') =>
     '<button type="button" class="button" data-setup-action="' + operation + '" ' + extra + '>' + text + '</button>';
+  const systemSettings = (name, text) => '<button type="button" class="setup-link" data-setup-action="permission-settings" ' +
+    'data-system-pane="' + name + '">' + text + '</button>';
   const field = (title,name,placeholder='',type='text',value='') => '<label>' + title + '<input name="' + name +
     '" type="' + type + '" value="' + esc(value) + '" placeholder="' + esc(placeholder) + '" autocomplete="off"></label>';
   function modelOptions(models, selected) {
@@ -75,16 +77,18 @@
         desktopConnectionRows(mode==='wizard' ? Object.keys(desktopConnections).filter(name => name !== 'ai') :
           Object.keys(desktopConnections)) + '<div id="setup-start-services" hidden></div>';
     case 'permissions':
-      return '<p>Ovoz orqali kompyuterni boshqarish uchun mikrofon, ekran, kursor va klaviaturaga ruxsat bering.</p>' +
-        action('Kompyuter ruxsatlarini tekshirish','permission-all','data-primary') +
+      return (status.platform==='darwin'
+        ? '<p>System Settings → Privacy &amp; Security bo‘limida A01’ga kerakli ruxsatlarni bering. Ekran ruxsatidan keyin A01’ni qayta oching.</p>' +
+          '<div class="setup-system-links">' + systemSettings('microphone','Microphone sozlamalari') +
+          systemSettings('screen','Screen &amp; System Audio Recording sozlamalari') +
+          systemSettings('control','Accessibility sozlamalari') + '</div>'
+        : status.platform==='win32' ? '<p>Windows mikrofon sozlamalarida «Let desktop apps access your microphone» bandini yoqing. Ekran, kursor va klaviatura ruxsatlarini shu oynada yoqing.</p>' +
+          '<div class="setup-system-links">' + systemSettings('microphone','Mikrofon sozlamalarini ochish') +
+          systemSettings('sound','Ovoz qurilmalari sozlamalari') + '</div>'
+        : '') + action('Kompyuter ruxsatlarini tekshirish','permission-all','data-primary') +
         '<div class="setup-permission-list">' + permissions.map(permissionCheck).join('') + '</div>' +
         '<h3>Qo‘shimcha boshqaruv</h3><div class="setup-permission-list">' +
-        optionalPermissions.map(permissionCheck).join('') + '</div>' +
-        (status.platform==='darwin'
-          ? '<p>Mac sozlamalarida A01’ga ruxsat bering va shu oynada ruxsatlarni qayta tekshiring. ' +
-            'Kursor va klaviatura uchun Accessibility bo‘limidan foydalaning. Ekranga ruxsat bergach, A01’ni qayta oching.</p>' +
-            action('Tizim sozlamalarini ochish','permission-settings')
-          : status.platform==='win32' ? action('Mikrofon sozlamalarini ochish','permission-settings') : '');
+        optionalPermissions.map(permissionCheck).join('') + '</div>';
     case 'ai': {
       const defaults = {'openai-codex':'gpt-6.1-terra', anthropic:'claude-sonnet-4-6',
         'anthropic-subscription':'claude-sonnet-4-6', openrouter:status.router_model};
@@ -124,6 +128,9 @@
             openai ? status.openai_voice : status.gemini_voice) +
           (openai ? select('Jonli transkripsiya modeli (STT)', 'live-stt', status.openai_stt_models, status.openai_stt) : '')) +
         action('Jonli ulanishni tekshirish','voice') + permissionCheck(permissions[0]) +
+        (['win32','darwin'].includes(status.platform) ? '<div class="setup-system-links">' +
+          systemSettings('microphone','Mikrofon ruxsati sozlamalari') +
+          systemSettings('sound','Ovoz qurilmalari sozlamalari') + '</div>' : '') +
         '<details id="chat-voice-settings"' + (chatVoice==='openrouter' ? ' open' : '') + '><summary>Chat ovozi</summary>' +
         select('Chat ovozi xizmati', 'chat-voice', ['gemini','openrouter'].map(id=>({id,name:id==='gemini'?'Gemini API':'OpenRouter'})), chatVoice) +
         (chatVoice==='openrouter' ? '<p>Chatlar quyida saqlangan OpenRouter STT, TTS va ovoz tanlovidan foydalanadi.</p>' :
@@ -154,7 +161,9 @@
           ? action(status.bot_running ? 'Botni to‘xtatish' : 'Botni ishga tushirish', status.bot_running ? 'bot-stop' : 'bot-start') : '');
     case 'telegram': {
       const phase = status.telegram_phase;
-      if(status.telegram_connected) return '<p id="setup-telegram-state"></p>' +
+      if(status.telegram_connected) return '<p id="setup-telegram-state" role="status"></p>' +
+        '<label class="setup-check"><input type="checkbox" name="telegram-autostart" ' +
+        (status.telegram_autostart!==false?'checked':'') + '>A01 ochilganda Telegram akkauntini ishga tushirish</label>' +
         (mode!=='wizard' ? action('Telegram xizmatini ishga tushirish','telegram-service-start') : '');
       if(phase==='owner') return '<p>A01’ni qaysi Telegram akkauntidan boshqarishni tanlang.</p>' + action('Shu akkauntdan foydalanish','telegram-self') +
         field('Boshqa akkauntdan boshqarish uchun @username','username') + action('Boshqa egani ulash','telegram-owner') +
@@ -164,13 +173,17 @@
         : '<p>Telegram’da yoqqan ikki bosqichli parolingizni kiriting.</p>' +
           field('Telegram ikki bosqichli paroli','password','','password')) + action('Tasdiqlash','telegram-verify') +
           action('Ulanishni bekor qilish','telegram-cancel');
-      if(repairTelegram) return '<p>Mavjud Telegram sessiyasi topildi. API ID va API Hash’ni kiritib, shu sessiyani tekshiring.</p>' +
+      if(repairTelegram) return '<p>Mavjud Telegram sessiyasini tiklash uchun API ID va API Hash’ni tekshiring.</p>' +
         link('Telegram API development tools','https://my.telegram.org/apps') + field('Telegram API ID','api_id') +
         field('Telegram API Hash','api_hash','','password') + action('Sessiyani tiklash','telegram-repair') +
         action('Boshqa usulda ulash','telegram-full-setup');
-      return '<p>Telegram saytida API ID va API Hash oling. Keyin ulanadigan akkaunt telefon raqamini kiriting.</p>' +
-        link('Telegram’da API ma’lumotlarini olish','https://my.telegram.org/apps') + field('Telegram API ID','api_id') +
-        field('Telegram API Hash','api_hash','','password') + field('Yordamchi akkauntining telefoni','phone','+998', 'tel') +
+      const credentials = link('Telegram’da API ma’lumotlarini olish','https://my.telegram.org/apps') +
+        field('Telegram API ID','api_id') + field('Telegram API Hash','api_hash','','password');
+      return (status.telegram_credentials_saved
+        ? '<p>Saqlangan API ma’lumotlari bilan Telegram kodini oling.</p><details><summary>API ma’lumotlarini o‘zgartirish</summary>' +
+          credentials + '</details>'
+        : '<p>Telegram saytida API ID va API Hash oling. Keyin akkaunt telefon raqamini kiriting.</p>' + credentials) +
+        field('Telegram akkauntining telefoni','phone',status.telegram_phone_saved?'Saqlangan raqam ishlatiladi':'+998', 'tel') +
         action('Telegram kodini olish','telegram-code');
     }
     case 'instagram':
@@ -262,7 +275,8 @@
     if (mode !== 'wizard') return;
     const options = [];
     if (status.bot && !status.bot_vps && !status.bot_running) options.push(['start_bot','Telegram botni shu kompyuterda ishga tushirish']);
-    if (status.telegram_connected && !status.telegram_running) options.push(['start_telegram','Telegram akkaunt xizmatini shu kompyuterda ishga tushirish']);
+    if (status.telegram_connected && !status.telegram_running && status.telegram_autostart===false)
+      options.push(['start_telegram','Telegram akkaunt xizmatini hozir ishga tushirish']);
     const markup = options.map(([name, label]) => '<label class="setup-check"><input type="checkbox" name="' +
       name + '"' + (startServices[name] === false ? '' : ' checked') + '>' + label + '</label>').join('');
     if (services.dataset.markup !== markup) { services.innerHTML = markup; services.dataset.markup = markup; }
@@ -282,8 +296,8 @@
     }
     const telegramState = panel.querySelector('#setup-telegram-state');
     if (telegramState) {
-      telegramState.textContent = status.telegram_ready ? 'Telegram xizmati ishlayapti.' : status.telegram_running ?
-        'Telegram xizmati ishga tushmoqda.' : 'Akkaunt ulandi. Xabar va qo‘ng‘iroqlarni qabul qilish uchun xizmatni ishga tushiring.';
+      telegramState.textContent = status.telegram_ready ? 'Telegram xabar va qo‘ng‘iroqlarni qabul qilyapti.' : status.telegram_running ?
+        'Telegram xizmati ishga tushmoqda.' : 'Telegram akkaunti ulangan. Xizmat hozir to‘xtagan.';
       const startTelegram = panel.querySelector('[data-setup-action="telegram-service-start"]');
       if (startTelegram) startTelegram.hidden = status.telegram_running;
     }
@@ -384,12 +398,16 @@
   }
 
   async function refresh() {
+    const previousTelegram = status?.telegram_connected;
     status = await rpc('setup-status');
     runtimeStatus = status;
     const first = document.querySelector('#first-setup');
     first.hidden = Boolean(status.desktop_completed && !runtimeError);
     first.textContent = status.ai_verified || aiWaiting() ? 'Sozlashni davom ettirish' : 'Sozlashni boshlash';
-    if(dialog.open) refreshLabels();
+    if(dialog.open) {
+      if(view==='telegram' && !pending && previousTelegram !== status.telegram_connected) render();
+      else refreshLabels();
+    }
     else updateConnectionStatuses();
     refreshRuntimeBars();
   }
@@ -404,7 +422,8 @@
   function navigate(section, isPermissionStep = false) {
     view = section;
     permissionStep = isPermissionStep;
-    repairTelegram = section==='telegram' && status.telegram_repair_available && !status.telegram_connected;
+    repairTelegram = section==='telegram' && status.telegram_repair_available && !status.telegram_connected &&
+      (!status.telegram_credentials_saved || status.telegram_issue?.code==='telegram_identity');
     message();
     render(true);
   }
@@ -418,7 +437,8 @@
       view = section || (mode==='wizard'
         ? (!status.ai_verified || !status.hermes_ready || aiWaiting() ? 'ai' : 'permissions') : 'connections');
       permissionStep = mode==='wizard' && view==='permissions';
-      repairTelegram = view==='telegram' && status.telegram_repair_available && !status.telegram_connected;
+      repairTelegram = view==='telegram' && status.telegram_repair_available && !status.telegram_connected &&
+        (!status.telegram_credentials_saved || status.telegram_issue?.code==='telegram_identity');
       const chosen = aiWaiting() ? (status.auth.provider==='anthropic' ? 'anthropic-subscription' : 'openai-codex') :
         selectedProvider();
       provider = Object.hasOwn(providers, chosen) ? chosen : 'openai-codex';
@@ -610,9 +630,8 @@
       }
       if(operation==='telegram-service-start') {
         await rpc('runtime-start',{environment:'local'});
-        dialog.close();
         await poll();
-        return;
+        return 'Telegram xizmati ishga tushirilmoqda.';
       }
       if(operation.startsWith('telegram-')) {
         const data=Object.fromEntries(['api_id','api_hash','phone','code','password','username'].map(name=>[name,read(name)]));
@@ -644,12 +663,24 @@
       } else if(operation==='permission-all') {
         await call(operation);
         return 'Ruxsatlar tekshirildi.';
+      } else if(operation==='permission-settings') {
+        await call(operation,{name:target.dataset.systemPane});
       } else {
         await call(operation);
       }
     }, operation==='permission-settings' ? 'Tizim sozlamalari ochilmoqda…' : undefined);
   });
   panel.addEventListener('change', event=>{
+    if(event.target.name==='telegram-autostart') {
+      const input=event.target;
+      if(pending) {input.checked=status.telegram_autostart!==false;return;}
+      input.disabled=true;
+      busy(async()=>{
+        await call('telegram-autostart',{enabled:input.checked});
+        return 'Telegram ishga tushirish sozlamasi saqlandi.';
+      }).finally(()=>{input.checked=status.telegram_autostart!==false;input.disabled=false;});
+      return;
+    }
     if(event.target.name==='model') {refreshLabels();return;}
     if(event.target.name==='router-tts') {
       const options = routerVoiceOptions(event.target.value);

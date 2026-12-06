@@ -196,26 +196,54 @@ class DesktopApi:
             self._run([sys.executable, '-m', 'personal_agent.cli', 'stop'], timeout=20)
         self._wait(environment, False)
 
-    def _activate(self, target, start):
+    def _schedule_runtime(self, target, start, *, automatic=False):
+        if not self._operation_lock.acquire(blocking=False):
+            if automatic:
+                return
+            raise RuntimeError('Boshqa boshqaruv amali bajarilmoqda. Kuting.')
+        if not automatic:
+            self._phase('checking', 'Muhitlar tekshirilmoqda…', target=target)
+        threading.Thread(target=self._activate, args=(target, start), kwargs={'automatic': automatic},
+                         name='a01-runtime-control', daemon=True).start()
+
+    def start_linked_telegram(self):
+        from .voice_common import CONFIG
+
+        state = self._home / 'data'
+        if (CONFIG.get('desktop_start_telegram', True) and CONFIG.get('owner_id') and CONFIG.get('agent_id')
+                and (state / 'telegram.json').is_file() and (state / 'telegram.session').is_file()):
+            self._schedule_runtime('local', True, automatic=True)
+
+    def _activate(self, target, start, *, automatic=False):
         try:
             other = 'server' if target == 'local' else 'local'
             if start:
-                self._phase('checking', 'Faol qo‘ng‘iroq va vazifalar tekshirilmoqda…', target=target)
-                target_state = self._check_idle(target)
-                if target_state.get('setup_issue') and not target_state.get('ready'):
+                target_state = self._rpc(target, 'runtime') if automatic else self._check_idle(target)
+                if automatic and target_state.get('running'):
+                    return
+                issue = target_state.get('setup_issue')
+                if issue and not target_state.get('ready') and (target != 'local' or not issue.get('recorded')):
                     if target == 'local':
-                        self._phase('done', target_state['setup_issue']['message'], target=target, telegram_repair=True)
+                        if not automatic:
+                            self._phase('done', issue['message'], target=target, telegram_repair=True)
                         return
-                    raise RuntimeError(target_state['setup_issue']['message'])
+                    raise RuntimeError(issue['message'])
                 check_other = target == 'server' or self._server_enabled
-                other_state = self._check_idle(other) if check_other else {}
+                # Opening A01 must not take over a Telegram session used by a VPS.
+                if automatic and check_other:
+                    other_state = self._rpc(other, 'runtime', timeout=12)
+                    if other_state.get('running'):
+                        return
+                else:
+                    other_state = self._check_idle(other) if check_other else {}
+                self._phase('checking', 'Faol qo‘ng‘iroq va vazifalar tekshirilmoqda…', target=target)
                 for identity in ('owner_id', 'agent_id'):
                     if target_state.get(identity) and other_state.get(identity) and target_state[identity] != other_state[identity]:
                         raise RuntimeError('Muhitlar turli Telegram akkauntlariga bog‘langan. Sozlamalarni tekshiring.')
                 if other_state.get('running'):
                     self._phase('stopping_other', 'Ikkinchi muhit to‘xtatilmoqda…', target=target)
                 # Also disarm the other host's login/reboot startup.
-                if check_other:
+                if check_other and not automatic:
                     self._stop(other)
                 if target_state.get('ready'):
                     self._phase('done', 'Yordamchi allaqachon ishlayapti.', target=target)
@@ -293,7 +321,10 @@ class DesktopApi:
                         and self._live.phase in ('live', 'connecting')):
                     self._live.stop()
                 if action == 'setup-finish' and args.get('start_telegram') is True:
-                    return self.invoke('runtime-start', {'environment':'local'})
+                    self._schedule_runtime('local', True)
+                if (action in ('setup-telegram-owner', 'setup-telegram-repair') and result.get('phase') == 'connected'
+                        or action == 'setup-telegram-autostart' and args.get('enabled') is True):
+                    self.start_linked_telegram()
                 return {'ok':True,'result':result}
             if action == 'live-key':
                 from google import genai
@@ -414,10 +445,7 @@ class DesktopApi:
             if action in ('runtime-start', 'runtime-stop'):
                 if environment == 'server' and not self._server_enabled:
                     raise ValueError('VPS ulanishi sozlanmagan.')
-                if not self._operation_lock.acquire(blocking=False):
-                    raise RuntimeError('Boshqa boshqaruv amali bajarilmoqda. Kuting.')
-                self._phase('checking', 'Muhitlar tekshirilmoqda…', target=environment)
-                threading.Thread(target=self._activate, args=(environment, action == 'runtime-start'), daemon=True).start()
+                self._schedule_runtime(environment, action == 'runtime-start')
                 return {'ok': True}
             if action in ('phone-pair','phone-unlink'):
                 if environment != 'local':
@@ -603,6 +631,7 @@ def main():
     window = webview.create_window('A01', url=str(ui), js_api=api,
         width=1440, height=940, min_size=(245, 215), background_color='#080C15', text_select=True)
     api._window = window
+    api.start_linked_telegram()
     if sys.platform == 'win32':
         window.events.before_show += lambda: attach_window_identity(window, icon)
     alive = threading.Event()

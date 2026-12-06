@@ -52,6 +52,18 @@ async def test_telegram_expired_code_releases_session_for_retry(wizard):
     await instance.close()
 
 
+async def test_telegram_relogin_uses_saved_credentials_and_phone(wizard):
+    instance, client, state = wizard
+    saved = {'api_id': 12345, 'api_hash': 'a'*32, 'phone': '+15550001111'}
+    (state/'telegram.json').write_text(json.dumps(saved))
+    assert instance.status()['telegram_credentials_saved']
+    assert instance.status()['telegram_phone_saved']
+    assert (await instance.telegram_code({})) == {'phase': 'code'}
+    client.send_code_request.assert_awaited_once_with(saved['phone'])
+    assert json.loads((state/'telegram.json').read_text()) == saved
+    await instance.close()
+
+
 @pytest.mark.asyncio
 async def test_repair_reuses_verified_session_without_requesting_code(wizard):
     instance, client, state = wizard

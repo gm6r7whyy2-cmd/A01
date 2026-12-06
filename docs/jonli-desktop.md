@@ -76,11 +76,16 @@ Xaritada NASA Blue Marble relyefi, 2016-yilgi Black Marble tungi chiroqlari va N
 
 Windows’da `A01-Setup.exe`ni oching. O‘rnatish tugagach, **A01’ni ochish** tugmasini bosing. Keyingi safar Start menyusidagi **A01** orqali kirasiz. macOS’da arxivdagi `A01.app`ni Applications papkasiga ko‘chiring. Paketlar imzolanmagan. Birinchi ishga tushirishda kerakli kutubxonalar avtomatik yuklanadi. Windows jurnali `%LOCALAPPDATA%\Yordamchi-Desktop\setup.log`, Mac jurnali `~/Library/Application Support/Yordamchi Desktop/launch.log` manzilida.
 
-Birinchi ochilishda **Sozlashni boshlash** tugmasini bosing. Hisobga kirishni brauzerda tasdiqlaganingizdan so‘ng A01 javobni tekshiradi. **Kompyuter ruxsatlari** qadamida **Kompyuter ruxsatlarini tekshirish** tugmasi bilan mikrofon, ekran, kursor va klaviaturani tekshiring. Oldin o‘rnatgan bo‘lsangiz, shu bo‘limni A01 yuzi yonidan oching. Windows’da mikrofon uchun desktop ilovalarga ruxsat bering. Mac’da tizim so‘ragan Microphone, Screen Recording va Accessibility ruxsatlarini tasdiqlang. Ekran ruxsati o‘zgargach A01’ni qayta ochish talab qilinishi mumkin.
+Birinchi ochilishda **Sozlashni boshlash** tugmasini bosing. Hisobga kirishni brauzerda tasdiqlaganingizdan so‘ng A01 javobni tekshiradi. **Sozlamalar → Kompyuter ruxsatlari** bo‘limida ruxsatlarni tekshiring.
+
+- **Windows.** **Mikrofon sozlamalarini ochish** tugmasini bosing va **Let desktop apps access your microphone** bandini yoqing. Ekran, kursor va klaviatura ruxsatlarini A01 oynasida yoqing. Mikrofon yoki karnay tanlash uchun **Ovoz qurilmalari sozlamalari**ni oching.
+- **macOS.** **Microphone sozlamalari**, **Screen & System Audio Recording sozlamalari** va **Accessibility sozlamalari** tugmalari tegishli tizim bo‘limlarini ochadi. A01’ga kerakli ruxsatlarni bering. Ekranga ruxsat bergach, A01’ni qayta oching va **Kompyuter ruxsatlarini tekshirish**ni bosing.
 
 **Ulanishlar → Ovoz** bo‘limida OpenRouter, Gemini Live yoki OpenAI Realtime xizmatini tanlang. OpenRouter’da bitta kalit bilan jonli suhbat modeli, STT, TTS va gapiruvchi ovozni sozlang. **Chat ovozi → OpenRouter** orqali shu STT, TTS va ovozni chatlarga ham qo‘llang. Gemini Live uchun Google AI Studio, OpenAI Realtime uchun OpenAI Platform kaliti ishlatiladi.
 
 BotFather tokenini kiritgandan keyin bot havolasini oching va Telegram’da **Start** tugmasini bosing. Ilovaga qaytib **Bog‘lanishni tekshirish**ni bosing. Telegram akkaunti ixtiyoriy. Google ulanishi uchun Google Cloud’dagi Desktop app OAuth JSON fayli, Instagram uchun esa professional akkauntga ruxsatli Meta tokeni kerak.
+
+**Ulanishlar → Telegram akkaunti** orqali Telegram API ma’lumotlarini kiriting va telefon raqamini tasdiqlang. Ulangan akkaunt A01 ochilganda saqlangan sessiya bilan boshlanadi. Bu sozlamani shu bo‘limda o‘zgartirish mumkin. Agar sessiya muddati tugasa, saqlangan API ma’lumotlari bilan Telegram kodini qayta oling. VPS’da ishlayotgan seansni A01 o‘zi kompyuterga ko‘chirmaydi.
 
 ### Instagram studiyasi
 

@@ -147,6 +147,8 @@ if __name__ == 'package_probe':
                     break
                 time.sleep(.1)
             assert window.evaluate_js("!!document.querySelector('#page [data-act=setup-telegram]')")
+            assert not window.evaluate_js("document.querySelector('#desktop-setup').open")
+            window.evaluate_js("document.querySelector('#page [data-act=setup-telegram]').click(); true")
             for attempt in range(75):
                 if window.evaluate_js("document.querySelector('#desktop-setup').open"):
                     break

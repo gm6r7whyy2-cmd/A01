@@ -54,9 +54,9 @@ STAGE_MARKER = re.compile(rb'A01_SETUP (start|done) ([a-z-]+)')
 TRANSFER_MARKER = re.compile(rb'A01_TRANSFER ([0-9]{1,12})')
 
 BOOTSTRAP_ENV = {
-    'ALLUSERSPROFILE', 'APPDATA', 'COMSPEC', 'HOME', 'LOCALAPPDATA', 'PATH', 'PATHEXT',
+    'ALLUSERSPROFILE', 'APPDATA', 'COMSPEC', 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'LOCALAPPDATA', 'PATH', 'PATHEXT',
     'PROGRAMDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMW6432', 'SYSTEMDRIVE',
-    'SYSTEMROOT', 'TEMP', 'TMP', 'TMPDIR', 'USER', 'USERNAME', 'USERPROFILE', 'WINDIR', 'LANG', 'LC_ALL',
+    'SYSTEMROOT', 'TEMP', 'TMP', 'TMPDIR', 'USER', 'USERDOMAIN', 'USERNAME', 'USERPROFILE', 'WINDIR', 'LANG', 'LC_ALL',
     'PROCESSOR_ARCHITECTURE', 'PROCESSOR_ARCHITEW6432', 'NUMBER_OF_PROCESSORS',
     'UV_CACHE_DIR', 'UV_PYTHON_INSTALL_DIR', 'UV_TOOL_DIR',
     'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'SSL_CERT_FILE', 'REQUESTS_CA_BUNDLE',
@@ -179,6 +179,7 @@ class DesktopSetup:
             'telegram_running':bool(telegram_runtime.get('running')),
             'telegram_ready':bool(telegram_runtime.get('ready')),
             'telegram_username':CONFIG.get('agent_username', ''),
+            'telegram_autostart':CONFIG.get('desktop_start_telegram', True),
             'permissions':self.permission_status(), 'platform':sys.platform,
             'ai_model':CONFIG['hermes_model'], 'router':bool(os.environ.get('OPENROUTER_API_KEY')),
             'ai_models':AI_MODELS, 'ai_model_preferences':CONFIG.get('desktop_ai_models', {}),
@@ -300,45 +301,61 @@ class DesktopSetup:
     async def _prepare_hermes(self):
         from .setup_wizard import stop_process
 
+        env = bootstrap_environment()
+        windows = sys.platform == 'win32'
+        flags = 0x08000000 if windows else 0
+        dedicated = HERMES_HOME / 'bin' / ('hermes.exe' if windows else 'hermes')
+        override = bool(os.environ.get('HERMES_BIN'))
+        # A different Windows checkout has its own dependency store. Probing
+        # it under A01's home would provision a second runtime before setup.
+        candidates = [dedicated] if windows and not override else list(hermes_candidates())
+        if not windows and not override and dedicated in candidates:
+            candidates.remove(dedicated)
+            candidates.insert(0, dedicated)
+        probe_env = dict(env)
+        if windows and not override:
+            # The pinned installer provisions dependencies. This probe checks
+            # that the committed runtime starts and can save a private setting.
+            probe_env['HERMES_DISABLE_LAZY_INSTALLS'] = '1'
+
         async def probe(*, budget, per_candidate):
-            candidates = list(hermes_candidates())
-            if not os.environ.get('HERMES_BIN'):
-                dedicated = HERMES_HOME / 'bin' / ('hermes.exe' if sys.platform == 'win32' else 'hermes')
-                if dedicated in candidates:
-                    candidates.remove(dedicated)
-                    candidates.insert(0, dedicated)
-            candidates = [candidate for candidate in candidates if candidate.is_file()]
+            installed = [candidate for candidate in candidates if candidate.is_file()]
             deadline = time.monotonic() + budget
-            for index, candidate in enumerate(candidates, 1):
+            for index, candidate in enumerate(installed, 1):
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     break
-                self.install_progress = dict(self.install_progress, check=index, checks=len(candidates))
-                try:
-                    # Help exits before Hermes repairs an interrupted install or loads the profile.
-                    process = await asyncio.create_subprocess_exec(str(candidate), 'config', 'set', 'auth.adopt_external_logins', 'false',
-                        env=env, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
-                        creationflags=flags)
+                self.install_progress = dict(self.install_progress, check=index, checks=len(installed))
+                with INSTALL_LOG.open('ab') as log:
+                    log.write(b'\nA01_SETUP verify Hermes config\n')
+                    log.flush()
                     try:
-                        if await asyncio.wait_for(process.wait(), min(remaining, per_candidate)) == 0:
-                            return candidate
-                    finally:
-                        await stop_process(process)
-                except (OSError, TimeoutError):
-                    continue
+                        process = await asyncio.create_subprocess_exec(
+                            str(candidate), 'config', 'set', 'auth.adopt_external_logins', 'false',
+                            env=probe_env, stdin=asyncio.subprocess.DEVNULL, stdout=log,
+                            stderr=asyncio.subprocess.STDOUT, creationflags=flags)
+                        try:
+                            code = await asyncio.wait_for(process.wait(), min(remaining, per_candidate))
+                            if code == 0:
+                                return candidate
+                            log.write(f'A01_SETUP verify exit {code}\n'.encode('ascii'))
+                        finally:
+                            await stop_process(process)
+                    except TimeoutError:
+                        log.write(b'A01_SETUP verify timeout\n')
+                    except OSError:
+                        log.write(b'A01_SETUP verify process could not start\n')
             return None
 
-        env = bootstrap_environment()
-        flags = 0x08000000 if sys.platform == 'win32' else 0
         candidate = await probe(budget=170, per_candidate=150)
         if candidate is not None:
             if candidate != find_hermes():
                 save_config({'hermes_bin':str(candidate)})
             return
-        if os.environ.get('HERMES_BIN'):
+        if override:
             raise ValueError('Tanlangan Hermes ishga tushmadi. HERMES_BIN sozlamasini tekshiring.')
         root = Path(__file__).resolve().parents[2]
-        if sys.platform == 'win32':
+        if windows:
             args = ['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',str(root/'scripts/ensure-hermes.ps1')]
         elif sys.platform == 'darwin':
             args = ['/bin/bash', str(root/'scripts/ensure-hermes.sh')]
@@ -628,18 +645,27 @@ class DesktopSetup:
         permissions[name] = True
         save_config({'desktop_permissions':permissions})
 
-    def open_permission_settings(self, action):
+    def open_permission_settings(self, action, name=None):
+        if name is not None and name not in ('microphone', 'screen', 'control', 'sound'):
+            raise ValueError('Tizim sozlamalari bo‘limi topilmadi.')
         if sys.platform == 'win32':
-            os.startfile('ms-settings:privacy-microphone')
+            pages = {'microphone': 'privacy-microphone', 'sound': 'sound'}
+            if name in ('screen', 'control'):
+                raise ValueError('Windows’da bu ruxsatni A01 oynasida yoqing.')
+            os.startfile('ms-settings:' + pages[name or 'microphone'])
         elif sys.platform == 'darwin':
             panes = {'microphone': 'Privacy_Microphone', 'screen': 'Privacy_ScreenCapture',
                      'control': 'Privacy_Accessibility'}
-            permissions = self.permission_status()
-            missing = 'microphone' if action == 'microphone-settings' else next(
-                (name for name in panes if not permissions.get(name)), None)
-            url = 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension'
-            if missing:
-                url += '?' + panes[missing]
+            if name == 'sound':
+                url = 'x-apple.systempreferences:com.apple.Sound-Settings.extension'
+            else:
+                if not name:
+                    permissions = self.permission_status()
+                    name = 'microphone' if action == 'microphone-settings' else next(
+                        (permission for permission in panes if not permissions.get(permission)), None)
+                url = 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension'
+                if name:
+                    url += '?' + panes[name]
             if subprocess.run(['/usr/bin/open', url], timeout=10).returncode:
                 subprocess.run(['/usr/bin/open', '-a', 'System Settings'], check=True, timeout=10)
 
@@ -760,7 +786,7 @@ class DesktopSetup:
             save_config({'desktop_permissions':permissions})
             return self.status()
         if action in {'permission-settings', 'microphone-settings'}:
-            await asyncio.to_thread(self.open_permission_settings, action)
+            await asyncio.to_thread(self.open_permission_settings, action, data.get('name'))
             return {}
         if action == 'open-link':
             await open_browser(data['url'])
@@ -827,6 +853,12 @@ class DesktopSetup:
             return {}
         if action == 'telegram-code': return await self.wizard.telegram_code(data)
         if action == 'telegram-repair': return await self.wizard.repair_telegram(data)
+        if action == 'telegram-autostart':
+            enabled = data.get('enabled')
+            if type(enabled) is not bool:
+                raise ValueError('Telegram uchun avtomatik ishga tushirishni tanlang.')
+            save_config({'desktop_start_telegram':enabled})
+            return {}
         if action == 'telegram-verify': return await self.wizard.telegram_verify(data)
         if action == 'telegram-owner': return await self.wizard.telegram_owner(data['username'])
         if action == 'telegram-cancel': await self.wizard.disconnect_telegram(); return {}

@@ -24,7 +24,7 @@ def telegram_startup_issue(state_dir=None):
     except (OSError, UnicodeError):
         return None
     if code in TELEGRAM_SETUP_MESSAGES:
-        return {'code':code, 'message':TELEGRAM_SETUP_MESSAGES[code]}
+        return {'code':code, 'message':TELEGRAM_SETUP_MESSAGES[code], 'recorded':True}
 
 
 def clear_telegram_startup_issue(state_dir=None):

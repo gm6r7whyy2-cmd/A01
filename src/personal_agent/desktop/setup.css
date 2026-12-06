@@ -107,6 +107,8 @@
 .setup-permission strong { font-weight: 625; }
 .setup-permission .setup-connection-state { align-items: center; }
 .setup-permission-list { margin-top: 8px; }
+#setup-panel .setup-system-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 4px 0 12px; }
+#setup-panel .setup-system-links .setup-link { min-height: 44px; margin: 0; text-align: left; }
 #setup-panel details { border-top: 1px solid var(--line); padding: 10px 0; }
 #setup-panel summary { cursor: pointer; font-weight: 600; }
 #setup-panel details[open] > summary { margin-bottom: 7px; }

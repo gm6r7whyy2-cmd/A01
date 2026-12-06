@@ -62,6 +62,40 @@ async def test_hermes_progress_uses_completed_stages_and_retries(monkeypatch):
     assert desktop.install_progress['completed'] == len(setup.HERMES_STAGES)
 
 
+async def test_windows_setup_provisions_its_own_runtime_before_probing(monkeypatch, tmp_path):
+    home = tmp_path / 'app-home'
+    dedicated = home / 'bin/hermes.exe'
+    dedicated.parent.mkdir(parents=True)
+    external = tmp_path / 'other-profile.exe'
+    external.touch()
+    monkeypatch.setattr(setup.sys, 'platform', 'win32')
+    monkeypatch.setattr(setup, 'HERMES_HOME', home)
+    monkeypatch.setattr(setup, 'INSTALL_LOG', tmp_path / 'install.log')
+    monkeypatch.setattr(setup, 'find_hermes', lambda: external)
+    monkeypatch.setattr(setup, 'hermes_candidates', lambda: (external,))
+    monkeypatch.setattr(setup, 'save_config', Mock())
+    monkeypatch.delenv('HERMES_BIN', raising=False)
+    desktop = object.__new__(setup.DesktopSetup)
+    desktop.install_stages_done = set()
+    desktop.install_progress = {}
+
+    async def install(process, log):
+        dedicated.touch()
+
+    desktop.read_installer = install
+    process = Mock(returncode=0, wait=AsyncMock(return_value=0))
+    launch = AsyncMock(return_value=process)
+    monkeypatch.setattr(setup.asyncio, 'create_subprocess_exec', launch)
+    await desktop._prepare_hermes()
+
+    bootstrap, probe = launch.await_args_list
+    assert bootstrap.args[0] == 'powershell.exe'
+    assert 'HERMES_DISABLE_LAZY_INSTALLS' not in bootstrap.kwargs['env']
+    assert probe.args == (str(dedicated), 'config', 'set', 'auth.adopt_external_logins', 'false')
+    assert probe.kwargs['env']['HERMES_DISABLE_LAZY_INSTALLS'] == '1'
+    assert setup.save_config.call_args.args[0]['hermes_bin'] == str(dedicated)
+
+
 async def test_rejected_api_key_does_not_replace_working_account(monkeypatch):
     desktop = object.__new__(setup.DesktopSetup)
     desktop.wizard = setup.SetupWizard()
