@@ -81,7 +81,8 @@
         '<h3>Qo‘shimcha boshqaruv</h3><div class="setup-permission-list">' +
         optionalPermissions.map(permissionCheck).join('') + '</div>' +
         (status.platform==='darwin'
-          ? '<p>Mac ruxsat so‘rasa, Privacy &amp; Security bo‘limida Microphone, Screen Recording yoki Accessibility’ni oching.</p>' +
+          ? '<p>Mac sozlamalarida A01’ga ruxsat bering va shu oynada ruxsatlarni qayta tekshiring. ' +
+            'Kursor va klaviatura uchun Accessibility bo‘limidan foydalaning. Ekranga ruxsat bergach, A01’ni qayta oching.</p>' +
             action('Tizim sozlamalarini ochish','permission-settings')
           : status.platform==='win32' ? action('Mikrofon sozlamalarini ochish','permission-settings') : '');
     case 'ai': {

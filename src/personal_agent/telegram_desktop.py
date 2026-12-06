@@ -118,7 +118,7 @@ def execute(text, stopped):
     if verb in ('yoz', 'tugma') and value:
         action = {'action': 'type', 'text': value} if verb == 'yoz' else {
             'action': 'shortcut', 'keys': [key.strip() for key in value.casefold().split('+')]}
-        controls.perform(action, controls.display_size())
+        controls.perform(action, controls.display_size(), stopped=stopped)
         return 'Amal faol oynaga yuborildi.'
     return HELP
 

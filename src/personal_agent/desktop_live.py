@@ -544,10 +544,7 @@ class DesktopLive:
                     controls.require_desktop_permission('control', prompt=True)
             audio.open(stack, input_rate)
             if self.mode == 'control':
-                from pynput.keyboard import GlobalHotKeys
-                listener = GlobalHotKeys({'<ctrl>+<alt>+<esc>': self.stop})
-                listener.start()
-                stack.callback(listener.stop)
+                stack.callback(controls.install_stop_hotkey(self.stop))
             config = session_config(self.mode, voice, provider, cameras=self.cameras is not None)
             async with AsyncExitStack() as transport:
                 if provider == 'openrouter':
@@ -729,7 +726,7 @@ class DesktopLive:
             raise ValueError('Bu seansda kompyuterni boshqarish o‘chirilgan.')
         if not self.size or time.monotonic() - self.frame_time > 4:
             raise ValueError('Yangi ekran tasvirini kuting.')
-        result = controls.perform(args, self.size)
+        result = controls.perform(args, self.size, stopped=self.cancelled)
         self.last_input_time = time.monotonic()
         self.frame_time = 0
         self.log('action', str(result['sent']))

@@ -6,9 +6,11 @@ import re
 import subprocess
 import sys
 import webbrowser
+from concurrent.futures import Future
 from contextlib import ExitStack
 from functools import lru_cache
 from pathlib import Path
+from threading import current_thread, main_thread
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 ACTIONS = ('point', 'click', 'double_click', 'right_click', 'drag', 'scroll', 'type', 'shortcut')
@@ -133,14 +135,84 @@ def require_desktop_permission(name, *, prompt=False):
         raise ValueError('Kompyuter boshqaruvi Windows va macOS’da mavjud.')
     if sys.platform == 'darwin' and name == 'screen':
         from Quartz import CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess
-        if not CGPreflightScreenCaptureAccess():
-            if prompt:
-                CGRequestScreenCaptureAccess()
-            raise ValueError('System Settings → Privacy & Security → Screen Recording bo‘limida A01’ga ruxsat bering va ilovani qayta oching.')
+        if not CGPreflightScreenCaptureAccess() and not (prompt and CGRequestScreenCaptureAccess()):
+            raise ValueError('System Settings → Privacy & Security → Screen & System Audio Recording bo‘limida A01’ga ruxsat bering va ilovani qayta oching.')
     if sys.platform == 'darwin' and name == 'control':
         from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
         if not AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: prompt}):
-            raise ValueError('System Settings → Privacy & Security → Accessibility bo‘limida A01’ga ruxsat bering.')
+            raise ValueError('System Settings → Privacy & Security → Accessibility bo‘limida A01’ga ruxsat bering. So‘ng A01’da ruxsatlarni qayta tekshiring.')
+
+
+def macos_main_thread(operation, *args):
+    if current_thread() is main_thread():
+        return operation(*args)
+    from PyObjCTools.AppHelper import callAfter
+
+    result = Future()
+
+    def run():
+        if result.set_running_or_notify_cancel():
+            try:
+                result.set_result(operation(*args))
+            except Exception as exc:
+                result.set_exception(exc)
+
+    callAfter(run)
+    try:
+        return result.result(timeout=5)
+    except TimeoutError:
+        if result.cancel():
+            raise ValueError('A01 oynasi javob bermadi. Qayta urinib ko‘ring.') from None
+        return result.result()
+
+
+def install_stop_hotkey(stop):
+    if sys.platform != 'darwin':
+        from pynput.keyboard import GlobalHotKeys
+        listener = GlobalHotKeys({'<ctrl>+<alt>+<esc>': stop})
+        listener.start()
+        return listener.stop
+    # pynput's macOS listener queries HIToolbox from its worker thread. Quartz
+    # can match the Escape key and modifier flags without looking up a layout.
+    return macos_main_thread(macos_stop_hotkey, stop)
+
+
+def macos_stop_hotkey(stop):
+    import CoreFoundation as cf
+    import Quartz as cg
+
+    escape = 0x35  # kVK_Escape
+    modifiers = cg.kCGEventFlagMaskControl | cg.kCGEventFlagMaskAlternate
+    disallowed = cg.kCGEventFlagMaskCommand | cg.kCGEventFlagMaskShift
+
+    def handle(_proxy, kind, event, _context):
+        if kind in (cg.kCGEventTapDisabledByTimeout, cg.kCGEventTapDisabledByUserInput):
+            cg.CGEventTapEnable(tap, True)
+        elif kind == cg.kCGEventKeyDown and cg.CGEventGetIntegerValueField(event, cg.kCGKeyboardEventKeycode) == escape:
+            flags = cg.CGEventGetFlags(event)
+            if flags & (modifiers | disallowed) == modifiers:
+                stop()
+        return event
+
+    # The default tap uses the same Accessibility grant as desktop control.
+    # Return each event unchanged so the frontmost app still receives it.
+    tap = cg.CGEventTapCreate(cg.kCGSessionEventTap, cg.kCGHeadInsertEventTap, cg.kCGEventTapOptionDefault,
+                             cg.CGEventMaskBit(cg.kCGEventKeyDown), handle, None)
+    if tap is None:
+        raise ValueError('Ctrl + Option + Esc tugmasini ulab bo‘lmadi. Accessibility ruxsatini tekshirib, A01’ni qayta oching.')
+    source = cf.CFMachPortCreateRunLoopSource(None, tap, 0)
+    if source is None:
+        cf.CFMachPortInvalidate(tap)
+        raise ValueError('Ctrl + Option + Esc tugmasini ulab bo‘lmadi. A01’ni qayta oching.')
+    loop = cf.CFRunLoopGetMain()
+    cf.CFRunLoopAddSource(loop, source, cf.kCFRunLoopCommonModes)
+    cg.CGEventTapEnable(tap, True)
+
+    def remove():
+        # Invalidating the port removes its source and stops future callbacks.
+        cf.CFMachPortInvalidate(tap)
+
+    return remove
 
 
 def enable_physical_coordinates():
@@ -183,7 +255,17 @@ def coordinate(args, key, span):
     return round((span - 1) * value / 1000)
 
 
-def perform(args, observed_size):
+def perform(args, observed_size, *, stopped=None):
+    if sys.platform == 'darwin' and args.get('action') in ('type', 'shortcut'):
+        # Construct the controller on the AppKit thread, where HIToolbox
+        # permits reading the current keyboard layout.
+        return macos_main_thread(perform_input, args, observed_size, stopped)
+    return perform_input(args, observed_size, stopped)
+
+
+def perform_input(args, observed_size, stopped):
+    if stopped is not None and stopped.is_set():
+        raise ValueError('Kompyuter boshqaruvi to‘xtatildi.')
     from pynput import keyboard, mouse
     action = args.get('action')
     if action not in ACTIONS or display_size() != observed_size:

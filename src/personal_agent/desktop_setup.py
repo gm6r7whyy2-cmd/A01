@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .desktop_accounts import google_connect, google_read, google_record, request
+from .desktop_controls import capture, require_desktop_permission
 from . import openrouter_audio
 from .setup_wizard import AUTH_HOSTS, HermesConfigurationError, SetupWizard, save_secret
 from .voice_common import (APP_HOME, CONFIG, HERMES_HOME, configured_secret, find_hermes,
@@ -178,7 +179,7 @@ class DesktopSetup:
             'telegram_running':bool(telegram_runtime.get('running')),
             'telegram_ready':bool(telegram_runtime.get('ready')),
             'telegram_username':CONFIG.get('agent_username', ''),
-            'permissions':CONFIG.get('desktop_permissions', {}), 'platform':sys.platform,
+            'permissions':self.permission_status(), 'platform':sys.platform,
             'ai_model':CONFIG['hermes_model'], 'router':bool(os.environ.get('OPENROUTER_API_KEY')),
             'ai_models':AI_MODELS, 'ai_model_preferences':CONFIG.get('desktop_ai_models', {}),
             'router_model':CONFIG.get('desktop_router_model', 'openrouter/auto'),
@@ -585,32 +586,62 @@ class DesktopSetup:
         save_config(settings)
         return {'verified':True}
 
+    def permission_status(self):
+        permissions = dict(CONFIG.get('desktop_permissions', {}))
+        if sys.platform == 'darwin':
+            for name in ('screen', 'control'):
+                if permissions.get(name):
+                    try:
+                        require_desktop_permission(name)
+                    except (ImportError, ValueError):
+                        permissions[name] = False
+        if not all(permissions.get(name) for name in ('screen', 'control')):
+            permissions['telegram_control'] = False
+        return permissions
+
     def permission(self, name):
         if name == 'microphone':
             import sounddevice
             with sounddevice.RawInputStream(channels=1, dtype='int16'):
                 pass
         elif name == 'screen':
-            from .desktop_controls import capture, require_desktop_permission
             require_desktop_permission(name, prompt=True)
             capture()
         elif name == 'control':
-            from .desktop_controls import require_desktop_permission
             require_desktop_permission(name, prompt=True)
-            from pynput import keyboard, mouse
-            keyboard.Controller()
-            mouse.Controller()
+            if sys.platform != 'darwin':
+                from pynput import keyboard, mouse
+                keyboard.Controller()
+                mouse.Controller()
         elif name in ('wake', 'telegram_control'):
-            permissions = CONFIG.get('desktop_permissions', {})
+            permissions = self.permission_status()
             if name == 'wake' and not permissions.get('microphone'):
                 raise ValueError('Avval mikrofonga ruxsat bering.')
-            if name == 'telegram_control' and not all(permissions.get(key) for key in ('screen', 'control')):
-                raise ValueError('Avval ekran, kursor va klaviaturaga ruxsat bering.')
+            if name == 'telegram_control':
+                if not permissions.get('screen'):
+                    raise ValueError('Telegram orqali boshqarish uchun «Ekranni ko‘rish» ruxsatini yoqing.')
+                if not permissions.get('control'):
+                    raise ValueError('Telegram orqali boshqarish uchun «Kursor va klaviatura» ruxsatini yoqing.')
         else:
             raise ValueError('Noma’lum ruxsat.')
         permissions = dict(CONFIG.get('desktop_permissions', {}))
         permissions[name] = True
         save_config({'desktop_permissions':permissions})
+
+    def open_permission_settings(self, action):
+        if sys.platform == 'win32':
+            os.startfile('ms-settings:privacy-microphone')
+        elif sys.platform == 'darwin':
+            panes = {'microphone': 'Privacy_Microphone', 'screen': 'Privacy_ScreenCapture',
+                     'control': 'Privacy_Accessibility'}
+            permissions = self.permission_status()
+            missing = 'microphone' if action == 'microphone-settings' else next(
+                (name for name in panes if not permissions.get(name)), None)
+            url = 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension'
+            if missing:
+                url += '?' + panes[missing]
+            if subprocess.run(['/usr/bin/open', url], timeout=10).returncode:
+                subprocess.run(['/usr/bin/open', '-a', 'System Settings'], check=True, timeout=10)
 
     async def bot_prepare(self, key):
         from .setup_bot import prepare
@@ -702,8 +733,9 @@ class DesktopSetup:
             return self.status()
         if action == 'permission-all':
             errors = []
+            permissions = self.permission_status()
             for name in ('microphone', 'screen', 'control'):
-                if CONFIG.get('desktop_permissions', {}).get(name):
+                if permissions.get(name):
                     continue
                 try:
                     await asyncio.to_thread(self.permission, name)
@@ -728,10 +760,7 @@ class DesktopSetup:
             save_config({'desktop_permissions':permissions})
             return self.status()
         if action in {'permission-settings', 'microphone-settings'}:
-            if sys.platform == 'win32':
-                os.startfile('ms-settings:privacy-microphone')
-            elif sys.platform == 'darwin':
-                await asyncio.to_thread(subprocess.run, ['/usr/bin/open', '-a', 'System Settings'], check=True)
+            await asyncio.to_thread(self.open_permission_settings, action)
             return {}
         if action == 'open-link':
             await open_browser(data['url'])
