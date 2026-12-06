@@ -35,14 +35,20 @@ def verify(browser, url, width, height, device):
     assert news.get_by_text('Instagram studiyasi', exact=True).is_visible()
     assert news.get_by_text('Yangilangan sozlamalar', exact=True).is_visible()
     assert news.get_by_text('Telegram orqali ish stoli', exact=True).is_visible()
-    assert news.get_by_role('link').get_attribute('href').endswith('/releases/latest')
-    assert page.get_by_role('link', name='macOS Intel va Apple Silicon · DMG').get_attribute('href').endswith('A01-macOS.dmg')
+    release = news.get_by_role('link').get_attribute('href')
+    owner_repo = 'https://github.com/xamidjonovk/A01'
+    assert release.startswith(f'{owner_repo}/releases/tag/')
+    tag = release.rsplit('/', 1)[-1]
+    assert re.fullmatch(r'v\d+\.\d+\.\d+', tag)
+    assert news.locator('.section-title p').inner_text().startswith(f'A01 {tag} macOS uchun.')
+    dmg = f'{owner_repo}/releases/download/{tag}/A01-macOS.dmg'
+    assert page.get_by_role('link', name='macOS Intel va Apple Silicon · DMG').get_attribute('href') == dmg
     first_download = page.locator('.hero .actions a').first
     assert first_download.get_attribute('href').endswith('A01-Setup.exe')
     assert first_download.locator('.windows-mark').is_visible()
     download_bounds = first_download.bounding_box()
     assert download_bounds['y'] + download_bounds['height'] <= height
-    assert page.get_by_role('link', name='macOS DMG', exact=True).get_attribute('href').endswith('A01-macOS.dmg')
+    assert page.get_by_role('link', name='macOS DMG', exact=True).get_attribute('href') == dmg
 
     out = os.getenv('A01_SITE_SCREENSHOTS')
     if out:
