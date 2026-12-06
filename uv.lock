@@ -12,7 +12,7 @@ resolution-markers = [
 
 [[package]]
 name = "a01"
-version = "0.12.18"
+version = "0.12.19"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
@@ -32,6 +32,7 @@ dependencies = [
     { name = "python-dotenv" },
     { name = "python-pptx" },
     { name = "reportlab" },
+    { name = "ruamel-yaml" },
     { name = "soxr" },
     { name = "telethon" },
     { name = "tzdata" },
@@ -53,7 +54,6 @@ desktop = [
     { name = "pynput" },
     { name = "pywebview" },
     { name = "qrcode" },
-    { name = "ruamel-yaml" },
     { name = "sentencepiece", version = "0.2.2", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine == 'x86_64' and sys_platform == 'darwin'" },
     { name = "sentencepiece", version = "0.2.3", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine != 'x86_64' or sys_platform != 'darwin'" },
     { name = "sounddevice" },
@@ -103,7 +103,7 @@ requires-dist = [
     { name = "pywebview", marker = "extra == 'desktop'", specifier = ">=6.2.1,<7" },
     { name = "qrcode", marker = "extra == 'desktop'", specifier = ">=8,<9" },
     { name = "reportlab", specifier = ">=4.4,<5" },
-    { name = "ruamel-yaml", marker = "extra == 'desktop'", specifier = ">=0.18,<0.20" },
+    { name = "ruamel-yaml", specifier = ">=0.18,<0.20" },
     { name = "sentencepiece", marker = "platform_machine == 'x86_64' and sys_platform == 'darwin' and extra == 'desktop'", specifier = "==0.2.2" },
     { name = "sentencepiece", marker = "(platform_machine != 'x86_64' and extra == 'desktop') or (sys_platform != 'darwin' and extra == 'desktop')", specifier = ">=0.2.1,<1" },
     { name = "sounddevice", marker = "extra == 'desktop'", specifier = ">=0.5,<1" },

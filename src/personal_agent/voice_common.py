@@ -91,7 +91,21 @@ def hermes_environment():
     env = dict(os.environ, HERMES_HOME=str(HERMES_HOME), PYTHONUTF8='1', PYTHONIOENCODING='utf-8')
     for name in ('PYTHONHOME', 'PYTHONPATH', 'UV_PROJECT_ENVIRONMENT', 'VIRTUAL_ENV'):
         env.pop(name, None)
+    if bot_only():
+        from dotenv import dotenv_values
+        # Packaged bot deployments keep the token in A01's private .env.
+        # A01 CLI tools can still read that file without exporting it to Hermes.
+        if dotenv_values(APP_HOME / '.env', interpolate=False).get('TELEGRAM_BOT_TOKEN'):
+            env.pop('TELEGRAM_BOT_TOKEN', None)
     return env
+
+
+BOT_CALL_GUIDANCE = ('Ovozli qo‘ng‘iroq uchun Windows yoki macOS’dagi A01 ilovasida Telegram akkauntingizni '
+                     'ulang va qo‘ng‘iroqni ilovadan boshlang.')
+
+
+def bot_only():
+    return os.environ.get('A01_BOT_ONLY') == '1'
 
 
 HERMES = find_hermes()

@@ -19,6 +19,8 @@ COMPOSE = """services:
   bot:
     build: .
     command: [telegram-bot]
+    environment:
+      A01_BOT_ONLY: "1"
     restart: unless-stopped
     init: true
     volumes:

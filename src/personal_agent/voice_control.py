@@ -3,7 +3,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from .voice_common import control
+from .voice_common import BOT_CALL_GUIDANCE, bot_only, control
 
 
 def main(argv=None):
@@ -55,11 +55,19 @@ def main(argv=None):
     path = data.pop("text_file", None)
     if path:
         data["text"] = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8-sig")
-    if action == "call" and data.get("chat"):
-        return control("agent", {"op": "call", **data})
-    if action in {"status", "call", "hangup", "shutdown"}:
-        return control(action)
-    return control("agent", {"op": action, **data})
+    call_action = action in ('call', 'hangup') or (action == 'schedule' and data.get('kind') == 'call')
+    if call_action and bot_only():
+        return {'ok':False, 'error':BOT_CALL_GUIDANCE}
+    try:
+        if action == "call" and data.get("chat"):
+            return control("agent", {"op": "call", **data})
+        if action in {"status", "call", "hangup", "shutdown"}:
+            return control(action)
+        return control("agent", {"op": action, **data})
+    except FileNotFoundError:
+        if call_action:
+            return {'ok':False, 'error':BOT_CALL_GUIDANCE}
+        raise
 
 
 if __name__ == "__main__":

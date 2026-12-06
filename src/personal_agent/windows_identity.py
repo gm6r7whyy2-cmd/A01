@@ -2,11 +2,22 @@
 
 import ctypes
 import os
+import subprocess
 import uuid
 from pathlib import Path
 
 
 APP_ID = 'Uz.Codify.A01'
+WINDOW_PROPERTY = 'Uz.Codify.A01.DesktopWindow'
+WINDOW_FILE = 'desktop-window'
+
+
+def background_process_options():
+    if os.name != 'nt':
+        return {}
+    startup = subprocess.STARTUPINFO()
+    startup.dwFlags |= 0x80  # STARTF_FORCEOFFFEEDBACK
+    return {'startupinfo': startup, 'creationflags': subprocess.CREATE_NO_WINDOW}
 
 
 def set_process_identity():
@@ -14,14 +25,64 @@ def set_process_identity():
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p(APP_ID))
 
 
-def attach_window_identity(window, icon):
+def attach_window_identity(window, icon, state):
     if os.name != 'nt':
         return
-    # pywebview has assigned the bundled icon to the native form at this point.
+    # before_show runs on the WinForms thread. Observe the handle without
+    # changing styles or forcing WinForms to create it before showing the form.
     form = window.native
-    form.ShowInTaskbar = True
     launcher = icon.parents[3] / 'A01.exe'
-    update_shell(int(form.Handle.ToInt64()), launcher, icon)
+    last = None
+
+    def register(*_):
+        nonlocal last
+        hwnd = int(form.Handle.ToInt64())
+        if hwnd == last:
+            return
+        user = ctypes.windll.user32
+        user.SetPropW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_void_p]
+        if user.SetPropW(hwnd, WINDOW_PROPERTY, 1):
+            destination = state / WINDOW_FILE
+            temporary = destination.with_suffix('.tmp')
+            temporary.write_text(f'{os.getpid()} {hwnd}\n', encoding='ascii')
+            temporary.replace(destination)
+        update_shell(hwnd, launcher, icon)
+        last = hwnd
+
+    form.HandleCreated += register
+    form.Shown += register
+    if form.IsHandleCreated:
+        register()
+
+
+def activate_window(state, *, only_if_hidden=False, handoff=False):
+    if os.name != 'nt':
+        return False
+    try:
+        pid, handle = map(int, (state / WINDOW_FILE).read_text(encoding='ascii').split())
+    except (OSError, ValueError):
+        return False
+    hwnd = ctypes.c_void_p(handle)
+    user = ctypes.windll.user32
+    user.GetPropW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+    user.GetPropW.restype = ctypes.c_void_p
+    owner = ctypes.c_ulong()
+    if (not user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner)) or owner.value != pid
+            or user.GetPropW(hwnd, WINDOW_PROPERTY) != 1):
+        return False
+    visible = user.IsWindowVisible(hwnd)
+    if only_if_hidden and visible:
+        return True
+    if user.IsIconic(hwnd):
+        user.ShowWindowAsync(hwnd, 9)  # SW_RESTORE
+    elif not visible:
+        user.ShowWindowAsync(hwnd, 5)  # SW_SHOW
+    if not user.SetForegroundWindow(hwnd):
+        if handoff:
+            user.AllowSetForegroundWindow(owner.value)
+            return False
+        user.FlashWindow(hwnd, True)
+    return True
 
 
 def update_shell(hwnd, launcher: Path, icon: Path):

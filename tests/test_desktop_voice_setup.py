@@ -96,7 +96,8 @@ async def test_windows_setup_provisions_its_own_runtime_before_probing(monkeypat
     assert setup.save_config.call_args.args[0]['hermes_bin'] == str(dedicated)
 
 
-async def test_rejected_api_key_does_not_replace_working_account(monkeypatch):
+@pytest.mark.parametrize('key', ['sk-ant-api03-fixture-key', 'sk-ant-usr-fixture-key'])
+async def test_rejected_api_key_does_not_replace_working_account(monkeypatch, key):
     desktop = object.__new__(setup.DesktopSetup)
     desktop.wizard = setup.SetupWizard()
     desktop.wizard.ensure_stopped = AsyncMock()
@@ -108,8 +109,8 @@ async def test_rejected_api_key_does_not_replace_working_account(monkeypatch):
     monkeypatch.setattr(setup, 'save_secret', saved_secret)
     monkeypatch.setattr(setup, 'save_config', saved_config)
     with pytest.raises(ValueError, match='sinovi rad etildi'):
-        await desktop.choose_ai('anthropic', 'claude-sonnet-4-6', 'sk-ant-api03-fixture-key')
-    desktop.test_ai.assert_awaited_once_with(model='claude-sonnet-4-6', api=('anthropic','sk-ant-api03-fixture-key'))
+        await desktop.choose_ai('anthropic', 'claude-sonnet-4-6', key)
+    desktop.test_ai.assert_awaited_once_with(model='claude-sonnet-4-6', api=('anthropic', key))
     assert ('model.provider', 'anthropic') not in [call.args for call in desktop.wizard.configure.call_args_list]
     saved_secret.assert_not_called()
     saved_config.assert_not_called()

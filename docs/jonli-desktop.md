@@ -87,6 +87,8 @@ BotFather tokenini kiritgandan keyin bot havolasini oching va Telegram’da **St
 
 **Ulanishlar → Telegram akkaunti** orqali Telegram API ma’lumotlarini kiriting va telefon raqamini tasdiqlang. Ulangan akkaunt A01 ochilganda saqlangan sessiya bilan boshlanadi. Bu sozlamani shu bo‘limda o‘zgartirish mumkin. Agar sessiya muddati tugasa, saqlangan API ma’lumotlari bilan Telegram kodini qayta oling. VPS’da ishlayotgan seansni A01 o‘zi kompyuterga ko‘chirmaydi.
 
+VPS’da A01’ning Docker boti Telegram xabarlarini qabul qiladi. Bot uchun ajratilgan Hermes profilida Telegram adapteri o‘chiriladi. Agar **409 Conflict** takrorlansa, ayni bot tokenini ishlatayotgan boshqa jarayon yoki webhook holatini tekshiring. Ovozli qo‘ng‘iroq uchun Windows yoki macOS’dagi A01 ilovasida Telegram akkaunt xizmatini ishga tushiring.
+
 ### Instagram studiyasi
 
 **Sozlamalar → Ulanishlar → Instagram studiyasi** orqali Creator yoki Business akkauntini ulang. **Instagram Login** uchun Instagram user tokeni ishlatiladi. Meta ilovasida `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_comments` va `instagram_business_manage_insights` ruxsatlarini yoqing. Mahalliy video faylini to‘g‘ridan-to‘g‘ri yuklash uchun **Facebook Login** va Instagramga bog‘langan Facebook Page tokenini tanlang. Bu usulda `instagram_basic`, `instagram_content_publish`, `instagram_manage_comments`, `instagram_manage_insights` va tegishli Page ruxsatlari kerak. Tokenni studiyadagi maxfiy maydonga kiriting. [Meta nashr qo‘llanmasi](https://developers.facebook.com/documentation/instagram-platform/content-publishing) · [Tahlil ruxsatlari](https://developers.facebook.com/documentation/instagram-platform/insights)

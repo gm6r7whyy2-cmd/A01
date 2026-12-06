@@ -10,6 +10,17 @@ from personal_agent import setup_bot, telegram_desktop
 from personal_agent.desktop_wake import ClapGate, is_farewell, is_wake_phrase
 
 
+def test_windows_background_process_does_not_show_startup_cursor(monkeypatch):
+    from personal_agent import windows_identity
+
+    startup = SimpleNamespace(dwFlags=0x01)
+    monkeypatch.setattr(windows_identity, 'os', SimpleNamespace(name='nt'))
+    monkeypatch.setattr(windows_identity, 'subprocess',
+                        SimpleNamespace(STARTUPINFO=lambda: startup, CREATE_NO_WINDOW=0x08000000))
+    assert windows_identity.background_process_options() == {'startupinfo': startup, 'creationflags': 0x08000000}
+    assert startup.dwFlags == 0x81
+
+
 def test_desktop_starts_only_a_saved_telegram_account(tmp_path, monkeypatch):
     from personal_agent import voice_common
     from personal_agent.desktop_app import DesktopApi

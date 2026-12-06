@@ -17,7 +17,7 @@ import aiohttp
 from filelock import FileLock
 
 from .setup_wizard import private_json, save_secret
-from .voice_common import CONFIG, CONFIG_PATH, STATE, configured_secret
+from .voice_common import BOT_CALL_GUIDANCE, CONFIG, CONFIG_PATH, HERMES_HOME, STATE, bot_only, configured_secret
 
 STATE_FILE = STATE / 'telegram-bot.json'
 PID_FILE = STATE / 'telegram-bot.pid.json'
@@ -166,6 +166,44 @@ def command_for(text, username):
     return command, body.strip()
 
 
+def call_request(text, username):
+    from .desktop_wake import spoken_words
+
+    command, _ = command_for(text, username)
+    return (command.casefold() in ('/call', '/qongiroq') or bool(re.match(r'\s*call\s+@\w+', text, re.I))
+            or bool(re.search(r'\b(?:qongiroq|telefon|zang) (?:qil|qiling|qilgin|qilchi|qilvor)(?: iltimos)?$|'
+                              r'^call me\b|^позвони(?:те)?\b', spoken_words(text))))
+
+
+def disable_hermes_telegram_gateway(home):
+    from collections.abc import MutableMapping
+    from ruamel.yaml import YAML
+    from .wiki_store import atomic
+
+    home.mkdir(parents=True, exist_ok=True)
+    path = home / 'config.yaml'
+    yaml = YAML()
+    with FileLock(str(path) + '.lock', timeout=10):
+        config = yaml.load(path) if path.is_file() else None
+        if config is None:
+            config = {}
+        current = config
+        for key in ('platforms', 'telegram'):
+            if not isinstance(current, MutableMapping):
+                raise ValueError('Hermes config.yaml dagi Telegram sozlamasini tekshiring.')
+            if current.get(key) is None:
+                current[key] = {}
+            current = current[key]
+        if not isinstance(current, MutableMapping):
+            raise ValueError('Hermes config.yaml dagi Telegram sozlamasini tekshiring.')
+        if current.get('enabled') is False:
+            return
+        current['enabled'] = False
+        output = io.StringIO()
+        yaml.dump(config, output)
+        atomic(path, output.getvalue())
+
+
 async def handle_message(client, token, state, msg, run_task):
     from .hud_signals import Signals, matched_topics
     from .knowledge import Knowledge, scrub
@@ -241,6 +279,8 @@ async def handle_message(client, token, state, msg, run_task):
     from . import telegram_desktop
 
     desktop = private and msg.get('from', {}).get('id') == owner and not msg.get('forward_origin')
+    if desktop and bot_only() and msg.get('text') and call_request(text, state.get('username', '')):
+        return await send(BOT_CALL_GUIDANCE)
     if desktop and msg.get('text'):
         request = body if command == '/kompyuter' else telegram_desktop.command(text)
         if request is not None:
@@ -339,9 +379,16 @@ async def handle_message(client, token, state, msg, run_task):
                         digest = hashlib.file_digest(stream,'sha256').hexdigest()
                 if private and msg.get('voice') and not msg.get('forward_origin'):
                     from .voice_notes import transcribe
-                    text = await transcribe(path)
+                    try:
+                        text = await transcribe(path)
+                    except Exception as error:
+                        LOG.warning('Bot voice transcription failed: %s', type(error).__name__)
+                        return await send('Ovozli xabarni matnga aylantirib bo‘lmadi. Ovoz xizmati sozlamalarini tekshiring '
+                                          'yoki savolni matnda yuboring.')
                     if not text:
                         return await send('Ovozli xabardagi gap aniqlanmadi.')
+                    if desktop and bot_only() and call_request(text, state.get('username', '')):
+                        return await send(BOT_CALL_GUIDANCE)
                     request = telegram_desktop.command(text) if desktop else None
                     if request is not None and not scheduler_snapshot().get('paused'):
                         return await send(await telegram_desktop.submit(request, sent_at=msg.get('date', 0)))
@@ -478,7 +525,10 @@ async def poll_updates(caught_up, state, archive, ready, run_task, updates_types
                     caught_up.set()
         except Exception as error:
             if not failures:
-                LOG.warning('Bot polling failed: %s (%s)', type(error).__name__, getattr(error, 'status', '-'))
+                if isinstance(error, BotRequestError) and error.status == 409:
+                    LOG.warning('Telegram polling conflict (409). Check for a second bot process, webhook, or Hermes Telegram adapter.')
+                else:
+                    LOG.warning('Bot polling failed: %s (%s)', type(error).__name__, getattr(error, 'status', '-'))
             failures += 1
             await asyncio.sleep(min(30, failures * 3))
 
@@ -488,6 +538,10 @@ def main():
     logging.basicConfig(filename=STATE / 'telegram-bot.log', level=logging.WARNING,
                         format='%(asctime)s %(levelname)s %(name)s %(message)s')
     with FileLock(str(STATE / 'telegram-bot.lock'), timeout=0):
+        if os.environ.get('A01_CONTAINER') == '1':
+            os.environ['A01_BOT_ONLY'] = '1'
+        if bot_only() and record().get('bot_id') and configured_secret('TELEGRAM_BOT_TOKEN'):
+            disable_hermes_telegram_gateway(HERMES_HOME)
         private_json(PID_FILE, {'pid':os.getpid(), 'created':psutil.Process().create_time()})
         try:
             asyncio.run(serve_with_memory())

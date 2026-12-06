@@ -13,6 +13,7 @@ from pathlib import Path
 from filelock import FileLock, Timeout
 
 from .voice_common import APP_HOME, instance_environment
+from .windows_identity import background_process_options
 
 
 class DesktopApi:
@@ -59,7 +60,7 @@ class DesktopApi:
         env = instance_environment(self._home)
         result = subprocess.run(command, input=input, capture_output=True, text=True, encoding='utf-8',
             errors='replace', timeout=timeout, env=env,
-            creationflags=0x08000000 if os.name == 'nt' else 0)
+            **background_process_options())
         if result.returncode:
             raise RuntimeError((result.stderr.strip() or result.stdout.strip() or 'Buyruq bajarilmadi')[-500:])
         return result.stdout
@@ -115,7 +116,7 @@ class DesktopApi:
                 raise RuntimeError('Xarita yangilanishi band.')
             process = subprocess.Popen([sys.executable, '-m', 'personal_agent.cli', 'desktop-rpc'],
                 env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                creationflags=0x08000000 if os.name=='nt' else 0)
+                **background_process_options())
             self._observation_process = process
         try:
             output, _ = process.communicate(b'{"action":"hud-observations","args":{}}',timeout=90)
@@ -597,18 +598,21 @@ def configure_desktop_streams():
 
 def main():
     configure_desktop_streams()
-    from .windows_identity import attach_window_identity, set_process_identity
+    from .windows_identity import WINDOW_FILE, activate_window, attach_window_identity, set_process_identity
+
+    lock = FileLock(str(APP_HOME / 'desktop.lock'))
+    signal = APP_HOME / 'desktop-focus'
+    last_focus = signal.stat().st_mtime_ns if signal.exists() else 0
+    try:
+        lock.acquire(timeout=0)
+    except Timeout:
+        if not activate_window(APP_HOME, handoff=True):
+            signal.touch()
+        return
     set_process_identity()
     from .desktop_controls import enable_physical_coordinates
     enable_physical_coordinates()
     import webview
-    lock = FileLock(str(APP_HOME / 'desktop.lock'))
-    signal = APP_HOME / 'desktop-focus'
-    try:
-        lock.acquire(timeout=0)
-    except Timeout:
-        signal.touch()
-        return
     api = DesktopApi()
     if (api._home / 'data/subagents').is_dir():
         api._telegram_for_subagents().submit('restore')
@@ -632,25 +636,31 @@ def main():
         width=1440, height=940, min_size=(245, 215), background_color='#080C15', text_select=True)
     api._window = window
     api.start_linked_telegram()
+    closed = threading.Event()
     if sys.platform == 'win32':
-        window.events.before_show += lambda: attach_window_identity(window, icon)
-    alive = threading.Event()
-    alive.set()
-    window.events.closed += lambda: alive.clear()
+        window.events.before_show += lambda: attach_window_identity(window, icon, APP_HOME)
+        loaded_once = threading.Event()
+
+        def ensure_visible():
+            if not loaded_once.is_set():
+                loaded_once.set()
+                activate_window(APP_HOME, only_if_hidden=True)
+
+        window.events.loaded += ensure_visible
+    window.events.closed += lambda: closed.set()
     window.events.closing += lambda: not (api._operation and api._operation.get('phase') not in ('done', 'error'))
     def focus_listener():
-        last = signal.stat().st_mtime if signal.exists() else 0
-        while alive.wait(1):
-            if not alive.is_set():
-                break
-            modified = signal.stat().st_mtime if signal.exists() else 0
+        last = last_focus
+        while not closed.wait(.25):
+            modified = signal.stat().st_mtime_ns if signal.exists() else 0
             if modified > last:
-                window.restore()
-                window.show()
+                if not window.events.shown.is_set():
+                    continue
+                if not activate_window(APP_HOME):
+                    window.restore()
+                    window.show()
                 last = modified
-            time.sleep(.5)
     threading.Thread(target=focus_listener, daemon=True).start()
-    closed = threading.Event()
     from .telegram_desktop import serve
     api._live.wake.thread.start()
     threading.Thread(target=serve, args=(closed, api._live), name='a01-telegram-desktop', daemon=True).start()
@@ -693,7 +703,8 @@ def main():
         api._cameras.close()
         if api._setup:
             api._setup.close()
-        alive.clear()
+        if sys.platform == 'win32':
+            (APP_HOME / WINDOW_FILE).unlink(missing_ok=True)
         lock.release()
 
 

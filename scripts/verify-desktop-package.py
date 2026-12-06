@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROBE = """
 import os, sys
 if __name__ == 'package_probe':
-    import faulthandler, json, pathlib, traceback, time, webview
+    import faulthandler, json, pathlib, subprocess, traceback, time, webview
     log = (pathlib.Path(os.environ['HPA_HOME'])/'startup.log').open('w')
     faulthandler.dump_traceback_later(20, file=log)
     original = webview.start
@@ -76,7 +76,7 @@ if __name__ == 'package_probe':
             window.evaluate_js("document.querySelector('#setup-close').click(); true")
             if sys.platform == 'win32':
                 import ctypes
-                from personal_agent.windows_identity import APP_ID
+                from personal_agent.windows_identity import APP_ID, WINDOW_FILE
                 process_app_id = ctypes.c_wchar_p()
                 assert ctypes.windll.shell32.GetCurrentProcessExplicitAppUserModelID(ctypes.byref(process_app_id)) == 0
                 try:
@@ -85,8 +85,21 @@ if __name__ == 'package_probe':
                     ctypes.windll.ole32.CoTaskMemFree(process_app_id)
                 assert window.native.ShowInTaskbar
                 hwnd = ctypes.c_void_p(window.native.Handle.ToInt64())
+                assert ctypes.windll.user32.IsWindowVisible(hwnd), 'A01 started with a hidden window'
+                owner, handle = map(int, (result.parent/WINDOW_FILE).read_text().split())
+                assert owner == os.getpid() and handle == hwnd.value
                 ctypes.windll.user32.SendMessageW.restype = ctypes.c_ssize_t
                 assert ctypes.windll.user32.SendMessageW(hwnd, 0x007F, 1, 0), 'Window has no assigned icon'
+                window.minimize()
+                assert ctypes.windll.user32.IsIconic(hwnd), 'A01 did not minimize'
+                launcher = pathlib.Path(__file__).resolve().parents[1]/'A01.exe'
+                subprocess.run([str(launcher)], check=True, timeout=5)
+                for attempt in range(50):
+                    if not ctypes.windll.user32.IsIconic(hwnd):
+                        break
+                    time.sleep(.1)
+                assert not ctypes.windll.user32.IsIconic(hwnd), 'Second launch did not restore the existing A01'
+                assert int(window.native.Handle.ToInt64()) == hwnd.value
             else:
                 from AppKit import NSApplication, NSImage
                 from PyObjCTools import AppHelper

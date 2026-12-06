@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 1000 agent && mkdir /app && chown agent:agent /app
 USER agent
-ENV HOME=/home/agent HPA_HOME=/home/agent/.hpa HERMES_HOME=/home/agent/.hermes
+ENV HOME=/home/agent HPA_HOME=/home/agent/.hpa HERMES_HOME=/home/agent/.hermes A01_CONTAINER=1
 ENV PATH=/home/agent/.local/bin:/app/.venv/bin:$PATH
 RUN mkdir -p /home/agent/.hpa /home/agent/.hermes
 ARG HERMES_REF=bf0203a794a07aac3ff764972ab9087baa4e4f4e

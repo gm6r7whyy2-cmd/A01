@@ -408,7 +408,7 @@ class DesktopSetup:
         candidate = key or configured_secret(variable) or ''
         if provider == 'openrouter':
             await self.check_router_key(candidate)
-        elif not re.fullmatch(r'sk-ant-api[\w-]{10,480}', candidate):
+        elif not re.fullmatch(r'sk-ant-(?:api|usr)[A-Za-z0-9_-]{10,480}', candidate):
             raise ValueError('Claude Console’dan olingan API kalitini kiriting.')
         for setting, value in [('auth.adopt_external_logins','false'), ('fallback_providers','[]')]:
             await self.wizard.configure(setting, value)
