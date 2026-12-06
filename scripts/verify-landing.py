@@ -40,11 +40,14 @@ def verify(browser, url, width, height, device):
     assert release.startswith(f'{owner_repo}/releases/tag/')
     tag = release.rsplit('/', 1)[-1]
     assert re.fullmatch(r'v\d+\.\d+\.\d+', tag)
-    assert news.locator('.section-title p').inner_text().startswith(f'A01 {tag} macOS uchun.')
+    assert news.locator('.section-title p').inner_text().startswith(f'A01 {tag} Windows va macOS uchun.')
     dmg = f'{owner_repo}/releases/download/{tag}/A01-macOS.dmg'
     assert page.get_by_role('link', name='macOS Intel va Apple Silicon · DMG').get_attribute('href') == dmg
     first_download = page.locator('.hero .actions a').first
-    assert first_download.get_attribute('href').endswith('A01-Setup.exe')
+    windows = f'{owner_repo}/releases/download/{tag}/A01-Setup.exe'
+    assert first_download.get_attribute('href') == windows
+    assert page.locator('.nav-download').get_attribute('href') == windows
+    assert page.get_by_role('link', name='Windows x64 · O‘rnatuvchi').get_attribute('href') == windows
     assert first_download.locator('.windows-mark').is_visible()
     download_bounds = first_download.bounding_box()
     assert download_bounds['y'] + download_bounds['height'] <= height
