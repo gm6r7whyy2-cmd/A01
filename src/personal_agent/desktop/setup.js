@@ -102,6 +102,7 @@
           ? '<p>Brauzerda ChatGPT’ga kiring. A01 hisobni ulab, javobni avtomatik tekshiradi.</p>'
           : provider==='anthropic-subscription'
             ? '<p>Hermes orqali kirish uchun Claude Max va qo‘shimcha foydalanish krediti kerak.</p>' +
+              link('Claude foydalanish sozlamalarini ochish','https://claude.ai/settings/usage') +
               '<label class="setup-check"><input name="claude-consent" type="checkbox"> Claude Max va qo‘shimcha kreditdan foydalanishni tasdiqlayman</label>'
             : field('API kaliti','key','','password') +
             (provider==='openrouter' ? link('OpenRouter’da kalit yaratish','https://openrouter.ai/keys')
@@ -668,7 +669,9 @@
       } else {
         await call(operation);
       }
-    }, operation==='permission-settings' ? 'Tizim sozlamalari ochilmoqda…' : undefined);
+    }, operation==='permission-settings' ? 'Tizim sozlamalari ochilmoqda…' :
+      view==='ai' && provider.startsWith('anthropic') && ['ai-test','ai-model'].includes(operation)
+        ? 'Claude tayyorlanmoqda va AI javobi kutilmoqda…' : undefined);
   });
   panel.addEventListener('change', event=>{
     if(event.target.name==='telegram-autostart') {

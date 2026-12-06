@@ -24,6 +24,7 @@ async def test_subscription_default_requires_a_successful_probe(monkeypatch, pro
     monkeypatch.setattr(hermes_tasks, 'run_task', probe)
     setup = object.__new__(desktop_setup.DesktopSetup)
     setup.ai_credential = None
+    setup.prepare_claude = AsyncMock()
     change_model = AsyncMock()
     setup.wizard = SimpleNamespace(auth={}, change_model=change_model)
 
@@ -34,7 +35,64 @@ async def test_subscription_default_requires_a_successful_probe(monkeypatch, pro
     await setup.save_ai_model(subscription, selected)
     assert probe.call_args.kwargs['model'] == selected
     assert probe.call_args.kwargs['learn'] is False
+    assert probe.call_args.kwargs['timeout'] > 60
+    assert probe.call_args.kwargs['reasoning'] == 'none'
     change_model.assert_awaited_once_with(selected, verified=True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('result, message', [
+    ({'error_code': 'timeout'}, 'Claude javobini kutish vaqti tugadi'),
+    ({'error': '400 Third-party apps now draw from extra usage'}, 'Claude qo‘shimcha foydalanish krediti'),
+    ({'error': '429 rate_limit_error'}, 'Claude foydalanish limiti'),
+    ({'error': 'not_found_error: model'}, 'Bu model hisobingizda mavjud emas'),
+    ({'error': '401 authentication_error: fixture-secret'}, 'hisob sessiyasini qabul qilmadi'),
+    ({'text': 'Execution outcome is unknown.'}, 'Hermes ulanishga tayyor bo‘lmadi'),
+])
+async def test_claude_probe_reports_the_failure_without_marking_account_verified(monkeypatch, result, message):
+    monkeypatch.setattr(desktop_setup, 'CONFIG', {'hermes_provider': 'anthropic', 'ai_connected': True})
+    probe = AsyncMock(return_value={'ok': False, **result})
+    monkeypatch.setattr(hermes_tasks, 'run_task', probe)
+    writes = []
+    monkeypatch.setattr(desktop_setup, 'save_config', writes.append)
+    setup = object.__new__(desktop_setup.DesktopSetup)
+    setup.ai_credential = ('anthropic', True)
+    setup.prepare_claude = AsyncMock()
+    setup.wizard = SimpleNamespace(auth={'phase': 'connected', 'provider': 'anthropic'})
+    setup.check_ai_credentials = AsyncMock()
+
+    with pytest.raises(ValueError, match=message) as failure:
+        await setup.test_ai()
+    assert 'fixture-secret' not in str(failure.value)
+    assert not any(update['ai_verified'] for update in writes)
+    assert setup.wizard.auth['phase'] == 'connected'
+    setup.prepare_claude.assert_awaited_once()
+
+    probe.return_value = {'ok': True, 'text': ' Salom! '}
+    assert await setup.test_ai() == {'text': 'Salom!'}
+    assert writes[-1] == {'ai_verified': True}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('prepared', [False, True])
+async def test_claude_dependency_is_prepared_before_model_request(tmp_path, monkeypatch, prepared):
+    receipt = b'{"outcome":"ok","feature_list":["anthropic"]}' if prepared else b'no receipt'
+    status = SimpleNamespace(returncode=0, communicate=AsyncMock(return_value=(receipt, b'')))
+    install = SimpleNamespace(returncode=0, wait=AsyncMock(return_value=0))
+    launch = AsyncMock(side_effect=[status, install])
+    monkeypatch.setattr(desktop_setup.asyncio, 'create_subprocess_exec', launch)
+    monkeypatch.setattr(desktop_setup, 'INSTALL_LOG', tmp_path/'install.log')
+    monkeypatch.setenv('ANTHROPIC_API_KEY', 'fixture-key')
+    setup = object.__new__(desktop_setup.DesktopSetup)
+
+    await setup.prepare_claude()
+
+    assert launch.await_args_list[0].args[1:] == ('pm', 'status')
+    assert launch.await_count == (1 if prepared else 2)
+    if not prepared:
+        call = launch.await_args_list[1]
+        assert call.args[1:] == ('pm', 'install', '--extra', 'anthropic')
+        assert 'ANTHROPIC_API_KEY' not in call.kwargs['env']
 
 
 @pytest.mark.asyncio

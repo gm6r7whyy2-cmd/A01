@@ -336,6 +336,8 @@ def check(browser, platform):
     page.evaluate("window.dispatchEvent(new Event('setup-connections'))")
     dialog.locator('[data-setup-view=ai]').click()
     dialog.get_by_label('AI xizmati').select_option('anthropic-subscription')
+    usage = dialog.get_by_role('button',name='Claude foydalanish sozlamalarini ochish')
+    assert usage.get_attribute('data-url') == 'https://claude.ai/settings/usage'
     dialog.get_by_role('checkbox',name='Claude Max va qo‘shimcha kreditdan foydalanishni tasdiqlayman').check()
     dialog.get_by_role('button',name='Claude hisobiga kirish').click()
     dialog.get_by_label('Claude tasdiqlash kodi').fill('claude-fixture-code')

@@ -96,15 +96,17 @@ def parse_result(stdout):
 
 
 async def run_task(task,session_key='owner',*,learn=True,source_trust='owner',project=None,delegation=None,
-                   telegram_transport=None,model=None, attachments=(), api=None, auto_deliver=False):
+                   telegram_transport=None,model=None, attachments=(), api=None, auto_deliver=False,
+                   timeout=None, reasoning='low'):
     async with LOCKS.setdefault(session_key,asyncio.Lock()):
         return await _run_task(task,session_key,learn=learn,source_trust=source_trust,project=project,
                                delegation=delegation,telegram_transport=telegram_transport,model=model, attachments=attachments,
-                               api=api,auto_deliver=auto_deliver)
+                               api=api,auto_deliver=auto_deliver,timeout=timeout,reasoning=reasoning)
 
 
 async def _run_task(task,session_key,*,learn,source_trust,project=None,delegation=None,
-                    telegram_transport=None,model=None, attachments=(), api=None, auto_deliver=False):
+                    telegram_transport=None,model=None, attachments=(), api=None, auto_deliver=False,
+                    timeout=None,reasoning='low'):
     if not task or len(task)>60000: return {'ok':False,'error':'Task must contain 1..60000 characters'}
     # Each evidence chunk is distilled independently. Safe-mode oneshots do not
     # persist the gateway's normal resume policy, and previous chunks are not authority.
@@ -127,7 +129,7 @@ async def _run_task(task,session_key,*,learn,source_trust,project=None,delegatio
     provider = api[0] if api else CONFIG.get('hermes_provider','openai-codex')
     if provider not in {'openai-codex','anthropic','openrouter'}:return {'ok':False,'error':'Unsupported configured provider'}
     args=[str(find_hermes()),'chat','--query-file','-','--oneshot','--format','stream-json',
-          '--provider',provider,'--model',model,'--reasoning','low']
+          '--provider',provider,'--model',model,'--reasoning',reasoning]
     if old:
         args+=['--resume',old['session_id']]
     else:
@@ -269,11 +271,13 @@ async def _run_task(task,session_key,*,learn,source_trust,project=None,delegatio
         except FileNotFoundError:
             return {'ok':False,'error':HERMES_MISSING}
         try:
-            stdout,stderr=await asyncio.wait_for(process.communicate(prompt.encode()),CONFIG['hermes_timeout_seconds'])
+            limit = CONFIG['hermes_timeout_seconds'] if timeout is None else timeout
+            stdout,stderr=await asyncio.wait_for(process.communicate(prompt.encode()),limit)
         except (asyncio.TimeoutError,asyncio.CancelledError) as error:
             if process.returncode is None: process.kill();await process.wait()
             if isinstance(error,asyncio.CancelledError): raise
-            return {'ok':False,'error':'Hermes timed out; the gateway task may still be running, so it was not replayed'}
+            return {'ok':False,'error_code':'timeout',
+                    'error':'Hermes timed out; the gateway task may still be running, so it was not replayed'}
     finally:
         if grant:
             grant.unlink(missing_ok=True)
@@ -284,7 +288,8 @@ async def _run_task(task,session_key,*,learn,source_trust,project=None,delegatio
             f'Hermes javob qaytarmadi (chiqish kodi {process.returncode}). AI hisobini sinab ko‘ring.')
         return {'ok':False,'error':message}
     if learn and result.get('session_id'):await asyncio.to_thread(save_session,session_key,result['session_id'],old)
-    output={'ok':process.returncode==0 and result.get('exit_code',0)==0,'text':result.get('text','')[:30000],'error':result.get('error','')[:1200]}
+    output={'ok':process.returncode==0 and result.get('exit_code',0)==0,
+            'text':(result.get('text') or '')[:30000],'error':(result.get('error') or '')[:1200]}
     if output['ok'] and output_dir and output_dir.is_dir():
         from .office import task_files
 

@@ -1,5 +1,6 @@
 """Native setup routes. Only the desktop webview can invoke these handlers."""
 import asyncio
+import json
 import os
 import re
 import subprocess
@@ -26,6 +27,9 @@ AI_MODELS = {
     'anthropic-subscription': CLAUDE_MODELS,
     'anthropic': CLAUDE_MODELS,
 }
+# A cold Hermes gateway can take up to a minute before the model request starts.
+AI_TEST_TIMEOUT = 120
+CLAUDE_PREPARE_TIMEOUT = 240
 GEMINI_VOICES = ('Achernar Achird Algenib Algieba Alnilam Aoede Autonoe Callirrhoe Charon Despina '
                  'Enceladus Erinome Fenrir Gacrux Iapetus Kore Laomedeia Leda Orus Puck Pulcherrima '
                  'Rasalgethi Sadachbia Sadaltager Schedar Sulafat Umbriel Vindemiatrix Zephyr Zubenelgenubi').split()
@@ -101,6 +105,39 @@ def gemini_connection_error(error):
     return 'Gemini Live seansi ochilmadi. Google AI Studio’dagi loyiha va tanlangan modelni tekshiring.'
 
 
+def ai_test_error(result, provider, subscription):
+    detail = (result.get('error') or result.get('text') or '').lower()
+    if result.get('error_code') == 'timeout':
+        service = 'Claude' if provider == 'anthropic' else 'AI xizmati'
+        return f'{service} javobini kutish vaqti tugadi. Internetni tekshiring va birozdan keyin qayta sinang.'
+    if any(term in detail for term in ('extra usage', 'usage credits', 'credit balance', 'insufficient credits',
+                                       'out of credit', 'payment required', 'spend limit', 'billing', '402')):
+        if subscription and provider == 'anthropic':
+            return 'Claude qo‘shimcha foydalanish kreditini tekshirishni so‘radi. Claude foydalanish sozlamalarini oching.'
+        return 'AI xizmatidagi balans yoki to‘lov holatini tekshiring.'
+    if any(term in detail for term in ('429', 'rate limit', 'rate_limit', 'quota', 'usage limit')):
+        if subscription and provider == 'anthropic':
+            return 'Claude foydalanish limiti vaqtincha tugadi. Claude foydalanish sozlamalarini tekshiring.'
+        return 'AI xizmatida limit yoki balans tugagan. Hisobdagi foydalanish holatini tekshiring.'
+    if any(term in detail for term in ('model_not_found', 'model not found', 'unsupported model',
+                                       'not_found_error', 'does not have access to model')):
+        return 'Bu model hisobingizda mavjud emas. Ro‘yxatdan boshqa model tanlab sinang.'
+    if any(term in detail for term in ('authentication_error', 'invalid api key', 'invalid_api_key',
+                                       'invalid bearer token', 'oauth token', '401 unauthorized',
+                                       'error code: 401', 'permission_error', 'error code: 403')):
+        if subscription:
+            return 'AI xizmati hisob sessiyasini qabul qilmadi. Hisobga qayta kirib sinang.'
+        return 'AI xizmati so‘rovni rad etdi. API kaliti va modelga ruxsatni tekshiring.'
+    if any(term in detail for term in ('gateway connection', 'gateway not ready', 'gateway starting',
+                                       'gateway could not start', 'gateway protocol mismatch',
+                                       'execution outcome is unknown')):
+        return 'Hermes ulanishga tayyor bo‘lmadi. A01’ni qayta ochib sinang.'
+    if any(term in detail for term in ('overloaded', '529', '503', 'service unavailable',
+                                       'connection error', 'connection timed out', 'read timeout')):
+        return 'AI xizmati bilan bog‘lanish vaqtincha uzildi. Birozdan keyin qayta sinang.'
+    return 'AI javob bermadi. Model, API kaliti yoki obunadagi foydalanish huquqini tekshiring.'
+
+
 class DesktopSetup:
     def __init__(self, window):
         from .instagram_studio import Studio
@@ -128,7 +165,9 @@ class DesktopSetup:
     def invoke(self, action, data):
         call = asyncio.run_coroutine_threadsafe(self.handle(action, data), self.loop)
         try:
-            return call.result({'ai-install':1650, 'ai-connect':300, 'ai-model':120, 'google':300,
+            ai_wait = CLAUDE_PREPARE_TIMEOUT + AI_TEST_TIMEOUT
+            return call.result({'ai-install':1650, 'ai-connect':ai_wait + 240,
+                                'ai-model':ai_wait + 90, 'ai-test':ai_wait + 55, 'google':300,
                                 'instagram-render': 490, 'instagram-prepare': 285,
                                 'instagram-plan': 270}.get(action, 80))
         except TimeoutError:
@@ -457,31 +496,67 @@ class DesktopSetup:
         await self.wizard.change_model(model, verified=True)
         return result
 
+    async def prepare_claude(self):
+        from .setup_wizard import stop_process
+
+        executable = str(find_hermes())
+        options = {'env': bootstrap_environment(), 'stdin': asyncio.subprocess.DEVNULL,
+                   'creationflags': 0x08000000 if sys.platform == 'win32' else 0}
+        try:
+            status = await asyncio.create_subprocess_exec(executable, 'pm', 'status',
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, **options)
+            try:
+                stdout, _ = await asyncio.wait_for(status.communicate(), 20)
+                if status.returncode == 0:
+                    receipt = json.loads(stdout)
+                    if (isinstance(receipt, dict) and receipt.get('outcome') == 'ok'
+                            and 'anthropic' in (receipt.get('feature_list') or [])):
+                        return
+            finally:
+                await stop_process(status)
+        except (ValueError, OSError, TimeoutError):
+            # Older installations may not yet have a package-manager receipt.
+            pass
+        try:
+            with INSTALL_LOG.open('ab') as log:
+                log.write(b'\nA01_SETUP prepare Claude (Anthropic SDK)\n')
+                log.flush()
+                install = await asyncio.create_subprocess_exec(executable, 'pm', 'install', '--extra', 'anthropic',
+                    stdout=log, stderr=asyncio.subprocess.STDOUT, **options)
+                try:
+                    if await asyncio.wait_for(install.wait(), CLAUDE_PREPARE_TIMEOUT) == 0:
+                        return
+                finally:
+                    await stop_process(install)
+        except (OSError, TimeoutError):
+            pass
+        raise ValueError('Hermes Claude modulini tayyorlay olmadi. Internetni tekshirib, AI javobini qayta sinang.')
+
     async def test_ai(self, *, model=None, api=None):
-        from .hermes_tasks import run_task
-        provider = CONFIG.get('hermes_provider')
+        from .hermes_tasks import HERMES_MISSING, run_task
+        provider = api[0] if api else CONFIG.get('hermes_provider')
+        subscription = api is None and (provider == 'openai-codex'
+                                         or provider == 'anthropic' and not CONFIG.get('anthropic_api_enabled'))
         if api is None and (not CONFIG.get('ai_connected') or not self.credentials_available(provider)):
             raise ValueError('Avval AI hisobini ulang.')
-        try:
-            result = await asyncio.wait_for(run_task('Respond with one short Uzbek greeting. Use no tools.',
-                session_key='setup-test', learn=False, model=model, api=api), 40 if model else 55)
-        except TimeoutError:
-            raise ValueError('AI javobi kutilgan vaqtda kelmadi. Ulanishni tekshirib, qayta sinang.') from None
+        if provider == 'anthropic':
+            # Install outside the inference worker so a cold dependency download
+            # and the runtime switch do not consume the response deadline.
+            await self.prepare_claude()
+        result = await run_task('Say Salom! and nothing else.',
+            session_key='setup-test', learn=False, model=model, api=api, timeout=AI_TEST_TIMEOUT, reasoning='none')
         answer = (result.get('text') or '').strip()
         if not result.get('ok') or not answer:
-            if model is None:
+            if result.get('error') == HERMES_MISSING:
+                raise ValueError(HERMES_MISSING)
+            if model is None and result.get('error_code') != 'timeout':
                 await self.check_ai_credentials()
                 save_config({'ai_verified':False})
-                if self.ai_credential == (CONFIG.get('hermes_provider'), False):
+                if self.ai_credential == (provider, False):
                     self.wizard.auth = {'phase':'idle','urls':[],'code':'','provider':''}
                 if not self.credentials_available(provider):
                     raise ValueError('AI hisobining sessiyasi tugagan. Hisobga qayta kiring.')
-            detail = (result.get('error') or '').lower()
-            if any(term in detail for term in ('429', 'rate limit', 'quota', 'insufficient credits')):
-                raise ValueError('AI xizmatida limit yoki balans tugagan. Hisobdagi foydalanish holatini tekshiring.')
-            if any(term in detail for term in ('model_not_found', 'model not found', 'unsupported model')):
-                raise ValueError('Bu model hisobingizda mavjud emas. Ro‘yxatdan boshqa model tanlab sinang.')
-            raise ValueError('AI javob bermadi. Model, API kaliti yoki obunadagi foydalanish huquqini tekshiring.')
+            raise ValueError(ai_test_error(result, provider, subscription))
         if model is None:
             save_config({'ai_verified':True})
         return {'text':answer[:500]}
