@@ -12,6 +12,7 @@ from pathlib import Path
 
 from filelock import FileLock, Timeout
 
+from . import __version__
 from .voice_common import APP_HOME, instance_environment
 from .windows_identity import background_process_options
 
@@ -299,8 +300,15 @@ class DesktopApi:
             other = 'server' if target == 'local' else 'local'
             if start:
                 target_state = self._rpc(target, 'runtime') if automatic else self._check_idle(target)
-                if automatic and target_state.get('running'):
+                automatic_running = automatic and target_state.get('running')
+                running_version = target_state.get('app_version') or '0.0.0'
+                restart = (automatic_running and target == 'local' and target_state.get('ready')
+                           and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', running_version)
+                           and tuple(map(int, running_version.split('.'))) < tuple(map(int, __version__.split('.'))))
+                if automatic_running and not restart:
                     return
+                if restart:
+                    target_state = self._check_idle(target)
                 issue = target_state.get('setup_issue')
                 if issue and not target_state.get('ready') and (target != 'local' or not issue.get('recorded')):
                     if target == 'local':
@@ -325,9 +333,12 @@ class DesktopApi:
                 # Also disarm the other host's login/reboot startup.
                 if check_other and not automatic:
                     self._stop(other)
-                if target_state.get('ready'):
+                if target_state.get('ready') and not restart:
                     self._phase('done', 'Yordamchi allaqachon ishlayapti.', target=target)
                     return
+                if restart:
+                    self._phase('stopping_other', 'Telegram xizmati yangi versiyaga o‘tkazilmoqda…', target=target)
+                    self._stop(target)
                 # Preserve each host's knowledge, but never replay already seen owner commands.
                 self._rpc(target, 'prepare-activation', {
                     'owner_seen_id': max(target_state.get('owner_seen_id', 0), other_state.get('owner_seen_id', 0)),

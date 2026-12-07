@@ -38,6 +38,7 @@ from telethon.tl.types import User
 from telethon import utils
 from telethon.errors import FloodWaitError
 
+from . import __version__
 from .hermes_tasks import run_task, knowledge, record_profile
 from .voice_common import (CONFIG, LIVE_VOICE_LANGUAGE, STATE, TelegramSetupError,
                            gemini_live_model, require_telegram_setup, telegram_client, save_config)
@@ -574,7 +575,7 @@ class Service:
 
     def status(self):
         bridge = self.bridge
-        return {"version": 2, "ready": self.ready, "agent": CONFIG["agent_username"],
+        return {"version": 2, "app_version": __version__, "ready": self.ready, "agent": CONFIG["agent_username"],
                 "owner": CONFIG["owner_username"],
                 "voice_provider": CONFIG.get('voice_provider', 'gemini'),
                 "model": CONFIG['openai_live_model'] if CONFIG.get('voice_provider') == 'openai' else gemini_live_model(CONFIG['model']),

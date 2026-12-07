@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import numpy as np
+import pytest
 from filelock import FileLock
 
 from personal_agent import setup_bot, telegram_desktop
@@ -73,6 +74,36 @@ def test_automatic_telegram_start_retries_saved_session_without_stopping_vps(tmp
     app._run.assert_called_once()
     assert app._run.call_args.args[0][-1] == 'start'
     app._stop.assert_not_called()
+
+
+@pytest.mark.parametrize(('running_version', 'active', 'restarted'), [
+    (None, False, True), ('0.12.26', False, True), ('0.12.27', False, False), ('0.12.25', True, False),
+])
+def test_desktop_restarts_only_an_idle_old_telegram_service(tmp_path, running_version, active, restarted):
+    from personal_agent.desktop_app import DesktopApi
+
+    app = object.__new__(DesktopApi)
+    app._home = tmp_path
+    (tmp_path / 'data').mkdir()
+    app._server_enabled = True
+    app._operation_lock = threading.Lock()
+    app._phase = Mock()
+    app._run = Mock()
+    app._wait = Mock()
+    app._stop = Mock()
+    app._refresh = Mock()
+    app._rpc = Mock(side_effect=lambda host, action, *args, **kwargs: {
+        'ready': host == 'local', 'running': host == 'local', 'app_version': running_version,
+        'call': 'connected' if active else 'idle',
+    })
+    app._operation_lock.acquire()
+    app._activate('local', True, automatic=True)
+    if restarted:
+        app._stop.assert_called_once_with('local')
+        assert app._run.call_args.args[0][-1] == 'start'
+    else:
+        app._stop.assert_not_called()
+        app._run.assert_not_called()
 
 
 def test_clap_and_spoken_phrases():
