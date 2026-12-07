@@ -8,6 +8,11 @@ services:
       A01_PUBLIC_ORIGIN: ${A01_PUBLIC_ORIGIN:-}
       INSTAGRAM_APP_ID: ${INSTAGRAM_APP_ID:-}
       INSTAGRAM_APP_SECRET: ${INSTAGRAM_APP_SECRET:-}
+      META_APP_ID: ${META_APP_ID:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_INSTAGRAM_CONFIG_ID: ${META_INSTAGRAM_CONFIG_ID:-}
+    volumes:
+      - instagram-data:/var/lib/a01
     restart: unless-stopped
     mem_limit: 128m
     cap_drop: [ALL]
@@ -23,3 +28,5 @@ services:
       interval: 15s
       timeout: 5s
       retries: 4
+volumes:
+  instagram-data:

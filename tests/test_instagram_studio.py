@@ -31,6 +31,17 @@ async def test_cancel_browser_login_releases_studio(studio, monkeypatch):
     assert not studio.write.locked()
 
 
+async def test_unified_profile_uses_only_a01_session(monkeypatch):
+    monkeypatch.setenv('A01_PUBLIC_ORIGIN', 'https://connect.example.org')
+    exchange = AsyncMock(return_value={'username': 'example_brand', 'id': '42'})
+    monkeypatch.setattr(instagram.Instagram, 'exchange', exchange)
+    profile = await instagram.Instagram('opaque-session', 'unified', '42').identity()
+    assert profile['username'] == 'example_brand'
+    exchange.assert_awaited_once_with('POST', 'https://connect.example.org/instagram/graph',
+        payload={'method':'GET', 'path':'42', 'values':{'fields':instagram.PROFILE}},
+        headers={'Authorization':'Bearer opaque-session'})
+
+
 async def test_media_creation_and_publish_are_separate(studio):
     client = AsyncMock()
     client.container.side_effect = ['111', '222', '333']

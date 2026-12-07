@@ -25,12 +25,13 @@ const instagramStudio = (() => {
     <section data-ig-panel="profile" aria-label="Hisob va tahlil">
       <div class="instagram-connect" data-ig-login>
         <h3>Instagram hisobini ulang</h3>
-        <p>Brauzerda Creator yoki Business hisobingizni tanlang va A01’ga ruxsat bering.</p>
+        <p>Profil, nashr va izohlarni boshqarish uchun brauzerda professional Instagram hisobingizga ruxsat bering.</p>
         ${button('Instagram orqali kirish', 'login')}
         ${button('Bekor qilish', 'login-cancel', 'hidden')}
         <details>
           <summary>Ulanish bo‘yicha yordam</summary>
           <p>Instagram’da <b>Sozlamalar → Hisob turi va vositalari</b> orqali Creator yoki Business turini tanlash mumkin.</p>
+          <p>Meta so‘rasa, hisobingiz turgan biznes portfolioni va bitta Instagram profilini tanlang.</p>
           <button type="button" class="setup-link" data-url="https://help.instagram.com/502981923235522">Instagram qo‘llanmasi</button>
           <details><summary>Tayyor Meta tokeni bilan ulash</summary>
             <label>Token turi ${select('login', {
@@ -175,7 +176,7 @@ const instagramStudio = (() => {
       reconnectButton.hidden = false;
       find('[data-ig-profile-actions]').hidden = false;
       find('[data-ig-disconnect]').hidden = false;
-      input('login').value = result.login;
+      input('login').value = result.login === 'facebook' ? 'facebook' : 'instagram';
       postCursor = result.posts.next;
       posts = more ? [...posts, ...result.posts.items.filter(row => !posts.some(old => old.id === row.id))] : result.posts.items;
       counts('[data-ig-profile]', Object.keys(names).filter(key => key.endsWith('_count') &&

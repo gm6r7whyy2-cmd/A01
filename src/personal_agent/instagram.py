@@ -11,7 +11,7 @@ from .setup_wizard import private_json, save_secret
 from .voice_common import STATE, configured_secret
 
 VERSION = 'v25.0'
-HOSTS = {'instagram': 'graph.instagram.com', 'facebook': 'graph.facebook.com'}
+HOSTS = {'instagram': 'graph.instagram.com', 'facebook': 'graph.facebook.com', 'unified': 'graph.facebook.com'}
 PROFILE = 'id,username,followers_count,follows_count,media_count'
 MEDIA = 'id,caption,media_type,media_product_type,timestamp,like_count,comments_count,permalink'
 COMMENTS = 'id,text,timestamp,from,hidden,like_count'
@@ -77,15 +77,20 @@ class Instagram:
             raise InstagramError('Sozlamalar → Ulanishlar → Instagram bo‘limida professional hisob tokenini saqlang.')
 
     async def request(self, path, *, method='GET', params=None, data=None):
+        if self.login == 'unified':
+            from .instagram_login import service_origin
+            return await self.exchange('POST', service_origin() + '/instagram/graph', payload={
+                'method':method, 'path':path, 'values':params or data or {}},
+                headers={'Authorization': 'Bearer ' + self.token})
         url = f'https://{HOSTS[self.login]}/{VERSION}/{path}'
         return await self.exchange(method, url, params=params, data=data,
                                    headers={'Authorization': 'Bearer ' + self.token})
 
     @staticmethod
-    async def exchange(method, url, *, headers, params=None, data=None, timeout=22):
+    async def exchange(method, url, *, headers, params=None, data=None, payload=None, timeout=22):
         try:
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout)) as http:
-                async with http.request(method, url, params=params, data=data, headers=headers,
+                async with http.request(method, url, params=params, data=data, json=payload, headers=headers,
                                         allow_redirects=False) as response:
                     payload = await response.json(content_type=None)
                     if response.status < 300 and isinstance(payload, dict) and not payload.get('error'):
@@ -107,7 +112,9 @@ class Instagram:
     async def identity(self):
         if self.login == 'instagram' and self.account:
             await self.refresh_if_due()
-        if self.login == 'facebook':
+        if self.login == 'unified':
+            profile = await self.request(identifier(self.account), params={'fields': PROFILE})
+        elif self.login == 'facebook':
             page = await self.request('me', params={'fields': 'instagram_business_account{id,' + PROFILE[3:] + '}'})
             profile = page.get('instagram_business_account') or {}
         else:
@@ -120,6 +127,12 @@ class Instagram:
         if not profile.get('username'):
             raise InstagramError('Token bilan professional Instagram profilini topib bo‘lmadi.')
         return {**profile, 'id': owner}
+
+    async def disconnect(self):
+        if self.login == 'unified':
+            from .instagram_login import service_origin
+            await self.exchange('POST', service_origin() + '/instagram/disconnect',
+                                headers={'Authorization': 'Bearer ' + self.token})
 
     async def refresh_if_due(self):
         record = connection()
@@ -200,8 +213,8 @@ def page(result):
             'next': (paging.get('cursors') or {}).get('after') if paging.get('next') else None}
 
 
-async def profile_snapshot(key=None, login=None, expires_in=None):
-    client = Instagram(key, login)
+async def profile_snapshot(key=None, login=None, expires_in=None, account=None):
+    client = Instagram(key, login, account)
     profile = await client.identity()
     recent = await client.posts(profile['id'], limit=12)
     if key:

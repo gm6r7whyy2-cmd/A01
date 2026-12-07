@@ -42,6 +42,40 @@ async def test_only_originating_desktop_can_finish_login(monkeypatch):
         assert parse_qs(urlsplit(response.headers['Location']).query)['force_authentication'] == ['1']
 
 
+async def test_unified_login_keeps_meta_token_on_server(monkeypatch, tmp_path):
+    monkeypatch.setenv('A01_PUBLIC_ORIGIN', 'https://connect.example.org')
+    monkeypatch.setenv('A01_STATE_DIR', str(tmp_path))
+    monkeypatch.setenv('META_APP_ID', '1234')
+    monkeypatch.setenv('META_APP_SECRET', 'fixture')
+    monkeypatch.setenv('META_INSTAGRAM_CONFIG_ID', '4567')
+    exchange = AsyncMock(return_value=('example-provider-credential', '77', '123'))
+    monkeypatch.setattr(server, 'unified_exchange', exchange)
+    verifier = secrets.token_urlsafe(48)
+    async with TestClient(TestServer(server.create_app())) as client:
+        health = await (await client.get('/health')).json()
+        assert health['unified_login'] and not health['instagram_login']
+        start = await client.get('/instagram/start', params={
+            'provider': 'unified', 'port': '12345', 'challenge': server.proof(verifier)}, allow_redirects=False)
+        login = urlsplit(start.headers['Location'])
+        assert login.netloc == 'www.facebook.com'
+        query = parse_qs(login.query)
+        assert query['config_id'] == ['4567']
+        state = query['state'][0]
+        callback = await client.get('/instagram/callback', params={'state': state, 'code': 'example-code'},
+                                    cookies={server.COOKIE: state}, allow_redirects=False)
+        ticket = parse_qs(urlsplit(callback.headers['Location']).query)['ticket'][0]
+        result = await (await client.post('/instagram/redeem', json={'ticket': ticket, 'verifier': verifier})).json()
+        assert result['account'] == '123' and result['login'] == 'unified'
+        assert 'access_token' not in result and result['session'] != 'example-provider-credential'
+        headers = {'Authorization': 'Bearer ' + result['session']}
+        assert (await client.post('/instagram/graph', headers=headers, json={
+            'method':'GET', 'path':'123', 'values':{'fields':'access_token'}})).status == 400
+        assert (await client.post('/instagram/graph', headers=headers, json={
+            'method':'GET', 'path':'999/media', 'values':{}})).status == 403
+        assert (await client.post('/instagram/disconnect', headers=headers)).status == 200
+        assert (await client.post('/instagram/graph', headers=headers)).status == 401
+
+
 def test_only_newer_complete_release_from_project_is_eligible():
     name = 'A01-Setup.exe'
     base = 'https://github.com/xamidjonovk/A01/releases/download/v1.10.0/'

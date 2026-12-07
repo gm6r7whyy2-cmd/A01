@@ -328,7 +328,10 @@ class Studio:
                         return {'cancelled': True}
                     finally:
                         self.login_task = None
-                    result = await profile_snapshot(grant['access_token'], 'instagram', grant['expires_in'])
+                    if grant.get('login') == 'unified':
+                        result = await profile_snapshot(grant['session'], 'unified', account=grant['account'])
+                    else:
+                        result = await profile_snapshot(grant['access_token'], 'instagram', grant['expires_in'])
                 else:
                     key = args.get('key', '').strip()
                     if not key:
@@ -344,9 +347,11 @@ class Studio:
             if action == 'disconnect':
                 from dotenv import unset_key
                 from filelock import FileLock
-                from .instagram import CONNECTION
+                from .instagram import CONNECTION, connection
                 from .voice_common import APP_HOME
                 path = APP_HOME/'.env'
+                if connection().get('login') == 'unified':
+                    await Instagram().disconnect()
                 with FileLock(str(path) + '.lock', timeout=10):
                     if path.exists():
                         unset_key(str(path), 'INSTAGRAM_ACCESS_TOKEN')

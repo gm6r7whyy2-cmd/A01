@@ -4,19 +4,21 @@ Desktop relizlari GitHub Releases’da tarqatiladi. Instagram Login uchun alohid
 
 ## Meta ilovasi
 
-1. A01 egasi [Meta Apps](https://developers.facebook.com/apps/) sahifasida ilova yaratadi va Instagram API with Instagram Login mahsulotini qo‘shadi.
-2. Instagram → API setup with Instagram Login → Business login settings ichida Instagram App ID va Instagram App Secret olinadi. Serverga `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` va `A01_PUBLIC_ORIGIN` kiritiladi. Secret faqat serverdagi maxfiy sozlamada saqlanadi.
-3. Valid OAuth Redirect URIs maydoniga aynan `https://connect.a01.uz/instagram/callback` kiritiladi. Privacy Policy URL va Data Deletion Instructions maydonlari uchun [A01 ma’lumotlar sahifasi](https://a01.uz/instagram-privacy.html) ishlatiladi.
-4. Ilova roliga ega test akkaunti bilan kirish, post ro‘yxati, izoh, javob, nashr va tahlil sinab ko‘riladi. Ilovani hammaga ochish uchun Meta talab qilgan Business Verification va App Review yakunlanadi. So‘raladigan ruxsatlar `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_comments` va `instagram_business_manage_insights`.
-5. Foydalanuvchi A01 → Sozlamalar → Ulanishlar → Instagram → **Instagram orqali kirish** tugmasini bosadi. Creator yoki Business akkauntida ruxsat beradi va A01’da profil nomini ko‘radi. Kirishni bekor qilish va muddati tugagan token bilan qayta ulash ham tekshiriladi.
+1. A01 egasi [Meta Apps](https://developers.facebook.com/apps/) sahifasida **Manage messaging & content on Instagram** use case’iga ega, biznes portfolioga qarashli ilova yaratadi.
+2. **API setup with Unified login** uchun konfiguratsiya yaratiladi. A01 konfiguratsiyasi bitta Instagram hisobini va profil, nashr, izoh hamda tahlil ruxsatlarini so‘raydi. Serverga `META_APP_ID`, `META_INSTAGRAM_CONFIG_ID`, `META_APP_SECRET` va `A01_PUBLIC_ORIGIN` kiritiladi.
+3. Redirect URL sifatida `https://connect.a01.uz/instagram/callback` kiritiladi. Privacy Policy URL va Data Deletion Instructions maydonlari uchun [A01 ma’lumotlar sahifasi](https://a01.uz/instagram-privacy.html) ishlatiladi.
+4. Instagram Tester roli taklifini professional Instagram hisobidan qabul qiling. Kirish, postlar, izohlar, nashr va tahlilni sinang. Ommaviy ulanish uchun Meta App Review orqali Advanced Access va Live rejimi kerak.
+5. A01 → Sozlamalar → Ulanishlar → Instagram → **Instagram orqali kirish** bosiladi. Meta oynasida portfolio va bitta Creator yoki Business profili tanlanadi. A01 ulangan profil nomini ko‘rsatadi. Token muddati tugasa, foydalanuvchi qayta ulanadi.
 
-[Meta Business Login hujjati](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/business-login/)
+[Meta Unified Login hujjati](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started)
+
+Oldingi Meta ilovalari uchun Instagram Login `INSTAGRAM_APP_ID` va `INSTAGRAM_APP_SECRET` bilan ishlaydi. Unified Login’da Meta tokeni va biznes ID serverning yopiq diskida saqlanadi. Desktop faqat A01 seans kalitini oladi.
 
 ## VPS
 
 `compose.public.yml` faqat ommaviy ulanish xizmatini ishga tushiradi. U localhost orqali port 20003 da tinglaydi. HTTPS reverse proxy shu portga yo‘naltiriladi. Proxy jurnalida callback query parametrlarini yozishni o‘chiring. Bir martalik kirish so‘rovlari operativ xotirada besh daqiqagacha amal qiladi. Token almashish chiptasi bir daqiqa amal qiladi. Xizmat qayta ishga tushsa, foydalanuvchi kirishni takrorlaydi.
 
-`GET /health` javobidagi `ok` xizmat ishlashini, `instagram_login` esa server sozlamalari kiritilganini bildiradi. Meta ruxsatlari tasdiqlanganini alohida professional hisob bilan tekshiring.
+`GET /health` javobidagi `ok` xizmat ishlashini, `unified_login` esa Unified Login sozlamalari kiritilganini bildiradi. Meta ruxsatlari tasdiqlanganini alohida professional hisob bilan tekshiring.
 
 ## Reliz
 
