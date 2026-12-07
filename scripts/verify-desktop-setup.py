@@ -389,6 +389,8 @@ def check(browser, platform):
     page.locator('#navigation a[href="#settings"]').click()
     page.locator('[data-desktop-connection=instagram]').click()
     dialog.get_by_role('heading', name='Instagram studiyasi').wait_for()
+    assert dialog.get_by_role('button', name='Instagram orqali kirish').is_visible()
+    dialog.get_by_text('Tayyor Meta tokeni bilan ulash', exact=True).click()
     dialog.get_by_label('Meta tokeni').fill('fixture-token')
     dialog.get_by_role('button',name='Ulanishni tekshirish va saqlash').click()
     dialog.get_by_text('@fixture_brand', exact=True).wait_for()

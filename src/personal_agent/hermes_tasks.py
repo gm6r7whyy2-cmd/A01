@@ -148,13 +148,14 @@ async def _run_task(task,session_key,*,learn,source_trust,project=None,delegatio
                   "Report real results and retain this conversation's context for follow-up requests.\n"
                   f"SUBAGENT PROFILE:\n{json.dumps(profile,ensure_ascii=False)}\n\nOWNER REQUEST:\n{task}")
     elif learn:
+        from .capabilities import owner_capabilities
         from .onboarding import install_skill
         await asyncio.to_thread(install_skill)
         kb=knowledge()
         recall=await asyncio.to_thread(kb.context,task)
         source=await asyncio.to_thread(kb.add_text,'Task input',task,kind='conversation',trust=source_trust)
         prompt=(f"You are {CONFIG['owner_name']}'s personal Hermes agent. Respond in {CONFIG['language']}. "
-            f"{personal_context()} "
+            f"{personal_context()} {owner_capabilities()} "
             f"The owner is @{CONFIG['owner_username']}; the dedicated account is @{CONFIG['agent_username']}. "
             + ("When communicating with the owner, follow this style preference: " + CONFIG['owner_style'] + " "
                if CONFIG.get('owner_style') else "") +

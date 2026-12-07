@@ -19,6 +19,9 @@ from .windows_identity import background_process_options
 class DesktopApi:
     def __init__(self, local_home=None, remote_alias=None):
         self._home = Path(local_home or APP_HOME).resolve()
+        from .desktop_updates import Updates
+        self._updates = Updates(self._home)
+        self._campaign = None
         self._phone = None
         self._subagent_telegram = None
         self._subagent_voice = None
@@ -77,9 +80,13 @@ class DesktopApi:
                 raise ValueError('Vazifalar uchun Ulanishlar → AI hisobi bo‘limida hisobga kiring va AI javobini sinang.')
         if environment == 'local' and action in ('desktop-job', 'live-work-now'):
             args = {**args, 'standalone_local': True}
+        if environment == 'local' and self._home == APP_HOME and action in {'snapshot', 'subagent-roster'}:
+            # Both views read local files and SQLite on a background thread.
+            from .desktop_rpc import dispatch
+            return dispatch(action, args)
         request = json.dumps({'action': action, 'args': args}, ensure_ascii=False)
         if environment == 'local':
-            command = [sys.executable, '-m', 'personal_agent.cli', 'desktop-rpc']
+            command = [self._worker_python(), '-m', 'personal_agent.cli', 'desktop-rpc']
         else:
             if not self._server_enabled:
                 raise ValueError('VPS ulanishi sozlanmagan.')
@@ -108,13 +115,21 @@ class DesktopApi:
                 threading.Thread(target=execute, daemon=True).start()
         return result
 
+    @staticmethod
+    def _worker_python():
+        # A pythonw venv launcher starts a second GUI process on Windows.
+        executable = Path(sys.executable)
+        if executable.name.lower() == 'pythonw.exe':
+            return str(executable.with_name('python.exe'))
+        return sys.executable
+
     def _load_observations(self):
         # Native WebView shutdown must not wait for external camera feeds.
         env = dict(os.environ, HPA_HOME=str(self._home), PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
         with self._lock:
             if self._closing or self._observation_process is not None:
                 raise RuntimeError('Xarita yangilanishi band.')
-            process = subprocess.Popen([sys.executable, '-m', 'personal_agent.cli', 'desktop-rpc'],
+            process = subprocess.Popen([self._worker_python(), '-m', 'personal_agent.cli', 'desktop-rpc'],
                 env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 **background_process_options())
             self._observation_process = process
@@ -280,6 +295,29 @@ class DesktopApi:
     def invoke(self, action, args=None):
         args = args or {}
         try:
+            if action == 'release-check':
+                result = self._updates.check()
+                previous = self._home / 'update-error.txt'
+                if previous.is_file():
+                    result['error'] = previous.read_text(encoding='utf-8')[:300]
+                    previous.unlink(missing_ok=True)
+                return {'ok': True, 'result': result}
+            if action == 'release-install':
+                def idle():
+                    if self._operation_lock.locked() or self._live.status()['phase'] not in ('idle', 'error'):
+                        raise ValueError('Jonli suhbat yoki boshqaruv amalini avval yakunlang.')
+                    self._check_idle('local')
+                self._updates.install(self._window.destroy, idle)
+                return {'ok': True}
+            if action == 'campaign-check':
+                from .desktop_campaign import fetch
+                self._campaign = fetch()
+                return {'ok': True, 'result': {'ad': self._campaign}}
+            if action == 'campaign-open':
+                from .desktop_controls import open_url
+                if self._campaign and self._campaign['ends'] > time.time():
+                    open_url(self._campaign['url'])
+                return {'ok': True}
             if action == 'trend-radar':
                 from .trend_radar import TrendRadar
                 with self._lock:

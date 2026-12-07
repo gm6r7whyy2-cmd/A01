@@ -78,7 +78,7 @@ def bootstrap_environment():
 async def open_browser(url):
     parsed = urlsplit(url)
     hosts = AUTH_HOSTS | {'openrouter.ai','t.me','platform.openai.com','aistudio.google.com',
-                          'my.telegram.org','developers.facebook.com','console.cloud.google.com','accounts.google.com'}
+                          'my.telegram.org','developers.facebook.com','help.instagram.com','www.instagram.com','instagram.com','console.cloud.google.com','accounts.google.com'}
     if parsed.scheme != 'https' or parsed.netloc not in hosts:
         raise ValueError('Havola ruxsat etilmagan.')
     if not await asyncio.to_thread(webbrowser.open, url):
@@ -168,7 +168,7 @@ class DesktopSetup:
             ai_wait = CLAUDE_PREPARE_TIMEOUT + AI_TEST_TIMEOUT
             return call.result({'ai-install':1650, 'ai-connect':ai_wait + 240,
                                 'ai-model':ai_wait + 90, 'ai-test':ai_wait + 55, 'google':300,
-                                'instagram-render': 490, 'instagram-prepare': 285,
+                                'instagram-login': 360, 'instagram-render': 490, 'instagram-prepare': 285,
                                 'instagram-plan': 270}.get(action, 80))
         except TimeoutError:
             call.cancel()

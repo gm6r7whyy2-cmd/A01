@@ -1,6 +1,7 @@
 """Owned Instagram accounts through the official Meta Graph API."""
 import ipaddress
 import re
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -104,17 +105,33 @@ class Instagram:
             raise InstagramError('Meta bilan aloqa uzildi. Amal holatini tekshiring.', uncertain=True) from None
 
     async def identity(self):
+        if self.login == 'instagram' and self.account:
+            await self.refresh_if_due()
         if self.login == 'facebook':
             page = await self.request('me', params={'fields': 'instagram_business_account{id,' + PROFILE[3:] + '}'})
             profile = page.get('instagram_business_account') or {}
         else:
             profile = await self.request('me', params={'fields': PROFILE + ',user_id'})
+        if not profile.get('id') and not profile.get('user_id'):
+            raise InstagramError('Professional profil topilmadi. Instagram Login uchun Creator/Business hisob, Facebook Login uchun shu hisobga bog‘langan sahifaning Page tokeni kerak.')
         owner = identifier(profile.get('user_id') or profile.get('id'))
         if self.account and owner != self.account:
             raise InstagramError('Instagram hisobi o‘zgargan. Ulanishni qayta tasdiqlang.')
         if not profile.get('username'):
             raise InstagramError('Token bilan professional Instagram profilini topib bo‘lmadi.')
         return {**profile, 'id': owner}
+
+    async def refresh_if_due(self):
+        record = connection()
+        remaining = record.get('expires_at', 0) - time.time()
+        if record.get('account') == self.account and 0 < remaining < 7 * 86400:
+            result = await self.exchange('GET', 'https://graph.instagram.com/refresh_access_token',
+                params={'grant_type':'ig_refresh_token', 'access_token':self.token}, headers={})
+            token = result.get('access_token')
+            if token and result.get('expires_in') and connection() == record:
+                save_secret('INSTAGRAM_ACCESS_TOKEN', token)
+                private_json(CONNECTION, dict(record, expires_at=time.time() + result['expires_in']))
+                self.token = token
 
     async def posts(self, account, cursor=None, limit=25):
         result = await self.request(f'{identifier(account)}/media', params={
@@ -183,13 +200,16 @@ def page(result):
             'next': (paging.get('cursors') or {}).get('after') if paging.get('next') else None}
 
 
-async def profile_snapshot(key=None, login=None):
+async def profile_snapshot(key=None, login=None, expires_in=None):
     client = Instagram(key, login)
     profile = await client.identity()
     recent = await client.posts(profile['id'], limit=12)
     if key:
         save_secret('INSTAGRAM_ACCESS_TOKEN', key)
-        private_json(CONNECTION, {'login': client.login, 'account': profile['id']})
+        record = {'login': client.login, 'account': profile['id']}
+        if expires_in:
+            record['expires_at'] = time.time() + expires_in
+        private_json(CONNECTION, record)
     return {**profile, 'recent_posts': recent['items'], 'login': client.login}
 
 

@@ -191,10 +191,13 @@ def dispatch(action, args=None):
         workflows = Workflows() if (STATE/'telegram-workflows.sqlite3').exists() else None
         from .projects import all_projects
         from .hindsight_memory import status as hindsight_status
+        from .voice_common import CONFIG_PATH, DEFAULTS
+        current_config = ({**DEFAULTS, **json.loads(CONFIG_PATH.read_text(encoding='utf-8'))}
+                          if CONFIG_PATH.is_file() else CONFIG)
         return {'projects':all_projects(),'hindsight':hindsight_status(STATE),'rules':workflows.rules() if workflows else [],'rule_runs':workflows.recent(8) if workflows else [],
                 'folders':folders(),'runtime': runtime(), 'jobs': jobs, 'missions': schedule['missions'],
                 'paused': schedule.get('paused', False), 'memory': kb.stats(), 'sources': sources,
-                'settings': {key: CONFIG.get(key) for key in SETTING_KEYS},
+                'settings': {key: current_config.get(key) for key in SETTING_KEYS},
                 'owner': CONFIG['owner_username'], 'agent': CONFIG['agent_username'],
                 'timezone': CONFIG['timezone'], 'logs': [scrub(line) for line in lines],
                 'updated_at': datetime.now().astimezone().isoformat()}
@@ -258,13 +261,13 @@ def dispatch(action, args=None):
         from .media_knowledge import check_name
         text = str(args.get('text', '')).strip()[:8000]
         if not args.get('attachment'):
-            return asyncio.run(run_task(text, session_key='desktop-chat'))
+            return asyncio.run(run_task(text, session_key='desktop-chat', reasoning='medium'))
         path = Path(args['attachment']).expanduser().resolve(strict=True)
         check_name(path.name)
         if not path.is_file() or path.stat().st_size > CONFIG['max_document_mb'] * 1024 * 1024:
             raise ValueError('Fayl topilmadi yoki hajmi limitdan katta.')
         return asyncio.run(run_task(text or 'Biriktirilgan fayl mazmunini tushuntir.',
-                                    session_key='desktop-chat', attachments=(path,)))
+                                    session_key='desktop-chat', reasoning='medium', attachments=(path,)))
     if action in ('memory-folder-add','memory-folder-remove'):
         from .inbox import edit_folder
         return {'folders':edit_folder(args['path'],action=='memory-folder-remove')}

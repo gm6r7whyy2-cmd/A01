@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "a01"
-version = "0.12.20"
+version = "0.12.21"
 description = "A01 personal AI workspace with Telegram, voice, and a phone companion"
 authors = [{name = "Komiljon Xamidjonov"}]
 readme = "README.md"
@@ -52,7 +52,7 @@ hpa = "personal_agent.cli:main"
 packages = ["src/personal_agent"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "android", "scripts", "tests", "docs", "site", "README.md", "LICENSE", "SECURITY.md", "PRODUCT.md", "DESIGN.md", ".impeccable/design.json", "start-web.cmd", "pyproject.toml", "uv.lock", "Dockerfile", "compose.yaml", "compose.coolify.yaml", "docker-compose.prod.yml", "install.cmd", ".github", ".env.example", ".dockerignore", ".gitignore", ".gitattributes"]
+include = ["public_service", "compose.public.yml", "src", "android", "scripts", "tests", "docs", "site", "README.md", "LICENSE", "SECURITY.md", "PRODUCT.md", "DESIGN.md", ".impeccable/design.json", "start-web.cmd", "pyproject.toml", "uv.lock", "Dockerfile", "compose.yaml", "compose.coolify.yaml", "docker-compose.prod.yml", "install.cmd", ".github", ".env.example", ".dockerignore", ".gitignore", ".gitattributes"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

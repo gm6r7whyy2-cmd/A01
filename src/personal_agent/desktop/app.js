@@ -374,6 +374,7 @@ function settingsSidebar(){
     ${settingsConnections()}
     <section class="panel settings-panel" aria-labelledby="settings-shortcuts">
       <header class="panel-head"><h2 id="settings-shortcuts">Qisqa yo‘llar</h2></header>
+      <button type="button" class="button" data-check-release>Yangi versiyani tekshirish</button>
       <nav class="settings-shortcuts" aria-labelledby="settings-shortcuts">
         <a href="#calls">${icon('phone')}<span>Telegram qo‘ng‘iroqlari</span>${icon('chevron')}</a>
         <a href="#logs">${icon('log')}<span>Faoliyat jurnali</span>${icon('chevron')}</a>
@@ -565,7 +566,7 @@ window.addEventListener('hashchange',()=>{
   if(resetScroll)$('#content-scroll').scrollTop=0;
 });
 let started=false;
-function start(){if(started)return;started=true;const page=location.hash.slice(1);if(pages[page])state.page=page;$('#desktop-browser-notice').hidden=true;renderShell();poll();setInterval(poll,2000);}
+function start(){if(started)return;started=true;const page=location.hash.slice(1);if(pages[page])state.page=page;$('#desktop-browser-notice').hidden=true;renderShell();poll();setInterval(()=>{if(!document.hidden)poll();},2000);}
 window.addEventListener('pywebviewready',start);
 if(window.pywebview?.api)start();
 else setTimeout(()=>{

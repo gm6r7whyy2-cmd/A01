@@ -24,6 +24,10 @@ const instagramStudio = (() => {
     <p data-ig-feedback role="status" tabindex="-1"></p>
     <section data-ig-panel="profile" aria-label="Hisob va tahlil">
       <div data-ig-profile></div>
+      <details data-ig-disconnect hidden><summary>Hisobni uzish</summary>
+        <p>Saqlangan token, faol avtojavob qoidasi va nashr qoralamasi shu kompyuterdan olib tashlanadi.</p>
+        ${button('Hisobni uzishni tasdiqlash', 'disconnect')}
+      </details>
       ${button('Profilni yangilash', 'profile')}
       ${button('Profil ko‘rsatkichlari', 'insights')}
       <div data-ig-insights></div>
@@ -33,7 +37,16 @@ const instagramStudio = (() => {
       </div>
       <details data-ig-login>
         <summary>Meta hisobini ulash</summary>
-        <p>Creator yoki Business akkaunt uchun Meta tokenini kiriting. Meta ilovasida kontent nashri, izohlar va tahlil ruxsatlarini tanlang.</p>
+        <ol>
+          <li>Instagram profilida Sozlamalar → Hisob turi va vositalari orqali professional hisobga o‘ting. Creator yoki Business turini tanlang.
+            <button type="button" class="setup-link" data-url="https://help.instagram.com/502981923235522">Professional hisob bo‘yicha yordam</button></li>
+          <li>Quyidagi tugma orqali Instagram’ga kiring. Kerakli profilni tanlang va nashr, tahlil hamda izohlar uchun ruxsat bering.</li>
+          <li>A01 oynasiga qayting. Ulanish tekshirilgach profilingiz nomi shu yerda ko‘rinadi.</li>
+        </ol>
+        ${button('Instagram orqali kirish', 'login')}
+        <details><summary>Tayyor Meta tokeni bilan ulash</summary>
+        <p>Instagram Login uchun Instagram user tokenini tanlang. Facebook Login uchun Instagram profilingizga bog‘langan Page tokenini ishlating.</p>
+        <button type="button" class="setup-link" data-url="https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/get-started/">Meta ulash qo‘llanmasi</button>
         <button type="button" class="setup-link" data-url="https://developers.facebook.com/apps/">Meta ilovalarini ochish</button>
         <label>Ulanish usuli ${select('login', {
           instagram: 'Instagram Login · Instagram tokeni',
@@ -41,6 +54,7 @@ const instagramStudio = (() => {
         })}</label>
         <label>Meta tokeni <input name="token" type="password" autocomplete="off"></label>
         ${button('Ulanishni tekshirish va saqlash', 'connect')}
+        </details>
       </details>
     </section>
     <section data-ig-panel="publish" aria-label="Nashr" hidden>
@@ -97,7 +111,8 @@ const instagramStudio = (() => {
       </div>
     </section>
     <section data-ig-panel="smm" aria-label="SMM" hidden>
-      <label>Vazifa ${select('mode', {calendar: '7 kunlik kontent rejasi', reel: 'Reel ssenariysi va montaj rejasi', audit: 'Profil auditi va marketing sinovlari'})}</label>
+      <label>Vazifa ${select('mode', {calendar: '7 kunlik kontent rejasi', reel: 'Reel ssenariysi va montaj rejasi', audit: 'Profil auditi va marketing sinovlari', caption: 'Post matni', carousel: 'Karusel slaydlari',
+        story: 'Story ketma-ketligi', replies: 'Izohlarni saralash va javob qoralamalari', repurpose: 'Bir mavzuni turli formatga moslash'})}</label>
       <label>Brend, auditoriya va maqsad <textarea name="brief" rows="5" maxlength="2200"></textarea></label>
       <label class="setup-check"><input name="include-profile" type="checkbox"> Ulangan profil statistikasidan foydalanish</label>
       ${button('SMM qoralamasini yaratish', 'plan')}
@@ -120,6 +135,7 @@ const instagramStudio = (() => {
     let profile, draft, source, output, publishFile, postCursor, commentCursor, busy = false;
     let posts = [], comments = [];
     find('[data-ig-login]').open = !connected;
+    find('[data-ig-disconnect]').hidden = !connected;
     const changeTab = name => {
       root.querySelectorAll('[data-tab]').forEach(node => node.setAttribute('aria-pressed', String(node.dataset.tab === name)));
       root.querySelectorAll('[data-ig-panel]').forEach(node => { node.hidden = node.dataset.igPanel !== name; });
@@ -144,6 +160,7 @@ const instagramStudio = (() => {
     const loadProfile = async (more = false) => {
       const result = await api('profile', {cursor: more ? postCursor : null});
       profile = result.profile;
+      find('[data-ig-disconnect]').hidden = false;
       input('login').value = result.login;
       postCursor = result.posts.next;
       posts = more ? [...posts, ...result.posts.items.filter(row => !posts.some(old => old.id === row.id))] : result.posts.items;
@@ -225,14 +242,30 @@ const instagramStudio = (() => {
       try {
         let message = '';
         switch (action) {
+        case 'login':
         case 'connect': {
-          await api('connect', {key:value('token'), login:value('login')});
+          if (action === 'login') status('Brauzerda Instagram hisobingizga kiring va A01 oynasiga qayting.');
+          await api(action, action === 'login' ? {} : {key:value('token'), login:value('login')});
           input('token').value = '';
           find('[data-ig-login]').open = false;
+          comments = []; commentCursor = null; displayComments();
+          find('[data-ig-insights]').replaceChildren();
           await loadProfile();
+          const saved = await api('state');
+          displayDraft(saved.draft); displayRule(saved.rule);
           message = 'Instagram hisobi ulandi.';
           break;
         }
+        case 'disconnect':
+          await api('disconnect');
+          posts = []; comments = []; postCursor = commentCursor = null;
+          find('[data-ig-profile]').replaceChildren();
+          find('[data-ig-insights]').replaceChildren();
+          find('[data-ig-disconnect]').hidden = true;
+          find('[data-ig-login]').open = true;
+          fillPosts(); displayDraft(null); displayRule(null); displayComments();
+          message = 'Instagram hisobi uzildi.';
+          break;
         case 'profile': await loadProfile(); break;
         case 'more-posts': await loadProfile(true); break;
         case 'insights':

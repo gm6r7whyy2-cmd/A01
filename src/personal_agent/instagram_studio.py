@@ -252,6 +252,11 @@ class Studio:
         formats = {
             'calendar': '7 kunlik taqvim tuz: har kuni mavzu, format, kirish gapi, CTA va o‘lchanadigan ko‘rsatkich.',
             'reel': 'Reel ssenariysi tuz: kirish variantlari, kadrlar, kadr yozuvi, montaj ritmi, subtitr va caption.',
+            'caption': 'Post uchun 3 xil kirish, tabiiy caption, bitta aniq chaqiriq va birinchi satr ko‘rinishini yoz.',
+            'carousel': 'Karusel qoralamasi: muqova, slaydma-slayd matn, har biriga tasvir g‘oyasi va yakuniy savol.',
+            'story': 'Story ketma-ketligi: har kadr matni, so‘rovnoma yoki savol stikeri, yakuniy chaqiriq.',
+            'replies': 'Berilgan izohlarni savol, mijoz so‘rovi, shikoyat va spamga ajrat. Har biriga egasi tasdiqlashi uchun javob yoki moderatsiya taklif qil.',
+            'repurpose': 'Berilgan materialni Reel, karusel va Storyga mosla. Har format uchun mustaqil kirish va matn yoz.',
             'audit': 'Profil auditi tuz: bio, tavsif, kontent, hamjamiyat; ta’sir va xarajat bo‘yicha sinovlarni tartibla.',
         }
         if mode not in formats:
@@ -305,15 +310,41 @@ class Studio:
                 subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', str(target)])
             return {}
         async with self.write:
-            if action == 'connect':
-                key = args.get('key', '').strip()
-                if not key:
-                    raise ValueError('Meta tokenini kiriting.')
-                result = await profile_snapshot(key, args.get('login'))
+            if action in ('connect', 'login'):
+                if action == 'login':
+                    from .instagram_login import login
+                    grant = await login()
+                    result = await profile_snapshot(grant['access_token'], 'instagram', grant['expires_in'])
+                else:
+                    key = args.get('key', '').strip()
+                    if not key:
+                        raise ValueError('Meta tokenini kiriting.')
+                    result = await profile_snapshot(key, args.get('login'))
+                if self.state.get('draft') and self.state['draft'].get('owner') != result['id']:
+                    self.state.pop('draft')
+                    self.save()
                 if self.state.get('rule', {}).get('owner') != result['id'] and self.state.get('rule'):
                     self.state['rule']['enabled'] = False
                     self.save()
                 return result
+            if action == 'disconnect':
+                from dotenv import unset_key
+                from filelock import FileLock
+                from .instagram import CONNECTION
+                from .voice_common import APP_HOME
+                path = APP_HOME/'.env'
+                with FileLock(str(path) + '.lock', timeout=10):
+                    if path.exists():
+                        unset_key(str(path), 'INSTAGRAM_ACCESS_TOKEN')
+                    os.environ.pop('INSTAGRAM_ACCESS_TOKEN', None)
+                    CONNECTION.unlink(missing_ok=True)
+                self.state.pop('rule', None)
+                self.state.pop('draft', None)
+                self.posts_seen.clear()
+                self.comments_seen.clear()
+                self.profile = None
+                self.save()
+                return {}
             if action == 'stop-rule':
                 if rule := self.state.get('rule'):
                     rule['enabled'] = False

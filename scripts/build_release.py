@@ -15,10 +15,10 @@ def build(root=None):
     version=tomllib.loads((root/'pyproject.toml').read_text())['project']['version']
     output=root/'dist';output.mkdir(exist_ok=True)
     root_files = {'README.md','LICENSE','SECURITY.md','PRODUCT.md','DESIGN.md','pyproject.toml',
-                  'uv.lock','Dockerfile','compose.yaml','compose.coolify.yaml','docker-compose.prod.yml',
+                  'uv.lock','Dockerfile','compose.yaml','compose.coolify.yaml','docker-compose.prod.yml','compose.public.yml',
                   '.dockerignore','.gitignore','.gitattributes','.env.example','install.cmd','start-web.cmd',
                   '.impeccable/design.json'}
-    roots = {'src','android','scripts','tests','docs','.github','site'}
+    roots = {'src','android','scripts','tests','docs','.github','site','public_service'}
     files = []
     for path in candidates(root):
         relative = path.relative_to(root)

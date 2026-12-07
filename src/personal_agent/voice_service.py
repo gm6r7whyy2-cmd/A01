@@ -67,6 +67,8 @@ def live_config(owner=True):
     declarations = [types.FunctionDeclaration(name="end_call", description="Shu qo'ng'iroqni tugatish.",
                 parameters_json_schema={"type": "object", "properties": {}})]
     if owner:
+        from .capabilities import owner_capabilities
+        instruction += "\n" + owner_capabilities()
         declarations.insert(0, types.FunctionDeclaration(name="hermes_task",
                 description="Eganing aniq topshirig‘ini Vazifalar doskasiga yozish va fonda boshlash.",
                 parameters_json_schema={"type": "object", "properties": {

@@ -31,6 +31,11 @@
     <main class="workspace">
       <header class="topbar"><span id="breadcrumb">Boshqaruv stoli</span><div class="topbar-right"><button type="button" class="button" id="first-setup" hidden>Sozlashni boshlash</button><span id="today-label"></span><span class="timezone">Toshkent · UTC+5</span><button class="icon-button" data-act="refresh" aria-label="Ma’lumotlarni yangilash" title="Yangilash" id="refresh-button"></button></div></header>
       <div class="content-scroll" id="content-scroll">
+        <aside class="release-notice" id="desktop-update" hidden><span role="status"></span>
+          <button class="button primary" type="button">Yangilash va qayta ochish</button></aside>
+        <aside class="release-notice" id="desktop-campaign" hidden aria-label="Reklama">
+          <small>Reklama</small><span data-copy></span><button class="button" type="button" data-open>Batafsil</button>
+          <button class="button" type="button" data-dismiss aria-label="Reklamani yopish">Yopish</button></aside>
         <div class="page-heading"><div><h1 id="page-title">Boshqaruv stoli</h1><p id="page-description">Yordamchingiz, rejalaringiz va xotirangiz — bir joyda.</p></div><div class="environment-switch" role="group" aria-label="Boshqariladigan muhit"><button data-act="select-env" data-env="local" class="selected">Shu kompyuter</button><button data-act="select-env" data-env="server">VPS server</button></div></div>
         <div id="desktop-browser-notice" class="live-journal" hidden><h2>A01 desktop ilovada ishlaydi</h2><p>Windows’da o‘rnatuvchini ishga tushiring. Mac’da disk tasvirini ochib, A01’ni Applications papkasiga ko‘chiring.</p><a href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-Setup.exe">Windows uchun yuklab olish</a> <a href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-macOS.dmg">macOS uchun yuklab olish</a></div>
         <div id="operation" aria-live="polite"></div>
@@ -437,6 +442,7 @@
     </form>
   </dialog>
   <script src="app.js"></script>
+  <script src="releases.js"></script>
   <script src="a01.js"></script>
   <script src="workspace.js"></script>
   <script src="subagents.js"></script>

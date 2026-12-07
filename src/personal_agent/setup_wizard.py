@@ -38,7 +38,8 @@ def private_json(path, value):
 
 def save_secret(name, value):
     from dotenv import set_key
-    if not isinstance(value, str) or not 10 <= len(value.strip()) <= 500 or any(c in value for c in '\r\n\x00'):
+    maximum = 4096 if name == 'INSTAGRAM_ACCESS_TOKEN' else 500
+    if not isinstance(value, str) or not 10 <= len(value.strip()) <= maximum or any(c in value for c in '\r\n\x00'):
         raise ValueError('Kalit qiymatini tekshiring')
     path = APP_HOME / '.env'
     with FileLock(str(path)+'.lock', timeout=10):

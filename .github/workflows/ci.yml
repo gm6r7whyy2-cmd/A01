@@ -139,7 +139,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: |
-          python -c 'import os,tomllib; v=tomllib.load(open("pyproject.toml","rb"))["project"]["version"]; assert "v"+v == os.environ["GITHUB_REF_NAME"]'
+          python -c 'import os,tomllib; v=tomllib.load(open("pyproject.toml","rb"))["project"]["version"]; assert "v"+v == os.environ["GITHUB_REF_NAME"]; from runpy import run_path; assert run_path("src/personal_agent/__init__.py")["__version__"] == v'
           python scripts/privacy_scan.py --history
           python scripts/build_release.py
       - uses: actions/download-artifact@v4

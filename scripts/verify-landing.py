@@ -37,14 +37,12 @@ def verify(browser, url, width, height, device):
     assert news.get_by_text('Telegram orqali ish stoli', exact=True).is_visible()
     release = news.get_by_role('link').get_attribute('href')
     owner_repo = 'https://github.com/xamidjonovk/A01'
-    assert release.startswith(f'{owner_repo}/releases/tag/')
-    tag = release.rsplit('/', 1)[-1]
-    assert re.fullmatch(r'v\d+\.\d+\.\d+', tag)
-    assert news.locator('.section-title p').inner_text().startswith(f'A01 {tag} Windows va macOS uchun.')
-    dmg = f'{owner_repo}/releases/download/{tag}/A01-macOS.dmg'
+    assert release == f'{owner_repo}/releases/latest'
+    assert 'so‘nggi barqaror versiya' in news.locator('.section-title p').inner_text()
+    dmg = f'{release}/download/A01-macOS.dmg'
     assert page.get_by_role('link', name='macOS Intel va Apple Silicon · DMG').get_attribute('href') == dmg
     first_download = page.locator('.hero .actions a').first
-    windows = f'{owner_repo}/releases/download/{tag}/A01-Setup.exe'
+    windows = f'{release}/download/A01-Setup.exe'
     assert first_download.get_attribute('href') == windows
     assert page.locator('.nav-download').get_attribute('href') == windows
     assert page.get_by_role('link', name='Windows x64 · O‘rnatuvchi').get_attribute('href') == windows

@@ -438,3 +438,16 @@
 .constellation-view-actions .button { white-space: normal; }
 .constellation-view-actions [aria-pressed='true'] { background: var(--selection); }
 #constellation #constellation-help { flex-basis: 100%; }
+
+.release-notice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  background: var(--console);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.release-notice span { flex: 1 1 180px; }
