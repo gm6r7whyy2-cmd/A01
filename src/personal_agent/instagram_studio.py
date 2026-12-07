@@ -35,6 +35,7 @@ class Studio:
         self.files = {}
         self.write = asyncio.Lock()
         self.worker = None
+        self.login_task = None
         self.profile = None
         self.comments_seen = {}
         self.posts_seen = set()
@@ -47,6 +48,9 @@ class Studio:
             self.worker = asyncio.create_task(self.monitor())
 
     async def close(self):
+        if self.login_task:
+            self.login_task.cancel()
+            await asyncio.gather(self.login_task, return_exceptions=True)
         if self.worker:
             self.worker.cancel()
             await asyncio.gather(self.worker, return_exceptions=True)
@@ -294,6 +298,8 @@ class Studio:
     async def handle(self, action, args):
         if action == 'state':
             return {key: self.state.get(key) for key in ('draft', 'rule')}
+        if action == 'login-cancel':
+            return {'cancelled': bool(self.login_task and self.login_task.cancel())}
         if action == 'choose':
             return await self.choose()
         if action == 'plan':
@@ -313,7 +319,15 @@ class Studio:
             if action in ('connect', 'login'):
                 if action == 'login':
                     from .instagram_login import login
-                    grant = await login()
+                    self.login_task = asyncio.create_task(login(switch_account=args.get('switch_account') is True))
+                    try:
+                        grant = await self.login_task
+                    except asyncio.CancelledError:
+                        if asyncio.current_task().cancelling():
+                            raise
+                        return {'cancelled': True}
+                    finally:
+                        self.login_task = None
                     result = await profile_snapshot(grant['access_token'], 'instagram', grant['expires_in'])
                 else:
                     key = args.get('key', '').strip()

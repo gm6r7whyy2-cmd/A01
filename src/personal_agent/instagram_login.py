@@ -11,7 +11,7 @@ import aiohttp
 from aiohttp import web
 
 
-async def login():
+async def login(*, switch_account=False):
     origin = os.environ.get('A01_PUBLIC_ORIGIN', 'https://connect.a01.uz').rstrip('/')
     if not origin.startswith('https://'):
         raise ValueError('Instagram ulanishi uchun HTTPS manzil kerak.')
@@ -33,11 +33,14 @@ async def login():
         try:
             async with client.get(origin + '/health', allow_redirects=False) as response:
                 if response.status != 200 or not (await response.json()).get('instagram_login'):
-                    raise ValueError('A01 orqali Instagram Login hali faollashtirilmagan. Quyidagi token usulidan foydalanishingiz mumkin.')
+                    raise ValueError('A01’da Instagram orqali ulanish hali yoqilmagan.')
             await runner.setup()
             await web.TCPSite(runner, '127.0.0.1', 0).start()
             port = runner.addresses[0][1]
-            url = origin + '/instagram/start?' + urlencode({'port':port, 'challenge':challenge})
+            query = {'port': port, 'challenge': challenge}
+            if switch_account:
+                query['switch_account'] = '1'
+            url = origin + '/instagram/start?' + urlencode(query)
             if not await asyncio.to_thread(webbrowser.open, url):
                 raise ValueError('Standart brauzerni ochib bo‘lmadi.')
             ticket = await asyncio.wait_for(future, 300)
@@ -47,7 +50,9 @@ async def login():
                                    allow_redirects=False) as response:
                 response.raise_for_status()
                 return await response.json()
-        except (aiohttp.ClientError, TimeoutError, OSError):
-            raise ValueError('Instagram kirish xizmati javob bermadi. Aloqani tekshiring yoki token orqali ulang.') from None
+        except TimeoutError:
+            raise ValueError('Ulanish vaqti tugadi. Tugmani qayta bosib, Instagram’da ruxsat bering.') from None
+        except (aiohttp.ClientError, OSError):
+            raise ValueError('Instagram bilan ulanish yakunlanmadi. Internetni tekshirib, qayta urinib ko‘ring.') from None
         finally:
             await runner.cleanup()

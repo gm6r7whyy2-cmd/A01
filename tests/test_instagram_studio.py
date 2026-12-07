@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import asyncio
 from unittest.mock import AsyncMock
 
 import pytest
@@ -10,6 +11,24 @@ from personal_agent import instagram, instagram_studio
 def studio(monkeypatch, tmp_path):
     monkeypatch.setattr(instagram_studio, 'STATE', tmp_path)
     return instagram_studio.Studio(lambda: None)
+
+
+async def test_cancel_browser_login_releases_studio(studio, monkeypatch):
+    from personal_agent import instagram_login
+
+    started = asyncio.Event()
+
+    async def waiting(*, switch_account=False):
+        started.set()
+        await asyncio.Future()
+
+    monkeypatch.setattr(instagram_login, 'login', waiting)
+    connect = asyncio.create_task(studio.handle('login', {}))
+    await started.wait()
+    assert await studio.handle('login-cancel', {}) == {'cancelled': True}
+    assert await connect == {'cancelled': True}
+    assert await studio.handle('login-cancel', {}) == {'cancelled': False}
+    assert not studio.write.locked()
 
 
 async def test_media_creation_and_publish_are_separate(studio):

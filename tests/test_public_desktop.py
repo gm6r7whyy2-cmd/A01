@@ -22,7 +22,9 @@ async def test_only_originating_desktop_can_finish_login(monkeypatch):
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
     async with TestClient(TestServer(server.create_app())) as client:
         response = await client.get('/instagram/start', params={'port':'12345','challenge':challenge}, allow_redirects=False)
-        state = parse_qs(urlsplit(response.headers['Location']).query)['state'][0]
+        query = parse_qs(urlsplit(response.headers['Location']).query)
+        assert 'force_authentication' not in query
+        state = query['state'][0]
         callback = dict(state=state, code='fake-code')
         assert (await client.get('/instagram/callback', params=callback)).status == 400
         redirect = await client.get('/instagram/callback', params=callback, cookies={server.COOKIE:state}, allow_redirects=False)
@@ -35,6 +37,9 @@ async def test_only_originating_desktop_can_finish_login(monkeypatch):
         assert (await (await client.post('/instagram/redeem', json=data)).json())['access_token'] == 'demo'
         assert (await client.post('/instagram/redeem', json=data)).status == 403
         exchange.assert_awaited_once()
+        response = await client.get('/instagram/start', params={'port': '12345', 'challenge': challenge,
+                                                               'switch_account': '1'}, allow_redirects=False)
+        assert parse_qs(urlsplit(response.headers['Location']).query)['force_authentication'] == ['1']
 
 
 def test_only_newer_complete_release_from_project_is_eligible():

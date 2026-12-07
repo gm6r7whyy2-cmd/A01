@@ -64,8 +64,9 @@ def create_app():
             raise web.HTTPBadRequest()
         state = secrets.token_urlsafe(32)
         sessions[state] = dict(port=port, challenge=challenge, expires=now + 300)
+        login_options = {'force_authentication': '1'} if request.query.get('switch_account') == '1' else {}
         query = urlencode(dict(client_id=client_id, redirect_uri=redirect, response_type='code',
-                               scope=SCOPES, state=state, enable_fb_login='0', force_authentication='1'))
+                               scope=SCOPES, state=state, enable_fb_login='0', **login_options))
         result = web.HTTPFound('https://www.instagram.com/oauth/authorize?' + query, headers=headers)
         result.set_cookie(COOKIE, state, max_age=300, secure=True, httponly=True, samesite='Lax', path='/')
         raise result

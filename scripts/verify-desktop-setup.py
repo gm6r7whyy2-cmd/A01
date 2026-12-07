@@ -123,6 +123,9 @@ def check(browser, platform):
         elif action == 'setup-instagram-connect':
             assert data['login'] == 'instagram' and data['key'] == 'fixture-token'
             state['instagram'] = True
+        elif action == 'setup-instagram-login':
+            assert not data['switch_account']
+            state['instagram'] = True
         elif action == 'setup-instagram-profile':
             result = {'profile': {'username': 'fixture_brand', 'followers_count': 240},
                       'posts': {'items': [{'id': '123', 'caption': 'Sinov posti'}]}, 'login': 'instagram'}
@@ -389,11 +392,11 @@ def check(browser, platform):
     page.locator('#navigation a[href="#settings"]').click()
     page.locator('[data-desktop-connection=instagram]').click()
     dialog.get_by_role('heading', name='Instagram studiyasi').wait_for()
-    assert dialog.get_by_role('button', name='Instagram orqali kirish').is_visible()
-    dialog.get_by_text('Tayyor Meta tokeni bilan ulash', exact=True).click()
-    dialog.get_by_label('Meta tokeni').fill('fixture-token')
-    dialog.get_by_role('button',name='Ulanishni tekshirish va saqlash').click()
+    assert not dialog.get_by_label('Meta tokeni').is_visible()
+    dialog.get_by_role('button',name='Instagram orqali kirish').click()
     dialog.get_by_text('@fixture_brand', exact=True).wait_for()
+    assert 'setup-instagram-login' in events
+    assert not dialog.get_by_role('button',name='Instagram orqali kirish').is_visible()
     dialog.get_by_role('button',name='Nashr',exact=True).click()
     dialog.get_by_label('Media havolasi').fill('https://example.com/photo.jpg')
     dialog.get_by_label('Post yoki Reel matni').fill('Tasdiqlanadigan matn')

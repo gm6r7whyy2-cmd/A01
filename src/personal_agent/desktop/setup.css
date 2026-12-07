@@ -213,6 +213,14 @@
 .instagram-studio [data-ig-feedback] { margin: 12px 0; white-space: pre-wrap; }
 .instagram-studio [data-ig-feedback]:empty, .instagram-studio p:empty, .instagram-studio pre:empty { display: none; }
 .instagram-studio [data-ig-feedback][data-error] { color: var(--red); }
+.instagram-connect {
+  padding: 16px;
+  margin-block: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--wash);
+}
+.instagram-connect h3 { margin-top: 0; }
 .instagram-studio :is([data-ig-draft], [data-ig-replies], pre) {
   padding: 12px;
   background: var(--field);
