@@ -40,10 +40,10 @@ from telethon.errors import FloodWaitError
 
 from .hermes_tasks import run_task, knowledge, record_profile
 from .voice_common import (CONFIG, LIVE_VOICE_LANGUAGE, STATE, TelegramSetupError,
-                           require_telegram_setup, telegram_client, save_config)
+                           gemini_live_model, require_telegram_setup, telegram_client, save_config)
 from .agent_store import now
 from .telegram_agent import TelegramAgent
-from .live_sessions import connect_voice
+from .live_sessions import GeminiAudioEnd, connect_voice
 from .personalization import introduction, context as personal_context
 
 LOG = logging.getLogger("hermes_voice")
@@ -255,13 +255,17 @@ class CallBridge:
             else:
                 self.input_dropped += 1
 
-    async def send_input(self):
+    async def send_input(self, *, gemini=False):
+        end = GeminiAudioEnd(self.input_rate) if gemini else None
         while True:
             pcm = await self.input.get()
             converted = self.input_resampler.resample_chunk(np.frombuffer(pcm, dtype="<i2"))
             if converted.size:
+                data = converted.astype("<i2").tobytes()
                 await self.session.send_realtime_input(audio=types.Blob(
-                    data=converted.astype("<i2").tobytes(), mime_type=f"audio/pcm;rate={self.input_rate}"))
+                    data=data, mime_type=f"audio/pcm;rate={self.input_rate}"))
+                if end and end.observe(data):
+                    await self.session.send_realtime_input(audio_stream_end=True)
 
     def next_output_frame(self):
         with self.output_lock:
@@ -498,7 +502,8 @@ class CallBridge:
                     RecordStream(audio=True, audio_parameters=AudioParameters(48000, 1)))
                 self.connected = True
                 self.ever_connected = True
-                workers = [asyncio.create_task(self.send_input()), asyncio.create_task(self.play_output()),
+                uses_gemini = CONFIG.get('voice_provider', 'gemini') == 'gemini'
+                workers = [asyncio.create_task(self.send_input(gemini=uses_gemini)), asyncio.create_task(self.play_output()),
                            asyncio.create_task(self.receive()), asyncio.create_task(self.stopped.wait()),
                            asyncio.create_task(self.save_transcripts())]
                 await session.send_client_content(turns={"role": "user", "parts": [
@@ -572,7 +577,7 @@ class Service:
         return {"version": 2, "ready": self.ready, "agent": CONFIG["agent_username"],
                 "owner": CONFIG["owner_username"],
                 "voice_provider": CONFIG.get('voice_provider', 'gemini'),
-                "model": CONFIG['openai_live_model'] if CONFIG.get('voice_provider') == 'openai' else CONFIG["model"],
+                "model": CONFIG['openai_live_model'] if CONFIG.get('voice_provider') == 'openai' else gemini_live_model(CONFIG['model']),
                 "voice": CONFIG['openai_live_voice'] if CONFIG.get('voice_provider') == 'openai' else CONFIG["voice"],
                 "tts_voice": CONFIG["voice"],
                 "call": "connected" if bridge and bridge.connected else
@@ -649,7 +654,7 @@ class Service:
                 openai_key(CONFIG)
             save_config({'voice_provider': provider})
             return {'ok': True, 'voice_provider': provider,
-                    'model': CONFIG['openai_live_model'] if provider == 'openai' else CONFIG['model']}
+                    'model': CONFIG['openai_live_model'] if provider == 'openai' else gemini_live_model(CONFIG['model'])}
 
     async def accept_incoming(self, chat_id):
         if not CONFIG.get('live_voice_enabled',True):return

@@ -15,16 +15,18 @@ from google.genai import types
 
 from . import desktop_controls as controls
 from .desktop_wake import GREETING, WakeListener, is_farewell
-from .voice_common import CONFIG, LIVE_VOICE_LANGUAGE
+from .live_sessions import GeminiAudioEnd, gemini_live_config
+from .voice_common import CONFIG, LIVE_VOICE_LANGUAGE, configured_secret, gemini_live_model
 
 
 def server_ticket():
-    key = os.environ.get('GEMINI_API_KEY')
+    key = configured_secret('GEMINI_API_KEY')
     if not key:
         raise ValueError('VPS sozlamalarida Gemini Live kalitini kiriting.')
+    model = gemini_live_model(CONFIG['model'])
     with genai.Client(api_key=key, http_options={'api_version': 'v1beta'}) as client:
-        token = client.auth_tokens.create(config={'uses': 1, 'live_connect_constraints': {'model': CONFIG['model']}})
-    return {'token': token.name, 'model': CONFIG['model'], 'voice': CONFIG['voice']}
+        token = client.auth_tokens.create(config={'uses': 1, 'live_connect_constraints': {'model': model}})
+    return {'token': token.name, 'model': model, 'voice': CONFIG['voice']}
 
 
 def session_config(mode, voice, provider='gemini', *, cameras=False):
@@ -539,7 +541,7 @@ class DesktopLive:
             ticket = await asyncio.to_thread(self.rpc, 'server', 'live-ticket')
             key, model, voice = ticket['token'], ticket['model'], ticket['voice']
         else:
-            key, model, voice = os.environ.get('GEMINI_API_KEY'), CONFIG['model'], CONFIG['voice']
+            key, model, voice = configured_secret('GEMINI_API_KEY'), gemini_live_model(CONFIG['model']), CONFIG['voice']
         if not key:
             raise ValueError('Sozlash ustasida Gemini Live API kalitini kiriting.')
         audio = Audio(headphones=self.headphones, input_device=self.input_device, output_device=self.output_device)
@@ -564,7 +566,8 @@ class DesktopLive:
                     client = genai.Client(api_key=key, http_options={'api_version': 'v1beta'})
                     transport.callback(client.close)
                     transport.push_async_callback(client.aio.aclose)
-                    session = await transport.enter_async_context(client.aio.live.connect(model=model, config=config))
+                    session = await transport.enter_async_context(
+                        client.aio.live.connect(model=model, config=gemini_live_config(config, model)))
                 with self.lock:
                     self.audio = audio
                     self.phase = 'live'
@@ -600,6 +603,7 @@ class DesktopLive:
 
     async def _send_audio(self, session, audio, input_rate, *, gemini):
         last_packet = None
+        end = GeminiAudioEnd(input_rate) if gemini else None
         mime_type = f'audio/pcm;rate={input_rate}'
         while True:
             data = audio.pop_audio()
@@ -610,10 +614,14 @@ class DesktopLive:
             if data and not self.muted.is_set():
                 await session.send_realtime_input(audio=types.Blob(data=data, mime_type=mime_type))
                 last_packet = time.monotonic()
+                if end and end.observe(data):
+                    await session.send_realtime_input(audio_stream_end=True)
+                    last_packet = None
             else:
                 # Gemini's VAD needs an end marker when echo suppression or mute pauses microphone packets.
                 if gemini and last_packet is not None and (self.muted.is_set() or time.monotonic() - last_packet >= .25):
                     await session.send_realtime_input(audio_stream_end=True)
+                    end.reset()
                     last_packet = None
                 await asyncio.sleep(.015)
 

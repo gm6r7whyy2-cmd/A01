@@ -15,8 +15,8 @@ from .desktop_accounts import google_connect, google_read, google_record, reques
 from .desktop_controls import capture, require_desktop_permission
 from . import openrouter_audio
 from .setup_wizard import AUTH_HOSTS, HermesConfigurationError, SetupWizard, save_secret
-from .voice_common import (APP_HOME, CONFIG, HERMES_HOME, configured_secret, find_hermes,
-                           hermes_candidates, hermes_environment, save_config)
+from .voice_common import (APP_HOME, CONFIG, GEMINI_LIVE_DEFAULT, HERMES_HOME, configured_secret, find_hermes,
+                           gemini_live_model, hermes_candidates, hermes_environment, save_config)
 
 
 CLAUDE_MODELS = ['claude-sonnet-4-6', 'claude-sonnet-5', 'claude-opus-5-5', 'claude-opus-5',
@@ -36,7 +36,7 @@ GEMINI_VOICES = ('Achernar Achird Algenib Algieba Alnilam Aoede Autonoe Callirrh
 OPENAI_VOICES = 'alloy ash ballad coral echo marin cedar sage shimmer verse'.split()
 OPENAI_STT = ['gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'whisper-1']
 VOICE_MODELS = {
-    'gemini': ['gemini-3.8-live', 'gemini-3.8-live-extended-thinking', 'gemini-3.1-flash-live-preview'],
+    'gemini': [GEMINI_LIVE_DEFAULT, 'gemini-3.8-live-extended-thinking'],
     'openai': ['gpt-realtime-2.1', 'gpt-realtime-2.1-mini', 'gpt-realtime', 'gpt-realtime-mini'],
 }
 CHAT_STT = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash']
@@ -224,7 +224,7 @@ class DesktopSetup:
             'ai_models':AI_MODELS, 'ai_model_preferences':CONFIG.get('desktop_ai_models', {}),
             'router_model':CONFIG.get('desktop_router_model', 'openrouter/auto'),
             'voice_provider':voice_provider, 'voice_key_present':voice_key,
-            'openai_model':CONFIG.get('desktop_openai_model', 'gpt-realtime-2.1'), 'gemini_model':CONFIG['model'],
+            'openai_model':CONFIG.get('desktop_openai_model', 'gpt-realtime-2.1'), 'gemini_model':gemini_live_model(CONFIG['model']),
             'voice_models':VOICE_MODELS, 'gemini_voices':GEMINI_VOICES, 'openai_voices':OPENAI_VOICES,
             'gemini_voice':CONFIG['voice'], 'openai_voice':CONFIG['openai_live_voice'],
             'openai_stt_models':OPENAI_STT, 'openai_stt':CONFIG.get('openai_live_stt', OPENAI_STT[0]),
@@ -656,11 +656,15 @@ class DesktopSetup:
                 pass
         else:
             from google import genai
+            from .live_sessions import gemini_live_config
+
+            model = gemini_live_model(model)
             try:
                 with genai.Client(api_key=candidate, http_options={'api_version':'v1beta'}) as client:
                     try:
                         async with asyncio.timeout(18):
-                            async with client.aio.live.connect(model=model, config=session_config('voice', speaker)):
+                            config = gemini_live_config(session_config('voice', speaker), model)
+                            async with client.aio.live.connect(model=model, config=config):
                                 pass
                     finally:
                         await client.aio.aclose()

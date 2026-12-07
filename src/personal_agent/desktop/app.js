@@ -310,7 +310,7 @@ function settingsPage(){
           <div class="field">
             <label for="settings-provider">Jonli ovoz provayderi</label>
             <select id="settings-provider" name="voice_provider" aria-describedby="settings-provider-hint">
-              <option value="gemini" ${d.voice_provider === 'gemini' ? 'selected' : ''}>Gemini 3.8 Live</option>
+              <option value="gemini" ${d.voice_provider === 'gemini' ? 'selected' : ''}>Gemini Live</option>
               <option value="openai" ${d.voice_provider === 'openai' ? 'selected' : ''}>GPT-Live 1</option>
             </select>
             <small id="settings-provider-hint">API kaliti shu muhitda sozlangan bo‘lishi kerak.</small>

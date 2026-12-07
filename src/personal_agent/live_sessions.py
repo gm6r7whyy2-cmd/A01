@@ -127,17 +127,55 @@ class OpenAILiveSession:
             yield item
 
 
+class GeminiAudioEnd:
+    """Flush a speech turn when uninterrupted microphone input returns to silence."""
+    def __init__(self, rate):
+        self.silence_limit = int(rate * 1.2)
+        self.active = False
+        self.quiet = 0
+
+    def observe(self, data):
+        import numpy as np
+
+        samples = np.frombuffer(data, dtype='<i2')
+        if not samples.size:
+            return False
+        peak = max(-int(samples.min()), int(samples.max()))
+        if peak >= 164:
+            self.active = True
+            self.quiet = 0
+        elif self.active:
+            self.quiet += samples.size
+            if self.quiet >= self.silence_limit:
+                self.reset()
+                return True
+        return False
+
+    def reset(self):
+        self.active = False
+        self.quiet = 0
+
+
+def gemini_live_config(config, model):
+    if model.removeprefix('models/') == 'gemini-3.8-live-extended-thinking':
+        from google.genai import types
+
+        return config.model_copy(update={'thinking_config': types.ThinkingConfig(thinking_level='LOW')})
+    return config
+
+
 @contextlib.asynccontextmanager
 async def connect_voice(config, gemini_config):
     provider = config.get('voice_provider', 'gemini')
     if provider == 'gemini':
-        from .voice_common import configured_secret
+        from .voice_common import configured_secret, gemini_live_model
         key = configured_secret('GEMINI_API_KEY')
         if not key:
             raise ValueError('Gemini jonli ovozi uchun Ulanishlarda API kalitini saqlang.')
         client = genai.Client(api_key=key)
         try:
-            async with client.aio.live.connect(model=config['model'], config=gemini_config) as session:
+            model = gemini_live_model(config['model'])
+            async with client.aio.live.connect(model=model, config=gemini_live_config(gemini_config, model)) as session:
                 yield session
         finally:
             await client.aio.aclose()

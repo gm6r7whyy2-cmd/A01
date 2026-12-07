@@ -44,3 +44,30 @@ async def test_receive_flushes_short_audio_at_turn_end():
     assert bridge.output_complete
     assert len(bridge.output) > 0
     assert not bridge.output_has_audio
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('gemini', [True, False])
+async def test_telegram_flushes_speech_then_silence_only_for_gemini(gemini):
+    bridge = CallBridge(None, 1)
+    frames = [np.full(640, 400, dtype='<i2')] + [np.zeros(640, dtype='<i2')] * 35
+    bridge.input_resampler = SimpleNamespace(resample_chunk=lambda samples: samples)
+    sent = []
+    done = asyncio.Event()
+
+    async def send(**values):
+        sent.append(values)
+        if not bridge.input.qsize() and 'audio' in values:
+            done.set()
+
+    bridge.session = SimpleNamespace(send_realtime_input=send)
+    for frame in frames:
+        bridge.input.put_nowait(frame.tobytes())
+    task = asyncio.create_task(bridge.send_input(gemini=gemini))
+    try:
+        await asyncio.wait_for(done.wait(), timeout=2)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    assert sum('audio' in packet for packet in sent) == len(frames)
+    assert sum(packet.get('audio_stream_end') is True for packet in sent) == int(gemini)

@@ -386,7 +386,7 @@ async def test_requested_background_work_routes_to_selected_host():
 async def test_gemini_flushes_a_paused_microphone_once_and_resumes():
     agent = live.DesktopLive(Mock())
     audio = Mock()
-    packets = iter([b'first', b'next'])
+    packets = iter([b'first!', b'next'])
     sent = []
     paused = asyncio.Event()
     finished = asyncio.Event()
@@ -415,7 +415,7 @@ async def test_gemini_flushes_a_paused_microphone_once_and_resumes():
         await asyncio.sleep(.04)
         agent.muted.clear()
         await asyncio.wait_for(finished.wait(), 1)
-        assert sent == [b'first', 'end', b'next']
+        assert sent == [b'first!', 'end', b'next']
     finally:
         sender.cancel()
         await asyncio.gather(sender, return_exceptions=True)

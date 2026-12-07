@@ -479,13 +479,13 @@ class DesktopApi:
             if action == 'live-key':
                 from google import genai
                 from .setup_wizard import save_secret
-                from .voice_common import CONFIG
+                from .voice_common import CONFIG, gemini_live_model
                 key = str(args.get('key', '')).strip()
                 if not 10 <= len(key) <= 500:
                     raise ValueError('Gemini API kalitini tekshiring.')
                 try:
                     with genai.Client(api_key=key, http_options={'timeout': 15000}) as client:
-                        client.models.get(model=CONFIG['model'])
+                        client.models.get(model=gemini_live_model(CONFIG['model']))
                 except Exception:
                     raise ValueError('Gemini kaliti yoki ovoz modeliga kirish tekshirilmadi.') from None
                 save_secret('GEMINI_API_KEY', key)

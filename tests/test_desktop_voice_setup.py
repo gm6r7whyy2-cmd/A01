@@ -169,7 +169,7 @@ async def test_gemini_authorization_key_reaches_live_session_and_is_saved(monkey
 
     assert result == {'verified':True}
     constructor.assert_called_once_with(api_key=key, http_options={'api_version':'v1beta'})
-    assert seen == ['gemini-3.8-live']
+    assert seen == [setup.GEMINI_LIVE_DEFAULT]
     saved.assert_called_once_with('GEMINI_API_KEY', key)
     assert config.call_args.args[0]['desktop_voice_verified']
 

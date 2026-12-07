@@ -37,11 +37,19 @@ LIVE_VOICE_LANGUAGE = (
 )
 
 
+GEMINI_LIVE_DEFAULT = 'gemini-3.1-flash-live-preview'
+
+
+def gemini_live_model(model):
+    # The 3.8 base model can stall on streamed audio after detecting activity.
+    return GEMINI_LIVE_DEFAULT if model.removeprefix('models/') == 'gemini-3.8-live' else model
+
+
 DEFAULTS = {
     "owner_name": "Owner", "owner_username": "", "owner_id": None, "owner_style": "",
     "agent_username": "", "agent_id": None, "timezone": "Asia/Tashkent", "language": "uz",
     "introduction": "", "personal_context": "",
-    "model": "gemini-3.8-live", "voice": "Rasalgethi", "transcription_model": "gemini-3.8-flash",
+    "model": GEMINI_LIVE_DEFAULT, "voice": "Rasalgethi", "transcription_model": "gemini-3.8-flash",
     "voice_provider": "gemini", "openai_live_model": "gpt-live-1", "openai_live_voice": "marin", "openai_env_file": "",
     "openai_live_max_minutes": 3,
     "tts_model": "gemini-3.8-flash-tts", "voice_note_replies": True,

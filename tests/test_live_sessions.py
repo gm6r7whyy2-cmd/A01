@@ -3,7 +3,9 @@ import base64
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 import pytest
-from personal_agent.live_sessions import OpenAILiveSession, OpenAILiveError
+from google.genai import types
+from personal_agent.live_sessions import OpenAILiveSession, OpenAILiveError, gemini_live_config
+from personal_agent.voice_common import GEMINI_LIVE_DEFAULT, gemini_live_model
 from personal_agent.voice_service import CONFIG, Service, CallBridge, live_config
 
 
@@ -40,13 +42,22 @@ async def test_provider_switch_preserves_gemini_and_refuses_active_call():
          patch('personal_agent.live_sessions.openai_key',return_value='test-only'):
         assert (await service.set_voice_provider('openai'))['model']=='gpt-live-1'
         assert config['model']=='gemini-3.8-live' and config['voice']=='Rasalgethi'
-        assert (await service.set_voice_provider('gemini'))['model']=='gemini-3.8-live'
+        assert (await service.set_voice_provider('gemini'))['model']==GEMINI_LIVE_DEFAULT
         service.call_task=asyncio.create_task(asyncio.sleep(10))
         try:
             assert not (await service.set_voice_provider('openai'))['ok']
         finally:
             service.call_task.cancel()
             await asyncio.gather(service.call_task,return_exceptions=True)
+
+
+def test_gemini_live_model_migrates_the_stalled_model_and_sets_extended_thinking():
+    config = live_config()
+    assert gemini_live_model('models/gemini-3.8-live') == GEMINI_LIVE_DEFAULT
+    assert gemini_live_config(config, GEMINI_LIVE_DEFAULT) is config
+    extended = 'gemini-3.8-live-extended-thinking'
+    assert gemini_live_model(extended) == extended
+    assert gemini_live_config(config, extended).thinking_config.thinking_level == types.ThinkingLevel.LOW
 
 
 @pytest.mark.asyncio
