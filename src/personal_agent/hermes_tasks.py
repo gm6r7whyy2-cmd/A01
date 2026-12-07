@@ -240,6 +240,16 @@ async def _run_task(task,session_key,*,learn,source_trust,project=None,delegatio
                 "does not publish while the computer is off. State the exact local time and job ID returned. "
                 "If asked for analysis, use the real metrics, date range and the right comparison group. "
                 "Keep pagination limits clear. If Meta lacks permission, report the returned error.\n"
+                "\nDUNYO WIDGETS\n"
+                f"Use {command_prefix()} world-widgets {identifier} OPERATION --input JSON_FILE. "
+                "Operations: list {}; save {id?,kind,title,url?,field?,size?,interval?}; read {id}; remove {id}; "
+                "move {id,direction}; visibility {id,visible}. Browser link uses kind link, embeddable HTTPS "
+                "dashboard uses embed, RSS uses feed, public JSON uses json, a public page text widget uses web with a tag, "
+                "CSS ID or class (h1, #total or .price), and linked Instagram statistics uses instagram. "
+                "Use medium or wide and intervals 60, 300, 900 or 3600 seconds. Use up/down for move. "
+                "Visibility IDs are news and world. Use a link for login-protected dashboards and direct "
+                "the owner to complete login in the browser. Do not ask for or store passwords in tasks, URLs or widget files. "
+                "Apply the owner's explicit widget changes and report the returned state."
             )
         prompt += (
             "\n\nFor requested Office deliverables, use the A01 Python interpreter to run your script: "

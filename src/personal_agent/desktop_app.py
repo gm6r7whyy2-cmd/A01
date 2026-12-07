@@ -222,6 +222,70 @@ class DesktopApi:
         threading.Thread(target=self._activate, args=(target, start), kwargs={'automatic': automatic},
                          name='a01-runtime-control', daemon=True).start()
 
+    def _use_server(self, alias, wrapper):
+        from .desktop_config import save
+
+        save(alias, wrapper, self._home)
+        with self._lock:
+            self._remote, self._remote_wrapper = alias, wrapper
+            self._server_enabled = True
+            self._cache.pop('server', None)
+
+    def _install_server(self, alias, copy_projects=False):
+        from .desktop_config import DEFAULT_WRAPPER
+        from .server_install import check, install_software, payload, ssh, start_bot
+        from .setup_bot import stop as stop_bot
+        from .voice_common import CONFIG, STATE, save_config
+
+        restore_local = False
+        was_bot = CONFIG.get('desktop_start_bot') and not CONFIG.get('desktop_bot_on_vps')
+        bot_transferred = False
+        try:
+            self._phase('checking', 'Serverga ulanilmoqda…', target='server')
+            install_software(alias)
+            local = self._check_idle('local')
+            self._phase('stopping_other', 'Telegram akkaunti ko‘chirishga tayyorlanmoqda…', target='server')
+            if local.get('running'):
+                self._stop('local')
+                restore_local = True
+                with FileLock(str(STATE / 'supervisor.lock'), timeout=40):
+                    pass
+            if was_bot:
+                stop_bot()
+            self._phase('starting', 'Tanlangan serverga A01 profili nusxalanmoqda…', target='server')
+            data = payload(copy_projects)
+            result = json.loads(ssh(alias, DEFAULT_WRAPPER + ' server-import', payload=data, timeout=180))
+            if result.get('ok') is not True:
+                raise ValueError('Server profilni qabul qilmadi.')
+            self._use_server(alias, DEFAULT_WRAPPER)
+            server = check(alias, DEFAULT_WRAPPER)
+            bot_transferred = start_bot(alias)
+            if bot_transferred:
+                save_config({'desktop_bot_on_vps': alias})
+            if server.get('setup_issue'):
+                self._phase('done', 'Server ulandi. ' + server['setup_issue']['message'], target='server')
+                return
+            ssh(alias, 'systemctl --user enable --now hermes-personal-agent.service', timeout=65)
+            self._wait('server', True)
+            self._phase('done', 'Server ulandi va Telegram xizmati ishlayapti.', target='server')
+        except Exception as error:
+            if restore_local:
+                try:
+                    ssh(alias, 'if systemctl --user is-active --quiet hermes-personal-agent.service; then exit 1; fi')
+                    self._run([sys.executable, '-m', 'personal_agent.cli', 'start'], timeout=20)
+                except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired):
+                    pass
+            if was_bot and not bot_transferred and self._setup:
+                try:
+                    self._setup.bot_start()
+                except (OSError, ValueError, RuntimeError):
+                    pass
+            self._phase('error', str(error)[:500], target='server')
+        finally:
+            self._operation_lock.release()
+            self._refresh('local')
+            self._refresh('server')
+
     def start_linked_telegram(self):
         from .voice_common import CONFIG
 
@@ -295,6 +359,41 @@ class DesktopApi:
     def invoke(self, action, args=None):
         args = args or {}
         try:
+            if action in ('server-settings', 'server-link', 'server-install'):
+                from .desktop_config import DEFAULT_WRAPPER, validate
+                from .server_install import check
+
+                if action == 'server-settings':
+                    return {'ok': True, 'result': {'alias': self._remote if self._server_enabled else '',
+                                                   'wrapper': self._remote_wrapper}}
+                alias = str(args.get('alias', '')).strip()
+                wrapper = str(args.get('wrapper') or DEFAULT_WRAPPER).strip()
+                validate(alias, wrapper)
+                if action == 'server-link':
+                    check(alias, wrapper)
+                    self._use_server(alias, wrapper)
+                    self._refresh('server')
+                    return {'ok': True, 'result': {'configured': True}}
+                if args.get('copy_profile') is not True:
+                    raise ValueError('Shu serverga profil nusxalanishini tanlang.')
+                if not self._operation_lock.acquire(blocking=False):
+                    raise ValueError('Boshqa boshqaruv amali bajarilmoqda.')
+                self._phase('checking', 'Server tayyorlanmoqda…', target='server')
+                threading.Thread(target=self._install_server, args=(alias, args.get('copy_projects') is True),
+                                 name='a01-private-server-install', daemon=True).start()
+                return {'ok': True, 'result': {'queued': True}}
+            if action.startswith('world-widgets-'):
+                from .world_widgets import dispatch, https
+
+                operation = action.removeprefix('world-widgets-')
+                if operation == 'open':
+                    from .desktop_controls import open_url
+
+                    return {'ok': True, 'result': open_url(https(args.get('url')))}
+                environment = args.get('environment', 'local')
+                if environment == 'server' or self._home != APP_HOME:
+                    return {'ok': True, 'result': self._rpc(environment, action, args, timeout=35)}
+                return {'ok': True, 'result': dispatch(operation, args)}
             if action == 'release-check':
                 result = self._updates.check()
                 previous = self._home / 'update-error.txt'
@@ -312,12 +411,24 @@ class DesktopApi:
             if action == 'campaign-check':
                 from .desktop_campaign import fetch
                 self._campaign = fetch()
-                return {'ok': True, 'result': {'ad': self._campaign}}
+                return {'ok': True, 'result': {'items': self._campaign}}
             if action == 'campaign-open':
                 from .desktop_controls import open_url
-                if self._campaign and self._campaign['ends'] > time.time():
-                    open_url(self._campaign['url'])
+                item = next((item for item in self._campaign or [] if item['id'] == args.get('id')), None)
+                if item and item['url'] and item['ends'] > time.time():
+                    open_url(item['url'])
                 return {'ok': True}
+            if action in ('installation-status', 'installation-save', 'installation-report'):
+                from .desktop_campaign import analytics_setting, configure_analytics, report_installation
+
+                if action == 'installation-save':
+                    setting = configure_analytics(args.get('enabled') is True)
+                    threading.Thread(target=self.invoke, args=('installation-report',),
+                                     name='a01-installation-analytics', daemon=True).start()
+                    return {'ok': True, 'result': setting}
+                if action == 'installation-report':
+                    report_installation()
+                return {'ok': True, 'result': analytics_setting()}
             if action == 'trend-radar':
                 from .trend_radar import TrendRadar
                 with self._lock:
@@ -525,7 +636,7 @@ class DesktopApi:
             local_workbench = {'agent-workbench','agent-save','agent-mcp','agent-skill','agent-delegate','memory-constellation','subagent-roster'}
             if action.startswith('agent-catalog-'):
                 local_workbench.add(action)
-            if (action in local_workbench or action in ('project-save','project-work','project-choose','claude-open','hindsight-enable')) and environment != 'local':
+            if (action in local_workbench or action in ('project-choose','claude-open','hindsight-enable')) and environment != 'local':
                 raise ValueError('Shu kompyuter muhitini tanlang.')
             if action == 'claude-open':
                 from .projects import claude

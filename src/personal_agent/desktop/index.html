@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.amirsoy.com https://www.gazeta.uz https://global.unitednations.entermediadb.net https://images.data.gov.sg https://weathercam.digitraffic.fi https://volcanoes.usgs.gov https://images.antarctica.gov.au https://images.geonet.org.nz https://www.nps.gov https://cdn.pixelcaster.com https://i.ytimg.com https://ipcamlive.com https://*.ipcamlive.com; frame-src https://www.youtube-nocookie.com https://g2.ipcamlive.com; media-src 'self' blob: https://assemblee-nationale.akamaized.net https://hls.datateam.kz:8456 https://streams.prd.commavservices.eu https://*.a01.azurefd.net https://tv.mtrk.my https://stream.utrk.kg https://*.qazcdn.com https://*.ipeye.ru https://tv-trtworld.medya.trt.com.tr https://dwamdstream103.akamaized.net https://amdlive-ch01-ctnd-com.akamaized.net https://tvbrasil-stream.ebc.com.br; connect-src 'self' blob: https://assemblee-nationale.akamaized.net https://hls.datateam.kz:8456 https://streams.prd.commavservices.eu https://*.a01.azurefd.net https://tv.mtrk.my https://stream.utrk.kg https://*.qazcdn.com https://*.ipeye.ru https://tv-trtworld.medya.trt.com.tr https://dwamdstream103.akamaized.net https://amdlive-ch01-ctnd-com.akamaized.net https://tvbrasil-stream.ebc.com.br">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.amirsoy.com https://www.gazeta.uz https://global.unitednations.entermediadb.net https://images.data.gov.sg https://weathercam.digitraffic.fi https://volcanoes.usgs.gov https://images.antarctica.gov.au https://images.geonet.org.nz https://www.nps.gov https://cdn.pixelcaster.com https://i.ytimg.com https://ipcamlive.com https://*.ipcamlive.com; frame-src https:; media-src 'self' blob: https://assemblee-nationale.akamaized.net https://hls.datateam.kz:8456 https://streams.prd.commavservices.eu https://*.a01.azurefd.net https://tv.mtrk.my https://stream.utrk.kg https://*.qazcdn.com https://*.ipeye.ru https://tv-trtworld.medya.trt.com.tr https://dwamdstream103.akamaized.net https://amdlive-ch01-ctnd-com.akamaized.net https://tvbrasil-stream.ebc.com.br; connect-src 'self' blob: https://assemblee-nationale.akamaized.net https://hls.datateam.kz:8456 https://streams.prd.commavservices.eu https://*.a01.azurefd.net https://tv.mtrk.my https://stream.utrk.kg https://*.qazcdn.com https://*.ipeye.ru https://tv-trtworld.medya.trt.com.tr https://dwamdstream103.akamaized.net https://amdlive-ch01-ctnd-com.akamaized.net https://tvbrasil-stream.ebc.com.br">
   <title>A01</title>
   <link rel="icon" type="image/png" href="brand-mark.png">
   <link rel="stylesheet" href="app.css">
@@ -33,10 +33,19 @@
       <div class="content-scroll" id="content-scroll">
         <aside class="release-notice" id="desktop-update" hidden><span role="status"></span>
           <button class="button primary" type="button">Yangilash va qayta ochish</button></aside>
-        <aside class="release-notice" id="desktop-campaign" hidden aria-label="Reklama">
-          <small>Reklama</small><span data-copy></span><button class="button" type="button" data-open>Batafsil</button>
-          <button class="button" type="button" data-dismiss aria-label="Reklamani yopish">Yopish</button></aside>
-        <div class="page-heading"><div><h1 id="page-title">Boshqaruv stoli</h1><p id="page-description">Yordamchingiz, rejalaringiz va xotirangiz — bir joyda.</p></div><div class="environment-switch" role="group" aria-label="Boshqariladigan muhit"><button data-act="select-env" data-env="local" class="selected">Shu kompyuter</button><button data-act="select-env" data-env="server">VPS server</button></div></div>
+        <aside class="release-notice" id="desktop-campaign" hidden aria-label="A01 xabarlari">
+          <small data-kind></small><span><strong data-title></strong> <span data-copy></span></span>
+          <button class="button" type="button" data-open>Batafsil</button>
+          <button class="button" type="button" data-dismiss aria-label="Xabarni yopish">Yopish</button></aside>
+        <dialog id="installation-privacy" aria-labelledby="installation-privacy-title">
+          <form method="dialog"><h2 id="installation-privacy-title">Ilova statistikasi</h2>
+            <p>Rozilik bersangiz, A01 qurilma uchun tasodifiy ID, tizim turi va ilova versiyasini yuboradi.</p>
+            <label class="setup-check"><input id="installation-opt-in" type="checkbox"> Statistikaga ruxsat berish</label>
+            <p id="installation-status" role="status"></p>
+            <button class="button" type="submit">Yopish</button>
+          </form>
+        </dialog>
+        <div class="page-heading"><div><h1 id="page-title">Boshqaruv stoli</h1><p id="page-description">Yordamchingiz, rejalaringiz va xotirangiz — bir joyda.</p></div><div class="environment-switch" role="group" aria-label="Boshqariladigan muhit"><button data-act="select-env" data-env="local" class="selected">Shu kompyuter</button><button data-act="select-env" data-env="server">Server</button></div></div>
         <div id="desktop-browser-notice" class="live-journal" hidden><h2>A01 desktop ilovada ishlaydi</h2><p>Windows’da o‘rnatuvchini ishga tushiring. Mac’da disk tasvirini ochib, A01’ni Applications papkasiga ko‘chiring.</p><a href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-Setup.exe">Windows uchun yuklab olish</a> <a href="https://github.com/xamidjonovk/A01/releases/latest/download/A01-macOS.dmg">macOS uchun yuklab olish</a></div>
         <div id="operation" aria-live="polite"></div>
         <section id="agent-studio" hidden aria-label="Agent">
@@ -189,6 +198,21 @@
           </dialog>
         </section>
         <section id="studio" hidden aria-label="Jonli yordamchi">
+          <section id="world-widgets" aria-labelledby="world-widgets-title">
+            <header class="world-widget-bar">
+              <h2 id="world-widgets-title">Vidjetlar</h2>
+              <div class="world-widget-actions">
+                <button class="button" id="world-widget-layout" type="button" aria-expanded="false" aria-controls="world-widget-visibility">Bo‘limlar</button>
+                <button class="button primary" id="world-widget-add" type="button">Vidjet qo‘shish</button>
+              </div>
+            </header>
+            <div id="world-widget-visibility" hidden>
+              <label><input type="checkbox" data-world-section="news" checked> Bugungi yangiliklar</label>
+              <label><input type="checkbox" data-world-section="world" checked> Xarita va jonli manbalar</label>
+            </div>
+            <p id="world-widget-status" role="status" hidden></p>
+            <div id="world-widget-grid"></div>
+          </section>
           <section class="os-news" aria-labelledby="today-news-title">
             <header><h2 id="today-news-title">Bugungi yangiliklar</h2><span>Toshkent vaqti</span></header>
             <div id="regional-headlines" hidden></div>
@@ -340,6 +364,52 @@
     </main>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="private-server-dialog" aria-labelledby="private-server-title">
+    <form id="private-server-form">
+      <header class="media-dialog-head"><h2 id="private-server-title">Shaxsiy server</h2><button id="private-server-close" type="button" class="button">Yopish</button></header>
+      <div class="field"><label for="private-server-alias">SSH ulanish nomi yoki host</label>
+        <input id="private-server-alias" name="alias" placeholder="mening-serverim" required maxlength="128" autocomplete="off">
+        <small>Windows yoki macOS’da ishlaydigan, server kaliti tasdiqlangan SSH ulanishini kiriting.</small>
+      </div>
+      <details><summary>Avval o‘rnatilgan nusxa uchun</summary>
+        <label for="private-server-wrapper">A01 ishga tushirgichi</label>
+        <input id="private-server-wrapper" name="wrapper" value="~/hermes-personal/hpa" maxlength="220">
+        <button type="submit" value="link" class="button">Serverni ulash</button>
+      </details>
+      <label class="setup-check"><input type="checkbox" name="copy_profile"> A01 profilimni shu serverga nusxalash</label>
+      <label class="setup-check"><input type="checkbox" name="copy_projects"> Ro‘yxatdagi loyiha papkalarini ham nusxalash</label>
+      <p class="subtle-note">Yangi o‘rnatishda Telegram seanslari, A01’da saqlangan aloqa kalitlari, xotira, vazifalar va Dunyo vidjetlari shu serverga uzatiladi.</p>
+      <p id="private-server-status" role="status"></p>
+      <button type="submit" value="install" class="button primary">Serverga o‘rnatish</button>
+    </form>
+  </dialog>
+  <dialog id="world-widget-dialog" aria-labelledby="world-widget-form-title">
+    <form id="world-widget-form">
+      <header class="media-dialog-head"><h2 id="world-widget-form-title">Vidjet qo‘shish</h2><button id="world-widget-close" class="button" type="button">Yopish</button></header>
+      <div class="field"><label for="world-widget-kind">Manba turi</label>
+        <select id="world-widget-kind" name="kind">
+          <option value="link">Sayt yoki shaxsiy panel havolasi</option>
+          <option value="embed">Ichki ko‘rinishga ruxsat bergan veb-panel</option>
+          <option value="web">Ochiq sahifadagi qiymat yoki matn</option>
+          <option value="feed">RSS yoki Atom</option>
+          <option value="json">JSON ma’lumot</option>
+          <option value="instagram">Instagram statistikasi</option>
+        </select>
+      </div>
+      <div class="field"><label for="world-widget-name">Vidjet nomi</label><input id="world-widget-name" name="title" maxlength="90" required></div>
+      <div class="field" id="world-widget-url-field"><label for="world-widget-url">HTTPS havola</label><input id="world-widget-url" type="url" name="url" maxlength="2048" placeholder="https://…"></div>
+      <div class="field" id="world-widget-json-field" hidden><label for="world-widget-field" id="world-widget-field-label">JSON maydoni</label><input id="world-widget-field" name="field" maxlength="120" placeholder="data.total"></div>
+      <div class="field"><label for="world-widget-size">Kengligi</label>
+        <select id="world-widget-size" name="size"><option value="medium">Oddiy</option><option value="wide">To‘liq qator</option></select>
+      </div>
+      <div class="field" id="world-widget-interval-field" hidden><label for="world-widget-interval">Yangilanish oralig‘i</label>
+        <select id="world-widget-interval" name="interval"><option value="60">1 daqiqa</option><option value="300" selected>5 daqiqa</option><option value="900">15 daqiqa</option><option value="3600">1 soat</option></select>
+      </div>
+      <p id="world-widget-help"></p>
+      <p id="world-widget-form-status" role="status" hidden></p>
+      <div class="world-widget-actions"><button id="world-widget-remove" type="button" class="button" hidden>Olib tashlash</button><button class="button primary" type="submit">Saqlash</button></div>
+    </form>
+  </dialog>
             <dialog id="media-dialog" aria-labelledby="media-title">
               <header class="media-dialog-head"><h2 id="media-title"></h2><button class="atlas-action" id="monitor-close" type="button" autofocus>Yopish</button></header>
               <section class="broadcast"><video id="world-video" muted playsinline controls preload="none" aria-label="Yangiliklar jonli efiri"></video><div id="broadcast-embed" hidden></div><div class="media-actions"><select id="broadcast-channel" aria-label="Yangiliklar kanali"></select><button id="broadcast-toggle" class="atlas-action" type="button">Efirni ochish</button></div><small id="broadcast-state" role="status"></small><small id="broadcast-caption"></small><button id="official-tv" class="atlas-action" type="button" hidden>Asl manbani ochish ↗</button></section>
@@ -443,6 +513,7 @@
   </dialog>
   <script src="app.js"></script>
   <script src="releases.js"></script>
+  <script src="private-server.js"></script>
   <script src="a01.js"></script>
   <script src="workspace.js"></script>
   <script src="subagents.js"></script>
@@ -457,6 +528,7 @@
   <script src="atlas-borders.js"></script>
   <script src="story-links.js"></script>
   <script src="hud.js"></script>
+  <script src="world-widgets.js"></script>
   <script src="cameras.js"></script>
   <script src="trends.js"></script>
 </body>

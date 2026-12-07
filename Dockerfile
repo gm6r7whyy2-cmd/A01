@@ -14,7 +14,10 @@ ENV HOME=/home/agent HPA_HOME=/home/agent/.hpa HERMES_HOME=/home/agent/.hermes A
 ENV PATH=/home/agent/.local/bin:/app/.venv/bin:$PATH
 RUN mkdir -p /home/agent/.hpa /home/agent/.hermes
 ARG HERMES_REF=bf0203a794a07aac3ff764972ab9087baa4e4f4e
-RUN curl -fsSL "https://raw.githubusercontent.com/NousResearch/hermes-agent/${HERMES_REF}/scripts/install.sh" -o /tmp/install-hermes.sh \
+ARG HERMES_INSTALLER_SHA256=99cb3691d55019c6973a7acb775a915648666cc24e483ca827a1cdbb3531a674
+RUN (curl -fsSL --retry 2 --retry-max-time 35 "https://raw.githubusercontent.com/NousResearch/hermes-agent/${HERMES_REF}/scripts/install.sh" -o /tmp/install-hermes.sh \
+    || curl -fsSL --retry 2 --retry-max-time 35 "https://cdn.jsdelivr.net/gh/NousResearch/hermes-agent@${HERMES_REF}/scripts/install.sh" -o /tmp/install-hermes.sh) \
+    && echo "${HERMES_INSTALLER_SHA256}  /tmp/install-hermes.sh" | sha256sum -c - \
     && bash /tmp/install-hermes.sh --commit "${HERMES_REF}" --non-interactive --skip-computer-use
 WORKDIR /app
 COPY --chown=agent:agent pyproject.toml uv.lock README.md ./

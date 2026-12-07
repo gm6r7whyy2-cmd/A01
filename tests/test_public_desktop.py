@@ -3,7 +3,7 @@ import base64
 import hashlib
 import secrets
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlsplit
@@ -196,3 +196,34 @@ def test_campaign_has_bounded_display_period():
     assert desktop_campaign.active(ad, now)['id'] == ad['id']
     for changed in [dict(ad, enabled=False), dict(ad, ends_at='2026-12-05T00:00:00Z'), dict(ad, url='file:///a')]:
         assert desktop_campaign.active(changed, now) is None
+
+
+async def test_admin_targets_campaign_and_only_counts_opted_in_installations(monkeypatch, tmp_path):
+    token = secrets.token_urlsafe(40)
+    monkeypatch.setenv('A01_PUBLIC_ORIGIN', 'https://connect.example.org')
+    monkeypatch.setenv('A01_STATE_DIR', str(tmp_path))
+    monkeypatch.setenv('A01_ADMIN_TOKEN', token)
+    auth = {'Authorization': 'Bearer ' + token}
+    async with TestClient(TestServer(server.create_app())) as client:
+        assert (await client.get('/admin/api/analytics')).status == 401
+        assert (await client.get('/admin')).status == 200
+        now = datetime.now(timezone.utc)
+        result = await client.post('/admin/api/campaigns', headers=auth, json={
+            'kind': 'message', 'title': 'Update', 'text': 'New functions', 'platform': 'windows',
+            'min_version': '0.12.25', 'starts_at': (now - timedelta(hours=1)).isoformat(),
+            'ends_at': (now + timedelta(hours=1)).isoformat()})
+        assert result.status == 200
+        for platform, version, expected in [('windows', '0.12.24', 0), ('windows', '0.12.25', 1), ('macos', '0.12.25', 0)]:
+            result = await client.get('/desktop/campaigns', params={'platform': platform, 'version': version})
+            assert len((await result.json())['items']) == expected
+        key = secrets.token_hex(32)
+        options = {'key': key, 'platform': 'windows', 'version': '0.12.25'}
+        for _ in range(2):
+            assert (await client.post('/desktop/installation', json=options)).status == 200
+        report = await (await client.get('/admin/api/analytics', headers=auth)).json()
+        assert report['totals'] == {'retained': 1, 'active_day': 1, 'active_month': 1}
+        assert report['versions'] == [{'platform': 'windows', 'version': '0.12.25', 'total': 1}]
+        assert key not in str(report)
+        assert (await client.post('/desktop/installation', json={'key': key, 'withdraw': True})).status == 200
+        report = await (await client.get('/admin/api/analytics', headers=auth)).json()
+        assert report['totals']['retained'] == 0

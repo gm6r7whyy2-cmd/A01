@@ -7,7 +7,8 @@ FEATURES = (
     'Vazifalar va Taqvim: hozir yoki jadval bo‘yicha ish, eslatma va takroriy topshiriqlar.',
     'Xotira: qayd va hujjat qidirish, fakt manbalari, papkalarni kuzatish.',
     'Jonli suhbat: mikrofon, ruxsat bilan ekran va kursor boshqaruvi; kameralar, '
-    'Dunyo xaritasi, ochiq efir, yangilik va trendlar.',
+    'Dunyo xaritasi, ochiq efir, yangilik va trendlar. Dunyo vidjetlariga sayt havolasi, ichki veb-panel, '
+    'RSS, ochiq JSON yoki Instagram statistikasi qo‘shish, tahrirlash, joyini almashtirish va olib tashlash mumkin.',
     'Telegram: bot yoki shaxsiy akkaunt, chat va guruhlar, xabarlar, qoidalar va '
     'mos akkauntda ovozli qo‘ng‘iroq. Telefonni QR orqali bog‘lash; VPS boshqaruvi.',
     'Sozlamalar → Ulanishlar → Instagram: professional profil, post va qamrov tahlili, '

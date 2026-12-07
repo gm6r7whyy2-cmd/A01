@@ -28,11 +28,14 @@ if [[ ! -x "$UV_INSTALL_DIR/uv" ]]; then
 fi
 if [[ ! -x "$HOME/.local/bin/hermes" ]]; then
   installer="$project_root/tools/install-hermes.sh"
-  curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/bf0203a794a07aac3ff764972ab9087baa4e4f4e/scripts/install.sh -o "$installer"
-  bash "$installer" --commit bf0203a794a07aac3ff764972ab9087baa4e4f4e --non-interactive --skip-computer-use
+  ref=bf0203a794a07aac3ff764972ab9087baa4e4f4e
+  curl -fsSL --retry 2 --retry-max-time 35 "https://raw.githubusercontent.com/NousResearch/hermes-agent/$ref/scripts/install.sh" -o "$installer" ||
+    curl -fsSL --retry 2 --retry-max-time 35 "https://cdn.jsdelivr.net/gh/NousResearch/hermes-agent@$ref/scripts/install.sh" -o "$installer"
+  echo "99cb3691d55019c6973a7acb775a915648666cc24e483ca827a1cdbb3531a674  $installer" | sha256sum -c -
+  bash "$installer" --commit "$ref" --non-interactive --skip-computer-use
 fi
 cd "$repository_root"
-uv sync --frozen --python 3.11 --no-dev
+uv sync --frozen --python 3.11 --no-dev --extra calls
 if [[ -f "$project_root/system-libs/environment" ]]; then
   "$HOME/.local/bin/hermes" config set terminal.client_env_passthrough '["LD_LIBRARY_PATH","FONTCONFIG_PATH","XDG_DATA_DIRS"]'
 fi
@@ -75,6 +78,23 @@ TasksMax=512
 NoNewPrivileges=true
 UMask=0077
 Nice=10
+
+[Install]
+WantedBy=default.target
+UNIT
+cat > "$HOME/.config/systemd/user/hermes-personal-bot.service" <<UNIT
+[Unit]
+Description=A01 Telegram bot
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=$project_root/hpa telegram-bot
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=35
+NoNewPrivileges=true
+UMask=0077
 
 [Install]
 WantedBy=default.target

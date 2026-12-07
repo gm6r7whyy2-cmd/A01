@@ -2,8 +2,6 @@ let selectedProject = '',
   projectOutput = '',
   projectRunning = false;
 function projectPage() {
-  if (state.env !== 'local')
-    return '<section class="panel panel-body">Loyihalar uchun Shu kompyuter muhitini tanlang.</section>';
   const rows = snap()?.projects || [],
     p = rows.find((row) => row.id === selectedProject) || {};
   const list = rows
@@ -18,7 +16,7 @@ function projectPage() {
 }
 function projectForm(p = {}) {
   return `<form class="panel panel-body os-form" id="project-config"><h2>${esc(p.name || 'Yangi loyiha')}</h2>
-  <label>Papka manzili<div class="os-path"><input name="path" required value="${esc(p.path || '')}" placeholder="Loyiha papkasining to‘liq manzili"><button class="button" data-os="pick" type="button">Tanlash</button></div></label>
+  <label>${state.env === 'server' ? 'Serverdagi papka' : 'Papka manzili'}<div class="os-path"><input name="path" required value="${esc(p.path || '')}" placeholder="${state.env === 'server' ? '/home/ubuntu/loyiha' : 'Loyiha papkasining to‘liq manzili'}">${state.env === 'local' ? '<button class="button" data-os="pick" type="button">Tanlash</button>' : ''}</div></label>
   <label>Loyiha konteksti<textarea name="context" maxlength="16000" placeholder="Loyiha nima uchun yaratilgan?">${esc(p.context || '')}</textarea></label>
   <label>Agent uchun ko‘rsatmalar<textarea name="instructions" maxlength="16000" placeholder="Qaysi fayl va qoidalarga amal qilish kerak?">${esc(p.instructions || '')}</textarea></label>
   <button class="button primary">Loyihani saqlash</button></form>`;
@@ -31,7 +29,7 @@ const desktopConnections = {
   bot: ['Telegram bot', 'Bot orqali topshiriqlar'],
   accounts: ['Google', 'Gmail, Calendar va Sheets'],
   instagram: ['Instagram studiyasi', 'Nashr, izohlar, tahlil va montaj'],
-  server: ['VPS server', 'Kompyuter o‘chiq bo‘lsa ham bot ishlaydi'],
+  server: ['Server', 'Kompyuter o‘chiq bo‘lsa ham yordamchi ishlaydi'],
 };
 const coreConnections = ['ai', 'voice', 'permissions', 'telegram', 'bot', 'instagram'];
 

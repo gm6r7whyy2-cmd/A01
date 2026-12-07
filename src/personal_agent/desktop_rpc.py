@@ -247,6 +247,10 @@ def dispatch(action, args=None):
     if action == 'workflow-add':
         from .workflows import create_linked_rule
         return create_linked_rule(args)
+    if action.startswith('world-widgets-'):
+        from .world_widgets import dispatch as widget_action
+
+        return widget_action(action.removeprefix('world-widgets-'), args)
     if action in ('project-save','project-work','project-list'):
         from .projects import all_projects, save_project, work
         if action == 'project-list':

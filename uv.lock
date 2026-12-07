@@ -12,7 +12,7 @@ resolution-markers = [
 
 [[package]]
 name = "a01"
-version = "0.12.24"
+version = "0.12.25"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },

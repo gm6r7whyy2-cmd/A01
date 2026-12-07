@@ -16,8 +16,8 @@ ASSETS = ROOT / 'src/personal_agent/desktop'
 def add_project(bundle, prefix):
     files = [ROOT / name for name in ('uv.lock', 'pyproject.toml', 'README.md', 'LICENSE')]
     files.append(ROOT / 'docs/jonli-desktop.md')
-    files.extend(ROOT/'scripts'/name for name in ('ensure-hermes.ps1', 'ensure-hermes.sh',
-                                                'coolify-entrypoint.sh'))
+    files.extend(ROOT/'scripts'/name for name in ('ensure-hermes.ps1', 'ensure-hermes.sh', 'coolify-entrypoint.sh',
+                                                'native-server-prepare.sh', 'native-backup.py'))
     files.append(ROOT/'Dockerfile')
     files.extend(p for p in (ROOT / 'src').rglob('*') if p.is_file() and '__pycache__' not in p.parts)
     from privacy_scan import inspect, private_file

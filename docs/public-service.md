@@ -28,7 +28,13 @@ Versiyani `pyproject.toml` va `src/personal_agent/__init__.py` da bir xil oshiri
 
 O‘rnatilgan Windows va yozish huquqi bor macOS ilovasi ishga tushganda va har olti soatda yangi barqaror relizni tekshiradi. Yangilash tugmasi rasmiy paketni yuklaydi, hajmi va GitHub qaytargan SHA-256 qiymatini tekshiradi, so‘ng ilovani qayta ochadi. Windows SmartScreen yoki macOS Gatekeeper tizim siyosatiga qarab tekshiruv ko‘rsatishi mumkin. 0.12.20 va oldingi versiyalarda yangilagich yo‘q; ular uchun 0.12.21 yoki yangiroq paket bir marta o‘rnatiladi.
 
-## Reklama
+## Xabarlar, reklama va ilova statistikasi
+
+`A01_ADMIN_TOKEN` serverning maxfiy muhit sozlamasida kamida 32 belgili tasodifiy kalit bo‘lishi kerak. [A01 boshqaruv paneli](https://connect.a01.uz/admin) orqali xabar yoki reklama matnini, ko‘rinish davrini, tizim va versiya chegaralarini boshqaring. Desktop xabarlarni ishga tushganda va har besh daqiqada tekshiradi.
+
+**Sozlamalar → Ilova statistikasi** orqali rozilik bergan qurilmalardan tasodifiy ID, tizim va A01 versiyasi yuboriladi. Panel oxirgi 24 soat, 30 kun va 120 kundagi qurilmalar sonini hamda versiyalar kesimini ko‘rsatadi. Rozilik bekor qilinganda shu qurilmaning yozuvi o‘chiriladi. 120 kun davomida ulanmagan yozuvlar panel statistikasi yuklanganda tozalanadi.
+
+### Avvalgi desktop versiyalari
 
 Kampaniyani repo tahrirlash huquqi bor administrator [desktop-campaign.json](../site/desktop-campaign.json) orqali boshqaradi. GitHub Pages o‘zgarishni e’lon qiladi. Yoqilgan kampaniyada quyidagi shakldagi ma’lumotlar bo‘ladi.
 

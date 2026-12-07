@@ -124,7 +124,11 @@ Karnay ishlatilganda mikrofon A01’ning javobi va undan keyingi qisqa vaqt davo
 
 **Audio qurilmalari** orqali mikrofon va karnayni tanlang. Tanlov keyingi suhbatda ishlatiladi. Mikrofon signali harakatlanmasa, qurilma ovozsiz holatdan chiqarilganini va tizimda mikrofon ruxsati yoqilganini tekshiring.
 
-## VPS bilan ishlash
+## Server bilan ishlash
+
+**Sozlamalar → Serverni sozlash** orqali A01’ni SSH kaliti tasdiqlangan shaxsiy Linux serverga ulang. Yangi o‘rnatish uchun serverda oddiy SSH foydalanuvchisi, systemd va shu foydalanuvchiga login seansisiz xizmat ishlatish imkoniyati kerak. Profilni nusxalashni tanlasangiz, Telegram sozlamalari, tanlangan API kalitlari, A01 xotirasi, vazifalari va vidjetlari shu serverga ko‘chadi. Loyiha papkalarini alohida tanlash mumkin. Mahalliy AI obunasi uchun ishlatilgan shaxsiy OAuth sessiyasini serverda alohida sozlang.
+
+**Server** muhitini tanlaganingizda A01 vazifalar, xotira, loyihalar va Dunyo vidjetlarini serverdagi nusxadan ochadi. Shu muhitdagi Telegram xizmati kompyuter o‘chiq paytda ham ishlaydi. Lokal va server papkalaridagi keyingi fayl o‘zgarishlari avtomatik birlashtirilmaydi.
 
 Serverda shu versiyadagi agent va uning Gemini kaliti, desktopda serverga kira oladigan SSH alias kerak. Native server uchun mavjud `a01` wrapper ishlaydi. Docker Compose bilan loyiha papkasida:
 
@@ -143,7 +147,13 @@ Desktop nusxasi uchun manba reposida:
 uv run --frozen a01 desktop-config --ssh-alias mening-vps --remote-wrapper '~/yordamchi/scripts/desktop-container.sh'
 ```
 
-`~/yordamchi` o‘rniga haqiqiy serverdagi loyiha yo‘lini yozing. Keyin paneldan **VPS server → Jonli yordamchi**ni tanlang. VPS bir seanslik Gemini tokenini SSH orqali beradi va bilim ombori, qaydlar, reja hamda fon vazifalariga javob beradi. Mikrofon va ulashilgan ekran desktopdan bevosita Gemini’ga uzatiladi. Kursor va klaviatura ilova ochilgan kompyuterda ishlaydi. Lokal desktop yopilganda VPS’dagi jadval va Telegram xizmati ishlashda davom etadi.
+`~/yordamchi` o‘rniga haqiqiy serverdagi loyiha yo‘lini yozing. Keyin paneldan **Server → Jonli yordamchi**ni tanlang. Server bir seanslik Gemini tokenini SSH orqali beradi va bilim ombori, qaydlar, reja hamda fon vazifalariga javob beradi. Mikrofon va ulashilgan ekran desktopdan bevosita Gemini’ga uzatiladi. Kursor va klaviatura ilova ochilgan kompyuterda ishlaydi. Lokal desktop yopilganda serverdagi jadval va Telegram xizmati ishlashda davom etadi.
+
+### Dunyo vidjetlari
+
+**Dunyo → Vidjet qo‘shish** orqali Instagram statistikasi, ochiq RSS, JSON, ochiq sahifa elementi yoki sayt havolasini qo‘shing. HTML sahifasidagi qiymat uchun `h1`, `#total` yoki `.price` kabi elementni ko‘rsating. Ma’lumot vidjetlari ochiq Dunyo sahifasida belgilangan intervalda yangilanadi. Agentga ham shu sozlamalarni topshirishingiz mumkin.
+
+Ochiq veb-panel ichki ko‘rinishga ruxsat bersa, uni vidjetda ko‘ring. Shaxsiy CRM yoki login talab qiladigan panelni **Brauzerda ochish** orqali ochib, provayderning o‘zida kiring. Uchinchi tomon sahifasidagi autentifikatsiya orqali yopiq raqamlarni avtomatik o‘qish uchun o‘sha xizmat bilan maxsus ulanish kerak.
 
 ## Dars uchun bitta amaliy topshiriq
 

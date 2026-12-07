@@ -27,7 +27,9 @@ download() {
 }
 
 mark start installer
-download "https://raw.githubusercontent.com/NousResearch/hermes-agent/$ref/scripts/install.sh" "$setup_file"
+if ! download "https://raw.githubusercontent.com/NousResearch/hermes-agent/$ref/scripts/install.sh" "$setup_file"; then
+  download "https://cdn.jsdelivr.net/gh/NousResearch/hermes-agent@$ref/scripts/install.sh" "$setup_file"
+fi
 printf '%s  %s\n' "$installer_hash" "$setup_file" | /usr/bin/shasum -a 256 -c -
 mark done installer
 

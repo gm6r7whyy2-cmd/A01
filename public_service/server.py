@@ -370,6 +370,11 @@ def create_app():
             return await meta_request(http, unified_secret, token, method, path, **kwargs)
 
         add_scheduling(app, connection_db, get_session, scheduled_request, config_id, headers)
+    if __package__:
+        from .desktop_distribution import mount as mount_distribution
+    else:
+        from desktop_distribution import mount as mount_distribution
+    mount_distribution(app)
     return app
 
 

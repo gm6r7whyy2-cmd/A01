@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>A01 boshqaruvi</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.5 system-ui; background: #0d1521; color: #e8f0fa; }
+    body { margin: 0; } main { width: min(66rem, calc(100% - 2rem)); margin: 2rem auto; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    h1, h2, h3, p { margin: 0 0 .6rem; } h1 { font-size: 1.75rem; }
+    section { margin-top: 1.4rem; } fieldset { margin: 0; border: 1px solid #34485f; border-radius: .7rem; padding: 1rem; }
+    label { display: grid; gap: .3rem; margin-bottom: .8rem; }
+    label.checkbox { display: flex; align-items: center; gap: .6rem; }
+    input, textarea, select, button { font: inherit; color: inherit; border: 1px solid #435a72; border-radius: .35rem; background: #16263a; padding: .55rem .7rem; }
+    :focus-visible { outline: 2px solid #8bd9ff; outline-offset: 3px; }
+    button { cursor: pointer; } button.primary { background: #8bd9ff; color: #0b2334; border-color: #8bd9ff; font-weight: 650; }
+    button:disabled { opacity: .55; cursor: wait; } .muted { color: #a9b9ce; }
+    .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.2rem; align-items: start; }
+    .pair, .totals { display: flex; flex-wrap: wrap; gap: .65rem; } .pair > label { flex: 1 1 9rem; }
+    .metric { border-left: 2px solid #559ec3; padding: .25rem .8rem; flex: 1 1 8rem; }
+    .metric strong { display: block; font-size: 1.35rem; }
+    .campaign { border-bottom: 1px solid #34485f; padding: .9rem 0; overflow-wrap: anywhere; }
+    .campaign h3 { font-size: 1.05rem; } table { width: 100%; border-collapse: collapse; margin: .8rem 0; }
+    th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #34485f; }
+    #notice { color: #a8dfff; min-height: 1.5rem; } [hidden] { display: none !important; }
+  </style>
+  <script defer src="/admin/desktop_admin.js"></script>
+</head>
+<body><main>
+  <header><h1>A01 boshqaruvi</h1><button id="logout" type="button" hidden>Chiqish</button></header>
+  <p id="notice" role="status"></p>
+  <form id="login">
+    <label for="key">Administrator kirish kaliti <input id="key" type="password" required minlength="32" autocomplete="current-password"></label>
+    <button class="primary" type="submit">Kirish</button>
+  </form>
+  <div id="workspace" hidden>
+    <section aria-labelledby="stats-title"><h2 id="stats-title">Ilova faolligi</h2>
+      <p class="muted">Hisobga faqat statistikaga ruxsat bergan qurilmalar kiradi.</p>
+      <div id="totals" class="totals"></div>
+      <table aria-label="Oxirgi 30 kundagi qurilmalar"><thead><tr><th>Tizim</th><th>Versiya</th><th>Qurilmalar</th></tr></thead><tbody id="versions"></tbody></table>
+      <button id="refresh" type="button">Yangilash</button>
+    </section>
+    <section class="columns" aria-label="Xabar va reklama boshqaruvi">
+      <form id="campaign">
+        <fieldset>
+          <legend id="editor-title">Yangi xabar yoki reklama</legend>
+          <input type="hidden" name="id">
+          <label for="kind">Turi<select id="kind" name="kind"><option value="message">Xabar</option><option value="ad">Reklama</option></select></label>
+          <label for="title">Sarlavha<input id="title" required maxlength="90" name="title"></label>
+          <label for="text">Matn<textarea id="text" required maxlength="280" rows="3" name="text"></textarea></label>
+          <label for="url">Tafsilotlar havolasi<input id="url" type="url" maxlength="2048" name="url" placeholder="https://…"></label>
+          <div class="pair">
+            <label for="start">Boshlanish vaqti<input id="start" type="datetime-local" name="starts_at" required></label>
+            <label for="end">Tugash vaqti<input id="end" type="datetime-local" name="ends_at" required></label>
+          </div>
+          <p id="zone" class="muted"></p>
+          <label for="platform">Tizim<select id="platform" name="platform"><option value="">Hammasi</option><option value="windows">Windows</option><option value="macos">macOS</option><option value="linux">Linux</option></select></label>
+          <div class="pair">
+            <label for="min-version">Eng eski versiya<input id="min-version" name="min_version" placeholder="0.12.24"></label>
+            <label for="max-version">Eng yangi versiya<input id="max-version" name="max_version" placeholder="0.13.0"></label>
+          </div>
+          <label class="checkbox"><input name="enabled" type="checkbox" checked> Belgilangan vaqtda ilovada ko‘rsatish</label>
+          <button class="primary" type="submit">Saqlash</button>
+          <button id="new" type="button">Yangi</button>
+        </fieldset>
+      </form>
+      <div><h2>Xabarlar va reklamalar</h2><div id="campaigns"></div></div>
+    </section>
+  </div>
+</main></body>
+</html>

@@ -146,14 +146,14 @@ function renderShell() {
       : known&&rt?.ready ? (rt.paused?'Avtomatik ishlar pauzada':rt.model || 'Xizmat tayyor')
       : setupNeeded ? 'Telegram akkaunti sozlanishi kerak' : known ? 'Ishga tushirishga tayyor' : 'Holat aniqlanmoqda';
     const footerAction = env===state.env ? 'Tanlangan muhit' : button('Ko‘rish','select-env',{class:'subtle small',extra:`data-env="${env}"`});
-    return `<article class="runtime ${env===state.env?'selected':''}"><div class="runtime-main"><span class="device-symbol">${icon(env==='local'?'laptop':'server')}</span><div class="runtime-title"><h3>${env==='local'?'Shu kompyuter':'VPS server'}</h3><p>${env==='local'?'Mahalliy nusxa':'Ubuntu · masofaviy nusxa'}</p></div><div class="runtime-controls">${badge(rt?.ready&&known?'running':phase,label)}${runtimeButton}</div></div><div class="runtime-foot"><span>${icon(known&&rt?.ready?'check':'info')}${esc(detail)}</span>${state.page==='settings'?'':`<span>${footerAction}</span>`}</div></article>`;
+    return `<article class="runtime ${env===state.env?'selected':''}"><div class="runtime-main"><span class="device-symbol">${icon(env==='local'?'laptop':'server')}</span><div class="runtime-title"><h3>${env==='local'?'Shu kompyuter':'Server'}</h3><p>${env==='local'?'Mahalliy nusxa':'Ubuntu · masofaviy nusxa'}</p></div><div class="runtime-controls">${badge(rt?.ready&&known?'running':phase,label)}${runtimeButton}</div></div><div class="runtime-foot"><span>${icon(known&&rt?.ready?'check':'info')}${esc(detail)}</span>${state.page==='settings'?'':`<span>${footerAction}</span>`}</div></article>`;
   }).join('');
   setMarkup($('#runtimes'),runtimeHtml);
   const running=Object.entries(state.environments).filter(([,v])=>v.data?.runtime?.ready&&!v.error);
   $('#connection-note').textContent=running.length?`${running[0][0]==='local'?'Local':'VPS'} yordamchi ishlayapti`:'Yordamchi holatini kuzatish';
   const record=state.environments[state.env];
-  $('#environment-error').innerHTML=record?.error?`<div class="alert">${icon('info')}<div><strong>${state.env==='server'?'VPS server':'Shu kompyuter'}</strong><p>${esc(record.error)}</p>${record.data?'<small>Oxirgi olingan ma’lumot ko‘rsatilmoqda.</small>':''}</div></div>`:'';
-  $('#last-update').textContent=record?.time?`Oxirgi yangilanish: ${formatTime(new Date(record.time*1000))} · ${state.env==='local'?'shu kompyuter':'VPS server'}`:'Haqiqiy holat olinmoqda…';
+  $('#environment-error').innerHTML=record?.error?`<div class="alert">${icon('info')}<div><strong>${state.env==='server'?'Server':'Shu kompyuter'}</strong><p>${esc(record.error)}</p>${record.data?'<small>Oxirgi olingan ma’lumot ko‘rsatilmoqda.</small>':''}</div></div>`:'';
+  $('#last-update').textContent=record?.time?`Oxirgi yangilanish: ${formatTime(new Date(record.time*1000))} · ${state.env==='local'?'shu kompyuter':'Server'}`:'Haqiqiy holat olinmoqda…';
   renderOperation();
 }
 function renderOperation(){
@@ -177,7 +177,7 @@ function draft(name,defaults){return state.drafts[state.env+':'+name] ||= {...de
 const fieldValue = (draft, key) => esc(draft[key] ?? '');
 function jobForm(){
   const d=draft('task',{kind:'task',text:'',when:'later',at:nextPlan(),repeat:'once'});
-  return `<section class="panel"><div class="panel-head"><div><h2>Vazifa qo‘shish</h2><p>${state.env==='local'?'Shu kompyuterda':'VPS serverda'} bajariladi</p></div></div><form id="task-form" class="panel-body" data-form="task"><div class="field"><label for="task-kind">Vazifa turi</label><select id="task-kind" name="kind">${Object.entries(kindLabel).map(([k,v])=>`<option value="${k}" ${d.kind===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label for="task-text">Nima qilish kerak?</label><textarea id="task-text" name="text" placeholder="Masalan: ertangi uchrashuvga tayyorgarlik rejasini tuz" ${d.kind!=='call'?'required':''}>${fieldValue(d,'text')}</textarea>${d.kind==='call'?'<small>Rejalashtirilgan qo‘ng‘iroq sizning akkauntingizga qilinadi.</small>':''}</div><div class="field"><label for="task-when">Qachon bajarilsin?</label><select id="task-when" name="when"><option value="later" ${d.when==='later'?'selected':''}>Vaqtni belgilash</option><option value="now" ${d.when==='now'?'selected':''}>Hozir</option></select></div>${d.when!=='now'?`<div class="field"><label for="task-at">Sana va vaqt · Toshkent</label><input id="task-at" name="at" type="datetime-local" value="${fieldValue(d,'at')}" required></div>`:''}<div class="field"><label for="task-repeat">Takrorlash</label><select id="task-repeat" name="repeat"><option value="once">Bir marta</option><option value="daily" ${d.repeat==='daily'?'selected':''}>Har kuni</option><option value="weekly" ${d.repeat==='weekly'?'selected':''}>Har hafta</option></select></div><p class="subtle-note">Bir martalik mahalliy topshiriqni hozir boshlash mumkin. Eslatma, qo‘ng‘iroq va rejalashtirilgan ish uchun yordamchi xizmati kerak.</p><div class="actions"><button class="button primary" type="submit" ${state.busy?'disabled':''}>${icon('plus')}Vazifani saqlash</button></div></form></section>`;
+  return `<section class="panel"><div class="panel-head"><div><h2>Vazifa qo‘shish</h2><p>${state.env==='local'?'Shu kompyuterda':'Serverda'} bajariladi</p></div></div><form id="task-form" class="panel-body" data-form="task"><div class="field"><label for="task-kind">Vazifa turi</label><select id="task-kind" name="kind">${Object.entries(kindLabel).map(([k,v])=>`<option value="${k}" ${d.kind===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label for="task-text">Nima qilish kerak?</label><textarea id="task-text" name="text" placeholder="Masalan: ertangi uchrashuvga tayyorgarlik rejasini tuz" ${d.kind!=='call'?'required':''}>${fieldValue(d,'text')}</textarea>${d.kind==='call'?'<small>Rejalashtirilgan qo‘ng‘iroq sizning akkauntingizga qilinadi.</small>':''}</div><div class="field"><label for="task-when">Qachon bajarilsin?</label><select id="task-when" name="when"><option value="later" ${d.when==='later'?'selected':''}>Vaqtni belgilash</option><option value="now" ${d.when==='now'?'selected':''}>Hozir</option></select></div>${d.when!=='now'?`<div class="field"><label for="task-at">Sana va vaqt · Toshkent</label><input id="task-at" name="at" type="datetime-local" value="${fieldValue(d,'at')}" required></div>`:''}<div class="field"><label for="task-repeat">Takrorlash</label><select id="task-repeat" name="repeat"><option value="once">Bir marta</option><option value="daily" ${d.repeat==='daily'?'selected':''}>Har kuni</option><option value="weekly" ${d.repeat==='weekly'?'selected':''}>Har hafta</option></select></div><p class="subtle-note">Bir martalik mahalliy topshiriqni hozir boshlash mumkin. Eslatma, qo‘ng‘iroq va rejalashtirilgan ish uchun yordamchi xizmati kerak.</p><div class="actions"><button class="button primary" type="submit" ${state.busy?'disabled':''}>${icon('plus')}Vazifani saqlash</button></div></form></section>`;
 }
 function rulePanel() {
   const rules = snap().rules || [], runs = snap().rule_runs || [];
@@ -296,7 +296,7 @@ function callsPage(){
 }
 function settingsPage(){
   const d = draft('settings', snap().settings);
-  const environment = state.env === 'local' ? 'Shu kompyuter' : 'VPS server';
+  const environment = state.env === 'local' ? 'Shu kompyuter' : 'Server';
   const callActive = runtime().call !== 'idle';
   const voices = [...new Set([d.voice, 'Rasalgethi', 'Puck', 'Charon', 'Kore'])];
   return `<section class="panel settings-panel" aria-labelledby="settings-general">
@@ -375,6 +375,8 @@ function settingsSidebar(){
     <section class="panel settings-panel" aria-labelledby="settings-shortcuts">
       <header class="panel-head"><h2 id="settings-shortcuts">Qisqa yo‘llar</h2></header>
       <button type="button" class="button" data-check-release>Yangi versiyani tekshirish</button>
+      <button type="button" class="button" data-installation-privacy>Ilova statistikasi</button>
+      <button type="button" class="button" data-private-server>Serverni sozlash</button>
       <nav class="settings-shortcuts" aria-labelledby="settings-shortcuts">
         <a href="#calls">${icon('phone')}<span>Telegram qo‘ng‘iroqlari</span>${icon('chevron')}</a>
         <a href="#logs">${icon('log')}<span>Faoliyat jurnali</span>${icon('chevron')}</a>
@@ -397,7 +399,7 @@ function settingsLayout(main){
   return `<div class="settings-layout">${settingsSidebar()}${main}</div>`;
 }
 
-function logsPage(){const logs=(snap().logs||[]).filter(line=>state.logFilter!=='errors'||/ERROR|WARNING/.test(line));return `<section class="panel"><div class="panel-head"><div><h2>Xizmat qaydlari</h2><p>Oxirgi 80 ta qayd · ${state.env==='local'?'shu kompyuter':'VPS server'}</p></div><div><label class="screenreader" for="log-filter">Jurnal filtri</label><select class="search-input" style="padding:8px 12px" id="log-filter"><option value="all">Barcha qaydlar</option><option value="errors" ${state.logFilter==='errors'?'selected':''}>Xato va ogohlantirishlar</option></select></div></div><div class="panel-body">${logs.length?`<div class="log-view">${esc(logs.join('\n'))}</div>`:empty('Bu filtrda qayd yo‘q','Xizmat ishlaganida uning qaydlari shu yerda ko‘rinadi.',null,null,'log',true)}</div></section>`;}
+function logsPage(){const logs=(snap().logs||[]).filter(line=>state.logFilter!=='errors'||/ERROR|WARNING/.test(line));return `<section class="panel"><div class="panel-head"><div><h2>Xizmat qaydlari</h2><p>Oxirgi 80 ta qayd · ${state.env==='local'?'shu kompyuter':'Server'}</p></div><div><label class="screenreader" for="log-filter">Jurnal filtri</label><select class="search-input" style="padding:8px 12px" id="log-filter"><option value="all">Barcha qaydlar</option><option value="errors" ${state.logFilter==='errors'?'selected':''}>Xato va ogohlantirishlar</option></select></div></div><div class="panel-body">${logs.length?`<div class="log-view">${esc(logs.join('\n'))}</div>`:empty('Bu filtrda qayd yo‘q','Xizmat ishlaganida uning qaydlari shu yerda ko‘rinadi.',null,null,'log',true)}</div></section>`;}
 function render(){
   renderShell();
   offerTelegramRepair();
@@ -423,7 +425,7 @@ function render(){
       ? empty('Ulanish mavjud emas','Muhit holatini yangilang yoki ikkinchi muhitni tanlang.',null,null,'globe')
       : '<div class="loading-surface"><div></div><div></div><div></div></div>';
     setMarkup(page, settings ? settingsLayout(record?.configured===false
-      ? empty('VPS server sozlanmagan','Sozlamalarni ko‘rish uchun “Shu kompyuter” muhitini tanlang.',null,null,'server')
+      ? empty('Server sozlanmagan','Sozlamalarni ko‘rish uchun “Shu kompyuter” muhitini tanlang.',null,null,'server')
       : fallback) : fallback);
     if(settings) window.updateDesktopConnectionStatuses?.();
     delete page.dataset.view;
@@ -477,7 +479,14 @@ document.addEventListener('click',async event=>{
   try{
     if(action.startsWith('nav-'))return navigate(action.slice(4));
     if(action==='setup-telegram'){window.dispatchEvent(new Event('setup-telegram-account'));return;}
-    if(action==='select-env'){state.env=node.dataset.env;state.sources=state.source=state.facts=null;state.file=null;render();return;}
+    if(action==='select-env'){
+      state.env=node.dataset.env;
+      state.sources=state.source=state.facts=null;
+      state.file=null;
+      render();
+      dispatchEvent(new Event('a01-environment-change'));
+      return;
+    }
     if(action==='refresh'){await rpc('refresh');toast('Ma’lumotlar yangilanmoqda');return;}
     if(action==='start-runtime'||action==='stop-runtime'){
       if(action==='start-runtime'){state.env=node.dataset.env;state.sources=state.source=state.facts=null;state.file=null;render();}

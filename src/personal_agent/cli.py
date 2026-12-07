@@ -182,6 +182,12 @@ def main(argv=None):
         elif argv and argv[0]=='instagram-task':
             from .instagram_tools import command
             result=command(argv[1:])
+        elif argv and argv[0]=='world-widgets':
+            from .world_widgets import command
+            result=command(argv[1:])
+        elif argv == ['server-import']:
+            from .server_install import restore
+            result=restore(sys.stdin.buffer)
         elif argv and argv[0]=='office':
             from .office import command
             result=command(argv[1:])

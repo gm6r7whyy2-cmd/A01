@@ -3,10 +3,13 @@
   const message = banner.querySelector('[role=status]');
   const install = banner.querySelector('button');
   const campaign = document.querySelector('#desktop-campaign');
+  const privacy = document.querySelector('#installation-privacy');
+  const optIn = document.querySelector('#installation-opt-in');
+  const privacyStatus = document.querySelector('#installation-status');
   let busy = false;
   let checking = false;
   let started = false;
-  const local = action => rpc(action, {environment:'local'});
+  const local = (action, args) => rpc(action, {environment:'local', ...args});
 
   async function check(manual = false) {
     if (checking || busy) return;
@@ -35,32 +38,68 @@
   });
   document.addEventListener('click', e => {
     if (e.target.closest('[data-check-release]')) check(true);
+    if (e.target.closest('[data-installation-privacy]')) {
+      privacy.showModal();
+      optIn.disabled = true;
+      privacyStatus.textContent = '';
+      local('installation-status').then(result => { optIn.checked = result.enabled; })
+        .catch(error => { privacyStatus.textContent = error.message; })
+        .finally(() => { optIn.disabled = false; });
+    }
+  });
+  optIn.addEventListener('change', async () => {
+    optIn.disabled = true;
+    try {
+      const result = await local('installation-save', {enabled: optIn.checked});
+      privacyStatus.textContent = result.enabled ? 'Statistika yoqildi.' : 'Statistika o‘chirildi.';
+    } catch (error) {
+      optIn.checked = !optIn.checked;
+      privacyStatus.textContent = error.message;
+    } finally { optIn.disabled = false; }
   });
 
-  let expiry;
+  let expiry, items = [];
+  const storageKey = 'a01-dismissed-campaigns';
+  function dismissed() {
+    try {
+      const records = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      return Array.isArray(records) ? records : [];
+    } catch { return []; }
+  }
+  function renderCampaign() {
+    clearTimeout(expiry);
+    const selected = items.find(item => item.ends * 1000 > Date.now() && !dismissed().includes(item.id) &&
+      localStorage.getItem('a01-dismissed-campaign') !== item.id);
+    campaign.hidden = !selected;
+    if (!selected) return;
+    campaign.querySelector('[data-kind]').textContent = selected.kind === 'ad' ? 'Reklama' : 'Xabar';
+    campaign.querySelector('[data-title]').textContent = selected.title;
+    campaign.querySelector('[data-copy]').textContent = selected.text;
+    campaign.querySelector('[data-open]').hidden = !selected.url;
+    campaign.dataset.id = selected.id;
+    expiry = setTimeout(renderCampaign, Math.min(selected.ends * 1000 - Date.now() + 10, 2147483647));
+  }
   async function showCampaign() {
     try {
-      const {ad} = await local('campaign-check');
-      clearTimeout(expiry);
-      campaign.hidden = !ad || localStorage.getItem('a01-dismissed-campaign') === ad.id;
-      if (campaign.hidden) return;
-      campaign.querySelector('[data-copy]').textContent = ad.text;
-      campaign.dataset.id = ad.id;
-      // Re-evaluate at expiry even if the next scheduled check is offline.
-      expiry = setTimeout(() => { campaign.hidden = true; }, Math.min(ad.ends * 1000 - Date.now(), 2147483647));
-    } catch { campaign.hidden = true; }
+      const result = await local('campaign-check');
+      items = Array.isArray(result?.items) ? result.items : result?.ad ? [result.ad] : [];
+    } catch { /* Keep the last campaign until its own expiry if the connection drops. */ }
+    renderCampaign();
   }
-  campaign.querySelector('[data-open]').addEventListener('click', () => local('campaign-open').catch(e=>toast(e.message,true)));
+  campaign.querySelector('[data-open]').addEventListener('click', () =>
+    local('campaign-open', {id: campaign.dataset.id}).catch(e=>toast(e.message,true)));
   campaign.querySelector('[data-dismiss]').addEventListener('click', () => {
-    campaign.hidden = true;
-    localStorage.setItem('a01-dismissed-campaign', campaign.dataset.id);
+    localStorage.setItem(storageKey, JSON.stringify([...dismissed(), campaign.dataset.id].slice(-100)));
+    renderCampaign();
   });
   function start() {
     if (started) return;
     started = true;
     check();
     showCampaign();
-    setInterval(() => { check(); showCampaign(); }, 6 * 60 * 60 * 1000);
+    local('installation-report').catch(() => {});
+    setInterval(showCampaign, 5 * 60 * 1000);
+    setInterval(() => { check(); local('installation-report').catch(() => {}); }, 6 * 60 * 60 * 1000);
   }
   addEventListener('pywebviewready', start);
   if (window.pywebview?.api) start();
