@@ -12,7 +12,9 @@ FEATURES = (
     'mos akkauntda ovozli qo‘ng‘iroq. Telefonni QR orqali bog‘lash; VPS boshqaruvi.',
     'Sozlamalar → Ulanishlar → Instagram: professional profil, post va qamrov tahlili, '
     'Reel, rasm, karusel va Story qoralamasi, tasdiqlab nashr qilish, izoh/javoblar, '
-    'yashirish, o‘chirish, kalit so‘zli avtojavob, video montaj va SMM qoralamalari.',
+    'yashirish, o‘chirish, kalit so‘zli avtojavob, video montaj va SMM qoralamalari. '
+    'Egasi chat yoki qo‘ng‘iroqda ham Instagram postlari, izohlari, DM va tahlilini so‘rashi, '
+    'javob yuborish yoki VPS’da post nashrini rejalashi mumkin. DM uchun Meta xabar ruxsati kerak.',
 )
 
 

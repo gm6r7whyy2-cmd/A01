@@ -68,7 +68,14 @@ def live_config(owner=True):
                 parameters_json_schema={"type": "object", "properties": {}})]
     if owner:
         from .capabilities import owner_capabilities
+        from .instagram_tools import VOICE_TOOL
+
         instruction += "\n" + owner_capabilities()
+        instruction += (" For Instagram questions about actual profile, posts, comments, DMs, insights or scheduled "
+                        "posts use read_instagram during the call and summarize its real result. "
+                        "Use hermes_task for an explicitly requested Instagram reply, moderation or publication; "
+                        "include the exact target, content and time if relevant.")
+        declarations.append(types.FunctionDeclaration(**VOICE_TOOL))
         declarations.insert(0, types.FunctionDeclaration(name="hermes_task",
                 description="Eganing aniq topshirig‘ini Vazifalar doskasiga yozish va fonda boshlash.",
                 parameters_json_schema={"type": "object", "properties": {
@@ -372,6 +379,10 @@ class CallBridge:
         args = call.args or {}
         if call.name == 'hermes_task':
             result = self.queue_task(args.get('task'), call.id)
+        elif call.name == 'read_instagram':
+            from .instagram_tools import voice_read
+
+            result = await voice_read(args)
         elif call.name == 'recall_owner':
             query = str(args.get('query') or '')[:4000].strip()
             result = {'ok': bool(query), 'text': await asyncio.to_thread(knowledge().context, query) if query else ''}

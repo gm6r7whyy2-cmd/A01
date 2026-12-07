@@ -27,6 +27,41 @@ GRAPH_PARAMETERS = {
 GRAPH_FIELDS = {'id', 'username', 'followers_count', 'follows_count', 'media_count', 'caption', 'media_type',
                 'media_product_type', 'timestamp', 'like_count', 'comments_count', 'permalink', 'text', 'from',
                 'hidden', 'status_code'}
+THREAD_ID = re.compile(r'[A-Za-z0-9_=-]{1,500}')
+
+
+async def meta_request(http, secret, token, method, path, *, values=None, json_data=None):
+    values = values or {}
+    proof = {'appsecret_proof': app_proof(secret, token)}
+    async with http.request(method, f'{GRAPH}/{path}', headers={'Authorization': 'Bearer ' + token},
+                            data=values if method == 'POST' and json_data is None else None, json=json_data,
+                            params=proof | (values if method == 'GET' else {}),
+                            allow_redirects=False) as response:
+        return response.status, await response.json(content_type=None)
+
+
+def graph_page(payload, items):
+    paging = payload.get('paging') or {}
+    return {'items': items,
+            'next': (paging.get('cursors') or {}).get('after') if paging.get('next') else None}
+
+
+def participants(payload, account):
+    people = (payload.get('participants') or {}).get('data') or []
+    if len(people) != 2 or not any(str(person.get('id')) == account for person in people):
+        return None
+    return next(person for person in people if str(person.get('id')) != account)
+
+
+def dm_error(status, payload):
+    error = payload.get('error') or {}
+    code = error.get('code')
+    reason = None
+    if error.get('error_subcode') in (2018278, 2534022):
+        reason = 'instagram_messages_window'
+    elif code in (10, 100, 200, 294) or status == 403:
+        reason = 'instagram_messages_access'
+    return {'error': {'code': code, 'reason': reason}}
 
 
 class AccountSelectionError(ValueError):
@@ -193,23 +228,27 @@ def create_app():
         if not unified or not re.fullmatch(r'[A-Za-z0-9_-]{43}', key):
             return None
         with closing(connection_db()) as db:
-            row = db.execute('SELECT token, account FROM instagram_session WHERE id=? AND config_id=?',
+            row = db.execute('SELECT token, account, business FROM instagram_session WHERE id=? AND config_id=?',
                              (session_key(key), config_id)).fetchone()
         return (key, row) if row else None
 
     async def forget(request):
         session = get_session(request)
         if session:
-            key, _ = session
+            key, (_, account, business) = session
             with closing(connection_db()) as db, db:
                 db.execute('DELETE FROM instagram_session WHERE id=?', (session_key(key),))
+                owner = (account, business, config_id)
+                if not db.execute('SELECT 1 FROM instagram_session WHERE account=? AND business=? AND config_id=?',
+                                  owner).fetchone():
+                    db.execute('DELETE FROM instagram_publish WHERE account=? AND business=? AND config=?', owner)
         return web.json_response({'ok': True}, headers=headers)
 
     async def graph(request):
         session = get_session(request)
         if not session:
             return web.json_response({'error': {'code': 190}}, status=401, headers=headers)
-        _, (token, account) = session
+        _, (token, account, _) = session
         try:
             call = await request.json()
             method, path, params = call['method'], call['path'], call['values']
@@ -245,9 +284,92 @@ def create_app():
             except (ClientError, TimeoutError, ValueError):
                 raise web.HTTPBadGateway() from None
 
+    async def dm(request):
+        session = get_session(request)
+        if not session:
+            return web.json_response({'error': {'code': 190}}, status=401, headers=headers)
+        _, (token, account, _) = session
+        try:
+            call = await request.json()
+            operation = call['operation']
+            cursor = call.get('cursor')
+            limit = call.get('limit', 10)
+            if type(limit) is not int or not 1 <= limit <= 30 or (cursor is not None and (
+                    not isinstance(cursor, str) or len(cursor) > 2048)):
+                raise ValueError
+            if operation not in ('inbox', 'messages', 'reply'):
+                raise ValueError
+            thread = call.get('thread', '')
+            if operation != 'inbox' and not THREAD_ID.fullmatch(thread):
+                raise ValueError
+            text = call.get('text', '')
+            if operation == 'reply' and (not isinstance(text, str) or not 1 <= len(text.strip()) <= 1000):
+                raise ValueError
+        except (KeyError, TypeError, ValueError):
+            raise web.HTTPBadRequest() from None
+
+        def respond(payload, status=200):
+            return web.json_response(payload, status=status, headers=headers)
+
+        async with ClientSession(timeout=ClientTimeout(total=15)) as http:
+            async def meta(method, path, **kwargs):
+                return await meta_request(http, unified_secret, token, method, path, **kwargs)
+
+            try:
+                paging = {'limit': limit, **({'after': cursor} if cursor else {})}
+                if operation == 'inbox':
+                    status, payload = await meta('GET', f'{account}/conversations',
+                        values={'platform': 'instagram', 'fields': 'id,updated_time,participants', **paging})
+                    if status >= 300 or payload.get('error'):
+                        return respond(dm_error(status, payload), status)
+                    items = []
+                    for row in payload.get('data', []):
+                        if other := participants(row, account):
+                            items.append({'id': row['id'], 'updated_at': row.get('updated_time'),
+                                          'recipient_id': str(other['id']), 'username': other.get('username') or ''})
+                    return respond(graph_page(payload, items))
+                status, payload = await meta('GET', thread, values={'fields': 'id,participants'})
+                if status >= 300 or payload.get('error'):
+                    return respond(dm_error(status, payload), status)
+                other = participants(payload, account)
+                if not other:
+                    raise web.HTTPForbidden()
+                if operation == 'messages':
+                    status, payload = await meta('GET', f'{thread}/messages',
+                        values={'fields': 'id,created_time,from,to,message', **paging})
+                    if status >= 300 or payload.get('error'):
+                        return respond(dm_error(status, payload), status)
+                    items = [{'id': row['id'], 'sent_at': row.get('created_time'), 'text': row.get('message') or '',
+                              'from': (row.get('from') or {}).get('username'),
+                              'outgoing': str((row.get('from') or {}).get('id')) == account}
+                             for row in payload.get('data', [])]
+                    return respond(graph_page(payload, items))
+                if str(other['id']) != call.get('recipient'):
+                    raise web.HTTPForbidden()
+                status, payload = await meta('POST', f'{account}/messages',
+                    json_data={'recipient': {'id': str(other['id'])}, 'message': {'text': text.strip()}})
+                if status >= 300 or payload.get('error'):
+                    return respond(dm_error(status, payload), status)
+                if not payload.get('message_id'):
+                    raise web.HTTPBadGateway()
+                return respond({'message_id': payload['message_id']})
+            except (ClientError, TimeoutError, ValueError, KeyError):
+                raise web.HTTPBadGateway() from None
+
     app.add_routes([web.get('/health', health), web.get('/instagram/start', start),
                     web.get('/instagram/callback', callback), web.post('/instagram/redeem', redeem),
-                    web.post('/instagram/graph', graph), web.post('/instagram/disconnect', forget)])
+                    web.post('/instagram/graph', graph), web.post('/instagram/dm', dm),
+                    web.post('/instagram/disconnect', forget)])
+    if unified:
+        if __package__:
+            from .instagram_schedule import add_scheduling
+        else:
+            from instagram_schedule import add_scheduling
+
+        async def scheduled_request(http, token, method, path, **kwargs):
+            return await meta_request(http, unified_secret, token, method, path, **kwargs)
+
+        add_scheduling(app, connection_db, get_session, scheduled_request, config_id, headers)
     return app
 
 

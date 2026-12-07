@@ -76,12 +76,16 @@ class Instagram:
         if not self.token:
             raise InstagramError('Sozlamalar → Ulanishlar → Instagram bo‘limida professional hisob tokenini saqlang.')
 
+    async def broker(self, endpoint, payload):
+        if self.login != 'unified':
+            raise InstagramError('Bu amal uchun A01’da Instagram orqali kirish tugmasi bilan hisobni ulang.')
+        from .instagram_login import service_origin
+        return await self.exchange('POST', service_origin() + '/instagram/' + endpoint, payload=payload,
+                                   headers={'Authorization': 'Bearer ' + self.token})
+
     async def request(self, path, *, method='GET', params=None, data=None):
         if self.login == 'unified':
-            from .instagram_login import service_origin
-            return await self.exchange('POST', service_origin() + '/instagram/graph', payload={
-                'method':method, 'path':path, 'values':params or data or {}},
-                headers={'Authorization': 'Bearer ' + self.token})
+            return await self.broker('graph', {'method': method, 'path': path, 'values': params or data or {}})
         url = f'https://{HOSTS[self.login]}/{VERSION}/{path}'
         return await self.exchange(method, url, params=params, data=data,
                                    headers={'Authorization': 'Bearer ' + self.token})
@@ -96,6 +100,14 @@ class Instagram:
                     if response.status < 300 and isinstance(payload, dict) and not payload.get('error'):
                         return payload
                     error = payload.get('error', {}) if isinstance(payload, dict) else {}
+                    if isinstance(error, dict) and error.get('reason') == 'instagram_messages_access':
+                        raise InstagramError('Instagram DM uchun Meta ruxsat bermadi. Xabarlarga kirishga ruxsat bering va A01’da hisobni qayta ulang.')
+                    if isinstance(error, dict) and error.get('reason') == 'instagram_messages_window':
+                        raise InstagramError('Meta bu suhbatga hozir javob yuborishga ruxsat bermadi. Javob berish vaqti o‘tgan bo‘lishi mumkin.')
+                    if isinstance(error, dict) and error.get('reason') == 'schedule_conflict':
+                        raise InstagramError('Nashr topilmadi yoki allaqachon bajarilmoqda. Jadval holatini tekshiring.')
+                    if isinstance(error, dict) and error.get('reason') == 'schedule_time':
+                        raise InstagramError('Nashr vaqtini hozir va keyingi 30 kun orasida belgilang.')
                     if error.get('code') == 190 or response.status == 401:
                         raise InstagramError('Instagram tokeni yaroqsiz yoki muddati tugagan. Hisobni qayta ulang.')
                     if response.status == 429 or error.get('code') in (4, 17, 32, 613):
@@ -151,13 +163,13 @@ class Instagram:
             'fields': MEDIA, 'limit': limit, **({'after': cursor} if cursor else {})})
         return page(result)
 
-    async def comments(self, media, cursor=None):
+    async def comments(self, media, cursor=None, limit=30):
         return page(await self.request(f'{identifier(media)}/comments', params={
-            'fields': COMMENTS, 'limit': 30, **({'after': cursor} if cursor else {})}))
+            'fields': COMMENTS, 'limit': limit, **({'after': cursor} if cursor else {})}))
 
-    async def replies(self, comment):
+    async def replies(self, comment, cursor=None, limit=25):
         return page(await self.request(f'{identifier(comment)}/replies', params={
-            'fields': COMMENTS, 'limit': 25}))
+            'fields': COMMENTS, 'limit': limit, **({'after': cursor} if cursor else {})}))
 
     async def reply(self, comment, text):
         return await self.request(f'{identifier(comment)}/replies', method='POST',

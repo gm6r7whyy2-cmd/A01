@@ -179,6 +179,9 @@ def main(argv=None):
         elif argv and argv[0]=='instagram':
             from .instagram import command
             result=command(argv[1:])
+        elif argv and argv[0]=='instagram-task':
+            from .instagram_tools import command
+            result=command(argv[1:])
         elif argv and argv[0]=='office':
             from .office import command
             result=command(argv[1:])

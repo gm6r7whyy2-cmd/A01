@@ -1,7 +1,10 @@
+import asyncio
 import base64
 import hashlib
 import secrets
+from contextlib import closing
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlsplit
 
@@ -9,7 +12,7 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
 from personal_agent import desktop_campaign, desktop_updates
-from public_service import server
+from public_service import instagram_schedule, server
 
 
 async def test_only_originating_desktop_can_finish_login(monkeypatch):
@@ -74,6 +77,93 @@ async def test_unified_login_keeps_meta_token_on_server(monkeypatch, tmp_path):
             'method':'GET', 'path':'999/media', 'values':{}})).status == 403
         assert (await client.post('/instagram/disconnect', headers=headers)).status == 200
         assert (await client.post('/instagram/graph', headers=headers)).status == 401
+
+
+@pytest.fixture
+def instagram_broker(monkeypatch, tmp_path):
+    for name, value in {'A01_PUBLIC_ORIGIN': 'https://connect.example.org', 'A01_STATE_DIR': str(tmp_path),
+                        'META_APP_ID': '1234', 'META_APP_SECRET': 'fixture',
+                        'META_INSTAGRAM_CONFIG_ID': '4567'}.items():
+        monkeypatch.setenv(name, value)
+    app = server.create_app()
+    sessions = [secrets.token_urlsafe(32) for _ in range(2)]
+    with closing(server.connection_db()) as db, db:
+        for index, key in enumerate(sessions, 1):
+            db.execute('INSERT INTO instagram_session VALUES (?, ?, ?, ?, ?)',
+                       (server.session_key(key), f'token-{index}', str(index), str(index * 100), '4567'))
+    return app, [{'Authorization': 'Bearer ' + key} for key in sessions]
+
+
+async def test_dm_uses_authorized_thread_and_never_returns_graph_paging_urls(monkeypatch, instagram_broker):
+    app, (owner, _) = instagram_broker
+    parties = {'data': [{'id': '100', 'username': 'owner'}, {'id': '200', 'username': 'contact'}]}
+    meta = AsyncMock(side_effect=[
+        (200, {'data': [{'id': 't_123', 'participants': parties}],
+               'paging': {'next': 'https://graph.example/?access_token=private', 'cursors': {'after': 'next'}}}),
+        (200, {'id': 't_123', 'participants': parties}),
+        (200, {'id': 't_123', 'participants': parties}),
+        (200, {'message_id': 'receipt', 'recipient_id': '200'}),
+    ])
+    monkeypatch.setattr(server, 'meta_request', meta)
+    async with TestClient(TestServer(app)) as client:
+        inbox = await client.post('/instagram/dm', headers=owner, json={'operation': 'inbox'})
+        body = await inbox.json()
+        assert body['next'] == 'next' and 'private' not in str(body)
+        assert body['items'][0]['username'] == 'contact'
+        reply = {'operation': 'reply', 'thread': 't_123', 'recipient': '201', 'text': 'Owner reply'}
+        assert (await client.post('/instagram/dm', headers=owner, json=reply)).status == 403
+        reply['recipient'] = '200'
+        response = await client.post('/instagram/dm', headers=owner, json=reply)
+        assert await response.json() == {'message_id': 'receipt'}
+        assert meta.await_args.args[2:5] == ('token-1', 'POST', '100/messages')
+        assert meta.await_args.kwargs['json_data'] == {
+            'recipient': {'id': '200'}, 'message': {'text': 'Owner reply'}}
+
+
+async def test_schedule_is_account_scoped_idempotent_and_reconciles_publish_timeout(monkeypatch, instagram_broker):
+    app, (owner, other) = instagram_broker
+    clock = [2_000_000_000]
+    monkeypatch.setattr(instagram_schedule, 'time', type('Clock', (), {'time': lambda: clock[0]}))
+    app.cleanup_ctx.clear()  # Advance worker ticks deterministically below.
+    now = clock[0]
+    payload = {'operation': 'create', 'at': now + 180, 'kind': 'photo',
+               'media': [{'kind': 'photo', 'url': 'https://example.com/photo.jpg'}], 'caption': 'Fixture'}
+    async with TestClient(TestServer(app)) as client:
+        create = await client.post('/instagram/schedule', headers=owner, json=payload)
+        job = await create.json()
+        duplicate = await client.post('/instagram/schedule', headers=owner, json=payload)
+        assert await duplicate.json() == job
+        outsider = await client.post('/instagram/schedule', headers=other, json={'operation': 'list'})
+        assert await outsider.json() == {'items': []}
+        cancel = await client.post('/instagram/schedule', headers=other, json={'operation': 'cancel', 'id': job['id']})
+        assert cancel.status == 409
+        meta = AsyncMock(side_effect=[
+            (200, {'id': '123'}),
+            (200, {'status_code': 'FINISHED'}),
+            TimeoutError(),
+            (200, {'status_code': 'PUBLISHED'}),
+        ])
+        monkeypatch.setattr(server, 'meta_request', meta)
+        reconciled = asyncio.Event()
+
+        async def step(_seconds):
+            clock[0] += 180
+            if meta.await_count == 4:
+                reconciled.set()
+                await asyncio.Future()
+
+        monkeypatch.setattr(instagram_schedule, 'asyncio', SimpleNamespace(
+            sleep=step, create_task=asyncio.create_task, CancelledError=asyncio.CancelledError))
+        worker_app = server.create_app()
+        lifecycle = worker_app.cleanup_ctx[-1](worker_app)
+        # Run the actual worker across container creation, an ambiguous submit, and reconciliation.
+        await anext(lifecycle)
+        await asyncio.wait_for(reconciled.wait(), 2)
+        with pytest.raises(StopAsyncIteration):
+            await anext(lifecycle)
+        status = await client.post('/instagram/schedule', headers=owner, json={'operation': 'list'})
+        assert (await status.json())['items'][0]['status'] == 'published'
+        assert sum(call.args[4] == '100/media_publish' for call in meta.await_args_list) == 1
 
 
 def test_only_newer_complete_release_from_project_is_eligible():

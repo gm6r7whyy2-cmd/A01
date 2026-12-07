@@ -395,7 +395,8 @@ class TelegramAgent:
                 if not task.strip():
                     await self.notify("Matn yoki fayl yuboring.", message.id)
                     continue
-                result = await run_task(task, attachments=files, auto_deliver=True)
+                result = await run_task(task, attachments=files, auto_deliver=True,
+                                        source_trust='document' if forwarded else 'owner')
                 text = await self.notify_result(result, message.id)
                 if voice_request and CONFIG.get("voice_note_replies", True):
                     try:
