@@ -127,8 +127,15 @@ class Instagram:
         if self.login == 'unified':
             profile = await self.request(identifier(self.account), params={'fields': PROFILE})
         elif self.login == 'facebook':
-            page = await self.request('me', params={'fields': 'instagram_business_account{id,' + PROFILE[3:] + '}'})
-            profile = page.get('instagram_business_account') or {}
+            try:
+                page = await self.request('me', params={'fields': 'instagram_business_account{id,' + PROFILE[3:] + '}'})
+                profile = page.get('instagram_business_account') or {}
+            except InstagramError as exc:
+                if exc.uncertain or 'yaroqsiz' in str(exc):
+                    raise
+                profile = {}
+            if not profile:
+                profile = await self.granted_profile()
         else:
             profile = await self.request('me', params={'fields': PROFILE + ',user_id'})
         if not profile.get('id') and not profile.get('user_id'):
@@ -157,6 +164,38 @@ class Instagram:
                 save_secret('INSTAGRAM_ACCESS_TOKEN', token)
                 private_json(CONNECTION, dict(record, expires_at=time.time() + result['expires_in']))
                 self.token = token
+
+    async def granted_profile(self):
+        # Facebook Login for Business (unified Instagram login) issues system-user tokens: /me is not a Page,
+        # so the Instagram account is found among the assets the token was granted.
+        saved = connection()
+        candidates = [self.account or (saved.get('account') if saved.get('login') == 'facebook' else None)]
+        candidates = [str(value) for value in candidates if value]
+        if not candidates:
+            try:
+                info = (await self.request('debug_token', params={'input_token': self.token})).get('data') or {}
+                candidates = [str(target) for scope in info.get('granular_scopes') or []
+                              if str(scope.get('scope', '')).startswith('instagram') for target in scope.get('target_ids') or []]
+            except InstagramError as exc:
+                if exc.uncertain:
+                    raise
+        if not candidates:
+            try:
+                pages = await self.request('me/accounts', params={'fields': 'instagram_business_account{id}'})
+                candidates = [str(p['instagram_business_account']['id']) for p in pages.get('data') or []
+                              if (p.get('instagram_business_account') or {}).get('id')]
+            except InstagramError as exc:
+                if exc.uncertain:
+                    raise
+        candidates = list(dict.fromkeys(candidates))
+        for account in candidates:
+            try:
+                profile = await self.request(identifier(account), params={'fields': PROFILE})
+            except (InstagramError, ValueError):
+                continue
+            if profile.get('username'):
+                return profile
+        return {}
 
     async def posts(self, account, cursor=None, limit=25):
         result = await self.request(f'{identifier(account)}/media', params={

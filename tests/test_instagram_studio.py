@@ -111,6 +111,53 @@ async def test_one_linked_account_and_owned_media_scope(studio):
     client.hide.assert_awaited_once_with('111', True)
 
 
+async def test_facebook_system_user_token_finds_granted_instagram_account(monkeypatch, tmp_path):
+    # Unified login (Facebook Login for Business) tokens belong to a system user, not a Page.
+    profile = {'id': '17841400000000001', 'username': 'company', 'media_count': 3}
+    rejected = instagram.InstagramError('Meta so‘rovni rad etdi.')
+
+    async def fake(self, path, **kwargs):
+        if path == 'me':
+            raise rejected
+        if path == 'debug_token':
+            return {'data': {'granular_scopes': [
+                {'scope': 'instagram_basic', 'target_ids': [profile['id']]},
+                {'scope': 'ads_read', 'target_ids': ['999']}]}}
+        if path == profile['id']:
+            return profile
+        raise AssertionError(path)
+
+    monkeypatch.setattr(instagram, 'CONNECTION', tmp_path / 'none.json')
+    monkeypatch.setattr(instagram.Instagram, 'request', fake)
+    assert (await instagram.Instagram('token', 'facebook').identity())['username'] == 'company'
+
+    async def no_assets(self, path, **kwargs):
+        if path in ('me', 'debug_token'):
+            raise rejected
+        if path == 'me/accounts':
+            return {'data': []}
+        if path == profile['id']:
+            return profile
+        raise AssertionError(path)
+
+    monkeypatch.setattr(instagram.Instagram, 'request', no_assets)
+    with pytest.raises(instagram.InstagramError, match='Professional profil'):
+        await instagram.Instagram('token', 'facebook').identity()
+    saved = tmp_path / 'instagram-account.json'
+    saved.write_text('{"login": "facebook", "account": "%s"}' % profile['id'], encoding='utf-8')
+    monkeypatch.setattr(instagram, 'CONNECTION', saved)
+    assert (await instagram.Instagram('token', 'facebook').identity())['id'] == profile['id']
+
+
+async def test_facebook_invalid_token_is_not_hidden_by_fallback(monkeypatch):
+    async def fake(self, path, **kwargs):
+        raise instagram.InstagramError('Instagram tokeni yaroqsiz yoki muddati tugagan. Hisobni qayta ulang.')
+
+    monkeypatch.setattr(instagram.Instagram, 'request', fake)
+    with pytest.raises(instagram.InstagramError, match='yaroqsiz'):
+        await instagram.Instagram('token', 'facebook').identity()
+
+
 @pytest.mark.parametrize('url', ['file:///tmp/post.jpg', 'https://localhost/a.jpg', 'https://127.0.0.1/a.jpg',
     'https://user@media.example/a.jpg', 'https://media.example:444/a.jpg', 'https://media.example/a\\b.jpg'])
 def test_media_only_accepts_public_https(url):
